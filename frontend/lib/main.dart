@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/doctor/doctorHome/doctorhome.dart';
-import 'package:frontend/doctor/doctorResponse/docChat.dart';
+import 'package:frontend/doctor/auth/doctor_signUp.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/patient/patienthome.dart';
-// import 'package:frontend/doctor/doctorhome.dart';
-import 'package:frontend/patient/screens/patient_signup.dart';
+// import 'package:frontend/doctor/doctorHome/doctorhome.dart';
 import 'package:frontend/patient/screens/login_screen.dart';
 import 'package:frontend/patient/services/authgate.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
