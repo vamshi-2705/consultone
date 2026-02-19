@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/doctor/doctorResponse/docChat.dart';
+import 'package:frontend/doctor/auth/doctor_signUp.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/doctor/doctorhome.dart';
-import 'package:frontend/patient/screens/patient_signup.dart';
+import 'package:frontend/doctor/doctorHome/doctorhome.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 void main() {
@@ -47,7 +46,7 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: theme,
-      home: const DoctorHome(),
+      home: DoctorSignupScreen(),
     );
   }
 }
