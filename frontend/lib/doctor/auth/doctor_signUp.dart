@@ -1,0 +1,516 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/doctor/auth/doctor_signUp_model.dart';
+import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
+import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class DoctorSignupScreen extends ConsumerStatefulWidget {
+  const DoctorSignupScreen({super.key});
+
+  @override
+  ConsumerState<DoctorSignupScreen> createState() =>
+      _DoctorSignupScreenState();
+}
+
+class _DoctorSignupScreenState
+    extends ConsumerState<DoctorSignupScreen> {
+
+  final nameCtrl = TextEditingController();
+  final emailCtrl = TextEditingController();
+  final passCtrl = TextEditingController();
+  final phoneCtrl = TextEditingController();
+  final licenseCtrl = TextEditingController();
+  final specialityCtrl = TextEditingController();
+  final feesCtrl = TextEditingController();
+
+  TimeOfDay? startTime;
+  TimeOfDay? endTime;
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0F32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Color(0xFFFF4C6A)),
+            const SizedBox(width: 10),
+            Text(
+              'Error',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.manrope(
+            color: Colors.white.withOpacity(0.9),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'OK',
+              style: GoogleFonts.manrope(
+                color: const Color(0xFF3D40CC),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _validateForm() {
+    if (nameCtrl.text.trim().isEmpty) {
+      _showErrorDialog('Please enter your full name');
+      return false;
+    }
+    if (emailCtrl.text.trim().isEmpty || !emailCtrl.text.contains('@')) {
+      _showErrorDialog('Please enter a valid email address');
+      return false;
+    }
+    if (passCtrl.text.length < 6) {
+      _showErrorDialog('Password must be at least 6 characters');
+      return false;
+    }
+    if (phoneCtrl.text.trim().isEmpty) {
+      _showErrorDialog('Please enter your phone number');
+      return false;
+    }
+    if (licenseCtrl.text.trim().isEmpty) {
+      _showErrorDialog('Please enter your license number');
+      return false;
+    }
+    if (specialityCtrl.text.trim().isEmpty) {
+      _showErrorDialog('Please enter your speciality');
+      return false;
+    }
+    if (feesCtrl.text.trim().isEmpty) {
+      _showErrorDialog('Please enter consultation fees');
+      return false;
+    }
+    if (startTime == null || endTime == null) {
+      _showErrorDialog('Please select your available time slots');
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _handleSignup() async {
+    if (!_validateForm()) return;
+
+    final model = DoctorSignupModel(
+      name: nameCtrl.text.trim(),
+      email: emailCtrl.text.trim(),
+      password: passCtrl.text.trim(),
+      phone: phoneCtrl.text.trim(),
+      licenseNumber: licenseCtrl.text.trim(),
+      speciality: specialityCtrl.text.trim(),
+      fees: feesCtrl.text.trim(),
+      startTime: startTime!.format(context),
+      endTime: endTime!.format(context),
+    );
+
+    final result = await ref
+        .read(doctorAuthProvider.notifier)
+        .signupDoctor(model);
+
+    if (mounted) {
+      if (result['success'] == true) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const DoctorHome()),
+        );
+      } else {
+        _showErrorDialog(result['message'] ?? 'Signup failed');
+      }
+    }
+  }
+
+  Future<void> pickTime(bool isStart) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          startTime = picked;
+        } else {
+          endTime = picked;
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = ref.watch(doctorAuthProvider);
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1D1F8C), Color(0xFF0F0024)],
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.local_hospital,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Create your doctor account",
+                          style: GoogleFonts.poppins(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          "Let patients find and book you easily",
+                          style: GoogleFonts.manrope(
+                            fontSize: 13,
+                            color: Colors.white.withOpacity(0.7),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF120428).withOpacity(0.96),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.08),
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x66000000),
+                        blurRadius: 18,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Account details",
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      buildField(
+                        nameCtrl,
+                        "Full Name",
+                        icon: Icons.person_outline,
+                      ),
+                      buildField(
+                        emailCtrl,
+                        "Email",
+                        icon: Icons.email_outlined,
+                      ),
+                      buildField(
+                        passCtrl,
+                        "Password",
+                        isPassword: true,
+                        icon: Icons.lock_outline,
+                      ),
+                      buildField(
+                        phoneCtrl,
+                        "Phone",
+                        icon: Icons.phone_outlined,
+                      ),
+                      buildField(
+                        licenseCtrl,
+                        "License Number",
+                        icon: Icons.badge_outlined,
+                      ),
+                      buildField(
+                        specialityCtrl,
+                        "Speciality",
+                        icon: Icons.medical_information_outlined,
+                      ),
+                      buildField(
+                        feesCtrl,
+                        "Consultation Fees",
+                        icon: Icons.currency_rupee_outlined,
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      Text(
+                        "Available time",
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color:
+                                      Colors.white.withOpacity(0.25),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                              onPressed: () => pickTime(true),
+                              icon: const Icon(Icons.schedule_outlined,
+                                  size: 18),
+                              label: Text(
+                                startTime == null
+                                    ? "Start time"
+                                    : startTime!.format(context),
+                                style: GoogleFonts.manrope(
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color:
+                                      Colors.white.withOpacity(0.25),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                              onPressed: () => pickTime(false),
+                              icon: const Icon(Icons.schedule,
+                                  size: 18),
+                              label: Text(
+                                endTime == null
+                                    ? "End time"
+                                    : endTime!.format(context),
+                                style: GoogleFonts.manrope(
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                const Color(0xFF3D40CC),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            elevation: 8,
+                          ),
+                          onPressed: isLoading ? null : _handleSignup,
+                          child: isLoading
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor:
+                                        AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  "Create account",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        "Already have an account? ",
+                        style: GoogleFonts.manrope(
+                          fontSize: 13,
+                          color: Colors.white.withOpacity(0.75),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          // TODO: Navigate to login screen when available
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Login screen will be available soon',
+                                style: GoogleFonts.manrope(),
+                              ),
+                              backgroundColor: const Color(0xFF3D40CC),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 0),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          'Log in',
+                          style: GoogleFonts.manrope(
+                            fontSize: 13,
+                            color: const Color(0xFF3D40CC),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    passCtrl.dispose();
+    phoneCtrl.dispose();
+    licenseCtrl.dispose();
+    specialityCtrl.dispose();
+    feesCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget buildField(
+    TextEditingController controller,
+    String hint, {
+    bool isPassword = false,
+    IconData? icon,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: TextField(
+        controller: controller,
+        obscureText: isPassword,
+        decoration: InputDecoration(
+          prefixIcon: icon == null
+              ? null
+              : Icon(
+                  icon,
+                  color: Colors.white.withOpacity(0.7),
+                ),
+          hintText: hint,
+          hintStyle: GoogleFonts.manrope(
+            color: Colors.white.withOpacity(0.45),
+            fontSize: 13,
+          ),
+          filled: true,
+          fillColor: const Color(0xFF1A0F32),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: Colors.white.withOpacity(0.18),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: Colors.white.withOpacity(0.18),
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(
+              color: Color(0xFF3D40CC),
+              width: 1.2,
+            ),
+          ),
+        ),
+        style: GoogleFonts.manrope(
+          color: Colors.white,
+          fontSize: 13,
+        ),
+      ),
+    );
+  }
+}
