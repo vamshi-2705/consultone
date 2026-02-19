@@ -2,7 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-// ── Colour palette (matched with docHistory) ────────────────────────────────
+// ── Colour palette (matched with docHistory) 
 const Color kBg = Color(0xFF03020F);
 const Color kSurface = Color(0xFF080826);
 const Color kAccent = Color(0xFF1D1F8C);
@@ -11,14 +11,14 @@ const Color kCardBg = Color(0x1A1D1F8C);
 const Color kCardBorder = Color(0x331D1F8C);
 const Color kWhite = Colors.white;
 
-// ── Responsive helpers (same pattern as docHistory) ─────────────────────────
+// ── Responsive helpers (same pattern as docHistory)
 extension _Resp on BuildContext {
   double get sw => MediaQuery.of(this).size.width;
   double get sh => MediaQuery.of(this).size.height;
   double sp(double base) => base * (sw / 390).clamp(0.82, 1.22);
 }
 
-// ── Mock model – replace with real backend payload ──────────────────────────
+// ── Mock model – replace with real backend payload 
 class PatientForm {
   final String id;
   final String name;
@@ -181,7 +181,7 @@ class _DocchatState extends State<Docchat> {
   }
 }
 
-// ── Sliver App Bar (styled like history) ────────────────────────────────────
+// ── Sliver App Bar (styled like history) 
 class _ChatSliverAppBar extends StatelessWidget {
   const _ChatSliverAppBar();
 
@@ -201,7 +201,7 @@ class _ChatSliverAppBar extends StatelessWidget {
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.pin,
         // Small title that appears only when the bar is collapsed
-        titlePadding: EdgeInsetsDirectional.only(start: 72, bottom: 16),
+        titlePadding: EdgeInsetsDirectional.only(start: 20, bottom: 80),
         title: Text(
           'Response',
           style: GoogleFonts.poppins(
@@ -261,15 +261,7 @@ class _ChatHeader extends StatelessWidget {
           ),
           SizedBox(height: context.sp(10)),
           // Big "Response" heading when expanded
-          Text(
-            'Response',
-            style: GoogleFonts.poppins(
-              fontSize: context.sp(32),
-              fontWeight: FontWeight.w700,
-              color: kWhite,
-              height: 1.05,
-            ),
-          ),
+          
           SizedBox(height: context.sp(4)),
           Text(
             'Review the patient form and send your response.',
