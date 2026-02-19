@@ -3,7 +3,45 @@ const bcrypt = require("bcryptjs");
 const Patient = require("../model/patientModel");
 const { createPatientToken, checkValidPatient } = require("../services/patientAuth.js")
 const { DoctorModel } = require("../model/doctorModel.js")
+const Consultation = require("../model/consultationModel")
+const multer = require('multer')
+
+const cloudinary = require("../configuration/cloudinary.js")
+const streamifier = require("streamifier");// for clodinary
 const router = express.Router();
+////
+// Multer diskStorage---------------
+// const storage = multer.diskStorage({
+//   destination: function (req, file, cb) {
+//     return cb(null,"./uploads/patient")///destination ,patient ka form kaha ja raha hai 
+//   },
+//   filename: function (req, file, cb) {
+//     return cb(null,`${Date.now()}-${file.originalname}`);// name of the file
+//   }
+// })
+// const upload=multer({storage:storage})
+//---------------------------------
+
+const storage = multer.memoryStorage();// ye RAM me store karta hai file ke binary form ko 
+const upload = multer({
+    storage,
+    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB ho sakta hai 
+});
+
+// cloudinary building pipeline connection for uploading the file -->
+const uploadToCloudinary = (buffer, folder) => {
+    return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(//Open upload connection to Cloudinary inside this folder-->
+            { folder },
+            (error, result) => {
+                if (result) resolve(result);
+                else reject(error);
+            }
+        );
+
+streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
+    });
+};
 
 // signup of patient ---------->
 router.route("/signup").post(async (req, res) => {
@@ -44,5 +82,36 @@ router.route("/login").post(async (req, res) => {
     const token = createPatientToken(patient);
     return res.status(200).json({ token: token });
 
+})
+// route for the consulation form -------->
+//formsubmit by patient---------->
+router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm"), async (req, res) => {
+    const { full_name, age, gender, contactNo, Problem, life_style, type } = req.body;
+    const doctor_id = req.params.doc_id;
+    if (!doctor_id) {
+        return res.json({ error: "doctor id not given" })
+    }
+    const patient_id = req.patient.id;
+
+    //------cloudinary code below ------------//
+    let patientFileUrl;
+    if (req.file) {// cloudResult is js object contain many key value 
+        const cloudResult = await uploadToCloudinary(req.file.buffer, "patient_uploads");
+        patientFileUrl = cloudResult.secure_url;
+    }
+    //---------------------------------------//
+    const con = await Consultation.create({
+        full_name,
+        age,
+        gender,
+        contactNo,
+        type,
+        Problem,
+        life_style,
+        patient_id,
+        doctor_id,
+        patientFileUrl,
+    })
+    return res.status(200).json({ consultation: con })
 })
  module.exports=router;
