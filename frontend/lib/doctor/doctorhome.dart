@@ -1,6 +1,9 @@
 import "package:flutter/material.dart";
 import "package:carousel_slider/carousel_slider.dart";
+import 'package:frontend/doctor/docHistory.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/doctor/profile.dart';
+
 
 class DoctorHome extends StatefulWidget {
   const DoctorHome({super.key});
@@ -108,6 +111,10 @@ class _DoctorHomeState extends State<DoctorHome> {
             elevation: 0,
             backgroundColor: primaryColor,
             centerTitle: true,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 8.0),
+              child: _buildAppBarMenu(),
+            ),
             flexibleSpace: LayoutBuilder(
               builder: (context, constraints) {
                 final double maxHeight = constraints.maxHeight;
@@ -272,6 +279,12 @@ class _DoctorHomeState extends State<DoctorHome> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _buildReportAnalyserCard(),
+                  ),
+                  const SizedBox(height: 16),
+                  // View History Card
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _buildHistoryCard(),
                   ),
                   const SizedBox(height: 24),
                   // Tab View for Cases
@@ -480,6 +493,54 @@ class _DoctorHomeState extends State<DoctorHome> {
     );
   }
 
+  Widget _buildHistoryCard() {
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => Dochistory()));
+      },
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111023),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.history, color: Colors.white, size: 28),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'View History',
+                    style: GoogleFonts.poppins(
+                      textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'See recent activity and patient history',
+                    style: GoogleFonts.manrope(textStyle: TextStyle(color: Colors.white70, fontSize: 14)),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTabView() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,6 +618,29 @@ class _DoctorHomeState extends State<DoctorHome> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildAppBarMenu() {
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.dashboard, color: Colors.white),
+      onSelected: (value) {
+        switch (value) {
+          case 'profile':
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DoctorProfileScreen()));
+            break;
+          case 'contact':
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
+            break;
+          case 'dashboard':
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Go to dashboard (TODO)')));
+            break;
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'profile', child: Text('Profile')),
+        const PopupMenuItem(value: 'contact', child: Text('Contact Us')),
+      ],
     );
   }
 

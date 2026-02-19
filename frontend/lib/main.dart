@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/doctor/doctorhome.dart';
+import 'package:google_fonts/google_fonts.dart';import 'package:frontend/doctor/docHistory.dart';
+
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/doctor/docHistory.dart';
 
@@ -9,7 +11,7 @@ void main() {
 
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
-
+  
   @override
   Widget build(BuildContext context) {
     final base = ThemeData.dark();
@@ -40,10 +42,11 @@ class MainApp extends StatelessWidget {
           textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
         ),
       ),
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Dochistory()
     );
 
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Dochistory(),
+    );
   }
 }

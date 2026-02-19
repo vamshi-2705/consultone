@@ -10,8 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   carousel_slider: ^5.0.0
-  google_fonts: ^4.0.3
- 
+  google_fonts: ^6.2.1
   file_picker: ^8.0.0
 
 dev_dependencies:
