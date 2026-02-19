@@ -7,6 +7,7 @@ import 'package:frontend/patient/patienthome.dart';
 import 'package:frontend/patient/screens/login_screen.dart';
 import 'package:frontend/patient/services/authgate.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
+import 'package:frontend/start_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 void main() {
@@ -53,7 +54,7 @@ class MainApp extends StatelessWidget {
         theme: theme,
         home: AuthGate(
           child: _RoleRouter(),
-          fallback: const LoginScreen(),
+          fallback: const StartPage(),
         ),
       );
   }
