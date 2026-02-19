@@ -1,8 +1,8 @@
 import "package:flutter/material.dart";
 import "package:carousel_slider/carousel_slider.dart";
-import 'package:frontend/doctor/docHistory.dart';
+import 'package:frontend/doctor/docHistory/docHistory.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:frontend/doctor/profile.dart';
+import 'package:frontend/doctor/doctorProfile/profile.dart';
 
 
 class DoctorHome extends StatefulWidget {
@@ -404,7 +404,7 @@ class _DoctorHomeState extends State<DoctorHome> {
             );
           },
           options: CarouselOptions(
-            height: (MediaQuery.of(context).size.height * 0.22).clamp(140.0, 260.0) as double,
+            height: (MediaQuery.of(context).size.height * 0.22).clamp(140.0, 260.0),
             viewportFraction: 0.9,
             autoPlay: true,
             autoPlayInterval: const Duration(seconds: 4),
@@ -684,7 +684,7 @@ class _DoctorHomeState extends State<DoctorHome> {
   Widget _buildPatientCard(Map<String, dynamic> patient) {
     final isEmergency = patient['type'] == 'Emergency';
     final accentColor = isEmergency ? const Color(0xFFFF6B9D) : const Color(0xFF4ECDC4);
-    final avatarRadius = ((MediaQuery.of(context).size.width * 0.07).clamp(16.0, 36.0)) as double;
+    final avatarRadius = (MediaQuery.of(context).size.width * 0.07).clamp(16.0, 36.0);
 
     return Container(
       decoration: BoxDecoration(
