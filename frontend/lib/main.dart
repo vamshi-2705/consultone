@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/doctor/doctorHome/doctorhome.dart';
 import 'package:frontend/doctor/auth/doctor_signUp.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:frontend/patient/patienthome.dart';
+// import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:frontend/patient/screens/login_screen.dart';
+import 'package:frontend/patient/services/authgate.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 void main() {
@@ -43,10 +48,48 @@ class MainApp extends StatelessWidget {
       ),
     );
 
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: theme,
-      home: DoctorSignupScreen(),
-    );
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        home: AuthGate(
+          child: _RoleRouter(),
+          fallback: const LoginScreen(),
+        ),
+      );
   }
 }
+
+/// Widget to route user to correct home based on role
+class _RoleRouter extends StatefulWidget {
+  @override
+  State<_RoleRouter> createState() => _RoleRouterState();
+}
+
+class _RoleRouterState extends State<_RoleRouter> {
+  String? _role;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    final role = await TokenStorage.getUserRole();
+    setState(() {
+      _role = role;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_role == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_role == 'doctor') {
+      return const DoctorHome();
+    } else {
+      return PatientHome();
+    }
+  }
+  }
