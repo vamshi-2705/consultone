@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/doctor/doctorhome.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/doctor/docHistory.dart';
 
 void main() {
@@ -10,9 +12,38 @@ class MainApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = ThemeData.dark();
+    final textTheme = base.textTheme;
+
+    final appTextTheme = TextTheme(
+      headlineLarge: GoogleFonts.poppins(textStyle: textTheme.headlineLarge),
+      headlineMedium: GoogleFonts.poppins(textStyle: textTheme.headlineMedium),
+      headlineSmall: GoogleFonts.poppins(textStyle: textTheme.headlineSmall),
+      titleLarge: GoogleFonts.manrope(textStyle: textTheme.titleLarge),
+      titleMedium: GoogleFonts.manrope(textStyle: textTheme.titleMedium),
+      titleSmall: GoogleFonts.manrope(textStyle: textTheme.titleSmall),
+      bodyLarge: GoogleFonts.manrope(textStyle: textTheme.bodyLarge),
+      bodyMedium: GoogleFonts.manrope(textStyle: textTheme.bodyMedium),
+      bodySmall: GoogleFonts.manrope(textStyle: textTheme.bodySmall),
+      labelLarge: GoogleFonts.oswald(textStyle: textTheme.labelLarge),
+      labelSmall: GoogleFonts.oswald(textStyle: textTheme.labelSmall),
+    );
+
+    final theme = base.copyWith(
+      textTheme: appTextTheme,
+      scaffoldBackgroundColor: const Color(0xFF0F0024),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: const Color(0xFF1D1F8C),
+        centerTitle: true,
+        foregroundColor: Colors.white,
+        titleTextStyle: GoogleFonts.poppins(
+          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+        ),
+      ),
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Dochistory()
     );
+
   }
 }
