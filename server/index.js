@@ -4,6 +4,7 @@ const app=express()
 const bcrypt = require("bcryptjs");
 app.use(express.json()); 
 const handlePatientRoute = require("./routes/patient.js")
+const { doctorRouter } = require("./routes/doctor.js")
 const port=process.env.PORT||5000;
 const mongoose =require("mongoose")
 const cors=require("cors")
@@ -16,3 +17,4 @@ app.listen(port,()=>{
 })
 // route for the patient ---->
 app.use("/patient",handlePatientRoute);
+app.use("/doctor", doctorRouter);
