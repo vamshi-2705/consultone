@@ -16,7 +16,6 @@ const Color kWhite = Colors.white;
 // ── Responsive helpers
 extension _Resp on BuildContext {
   double get sw => MediaQuery.of(this).size.width;
-  double get sh => MediaQuery.of(this).size.height;
   double sp(double base) => base * (sw / 390).clamp(0.82, 1.22);
 }
 

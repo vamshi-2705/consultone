@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/doctor/docHistory/docHistory.dart';
-import 'package:frontend/doctor/doctorhome.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:frontend/doctor/docHistory.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:frontend/doctor/docHistory.dart';
+import 'package:frontend/doctor/doctorHome/doctorhome.dart';
 
 void main() {
   runApp(const MainApp());
@@ -45,9 +41,10 @@ class MainApp extends StatelessWidget {
       ),
     );
 
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Dochistory(),
+      theme: theme,
+      home: const DoctorHome(),
     );
   }
 }
