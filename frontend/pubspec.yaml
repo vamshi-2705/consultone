@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  carousel_slider: ^5.0.0
+  google_fonts: ^4.0.3
 
 dev_dependencies:
   flutter_test:
