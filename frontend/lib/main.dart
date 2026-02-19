@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/doctor/docChat.dart';
 import 'package:frontend/doctor/docHistory.dart';
 
 void main() {
@@ -12,7 +13,7 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Dochistory()
+      home: Docchat()
     );
   }
 }
