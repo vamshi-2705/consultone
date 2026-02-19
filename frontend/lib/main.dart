@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/doctor/doctorhome.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:google_fonts/google_fonts.dart';import 'package:frontend/doctor/docHistory.dart';
+
 void main() {
   runApp(const MainApp());
 }
 
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
-
+  
   @override
   Widget build(BuildContext context) {
     final base = ThemeData.dark();
     final textTheme = base.textTheme;
-
+    
     final appTextTheme = TextTheme(
       headlineLarge: GoogleFonts.poppins(textStyle: textTheme.headlineLarge),
       headlineMedium: GoogleFonts.poppins(textStyle: textTheme.headlineMedium),
