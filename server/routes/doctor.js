@@ -5,6 +5,72 @@ const bcrypt = require('bcrypt');
 const { z } = require("zod");
 const { doctorMiddleware } = require("../middlewares/doctor");
 const { createToken } = require("../services/doctorAuth")
+const Consultation = require("../model/consultationModel")
+const cloudinary = require("../configuration/cloudinary.js")
+const streamifier = require("streamifier");// for clodinary
+const multer = require("multer");
+///////////
+const storage = multer.memoryStorage();
+
+const upload = multer({
+    storage, limits: { fileSize: 10 * 1024 * 1024 } // 10MB
+});
+
+//
+const uploadToCloudinary = (buffer, folder) => {
+    return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+            { folder },
+            (error, result) => {
+                if (result) resolve(result);
+                else reject(error);
+            }
+        );
+
+        streamifier.createReadStream(buffer).pipe(stream);
+    });
+};
+// this is route for showing form 
+                      
+doctorRouter.get("/showform/:consultId", doctorMiddleware, async function (req, res) {
+    try {
+        const consultId = req.params.consultId;
+
+        const consultation = await Consultation.findById(consultId)
+            .populate("patient_id", "name")
+            .populate("doctor_id", "name speciality");
+
+
+        if (!consultation) {
+            return res.status(404).json({ msg: "Consultation not found" });
+        }
+
+        res.json(consultation);
+
+    } catch (e) {
+        res.status(500).json({ msg: "Server error", error: e.message });
+    }
+});
+// route for the doctor to upload the file ------------>
+doctorRouter.route("/form/:consultId").post(doctorMiddleware, upload.single("doctorAnswer"), async (req, res) => {
+    const _id = req.params.consultId;
+    const doctorId = req.doctorId;
+
+    let doctorFileUrl;
+
+    if (req.file) {
+        const cloudResult = await uploadToCloudinary(
+            req.file.buffer,
+            "doctor_uploads"
+        );
+
+        doctorFileUrl = cloudResult.secure_url;
+    }
+
+    const response = await Consultation.findByIdAndUpdate({ _id, doctor_id: doctorId }, { status: "responded", doctorFileUrl }, { new: true });
+    return res.status(200).json({ response });
+})
+
 
 // signup route for doctor
 doctorRouter.post("/signup", async function (req, res) {
