@@ -6,6 +6,7 @@ const bcrypt = require("bcryptjs");
 app.use(express.json()); 
 const handlePatientRoute = require("./routes/patient.js")
 const { doctorRouter } = require("./routes/doctor.js")
+const newsRoute = require("./routes/news.js");
 const port=process.env.PORT||5000;
 const mongoose =require("mongoose")
 const cors=require("cors")
@@ -19,6 +20,7 @@ mongoose.connect ("mongodb+srv://orbital:orbital1058@cluster0.ediaafr.mongodb.ne
 app.use("/patient",handlePatientRoute);
 app.use("/doctor", doctorRouter);
 app.use("/home",handlehome);
+app.use("/news", newsRoute);
 //
 app.listen(port,()=>{
     console.log("server started");
