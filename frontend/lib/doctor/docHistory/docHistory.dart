@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/app_route_observer.dart';
+import 'package:frontend/patient/services/apiservice.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
+import 'dart:developer' as developer;
 
 // ── Colour palette ──────────────────────────────────────────────────────────
 const Color kBg = Color(0xFF03020F); // very deep navy-black
@@ -37,111 +40,6 @@ class CaseModel {
 
 enum CaseType { emergency, normal }
 
-const List<CaseModel> _mockCases = [
-  // ── Resolved ────────────────────────────────────────────────────────────
-  CaseModel(
-    consultationId: 'C-0041',
-    patientName: 'Aria Fernandez',
-    diagnosis: 'Acute Myocardial Infarction',
-    date: '18 Feb 2026',
-    time: '08:32 AM',
-    type: CaseType.emergency,
-    status: 'Resolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0038',
-    patientName: 'Rayan Okonkwo',
-    diagnosis: 'Hypertension Review',
-    date: '15 Feb 2026',
-    time: '09:45 AM',
-    type: CaseType.normal,
-    status: 'Resolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0035',
-    patientName: 'Lena Müller',
-    diagnosis: 'Pneumothorax',
-    date: '12 Feb 2026',
-    time: '06:10 AM',
-    type: CaseType.emergency,
-    status: 'Resolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0033',
-    patientName: 'James Whitfield',
-    diagnosis: 'Appendicitis',
-    date: '10 Feb 2026',
-    time: '11:45 PM',
-    type: CaseType.emergency,
-    status: 'Resolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0031',
-    patientName: 'Aisha Nkosi',
-    diagnosis: 'Migraine Management',
-    date: '08 Feb 2026',
-    time: '02:30 PM',
-    type: CaseType.normal,
-    status: 'Resolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0029',
-    patientName: 'Carlos Romero',
-    diagnosis: 'Fractured Radius',
-    date: '06 Feb 2026',
-    time: '04:00 PM',
-    type: CaseType.normal,
-    status: 'Resolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0027',
-    patientName: 'Fatima Al-Hassan',
-    diagnosis: 'Septic Shock',
-    date: '04 Feb 2026',
-    time: '01:15 AM',
-    type: CaseType.emergency,
-    status: 'Resolved',
-  ),
-  // ── Unresolved ──────────────────────────────────────────────────────────
-  CaseModel(
-    consultationId: 'C-0040',
-    patientName: 'Marcus Lee',
-    diagnosis: 'Type-2 Diabetes Follow-up',
-    date: '17 Feb 2026',
-    time: '11:00 AM',
-    type: CaseType.normal,
-    status: 'Unresolved',
-  ),
-  CaseModel(
-    consultationId: 'C-0037',
-    patientName: 'Priya Sharma',
-    diagnosis: 'Ischemic Stroke',
-    date: '14 Feb 2026',
-    time: '01:20 AM',
-    type: CaseType.emergency,
-    status: 'Unresolved',
-  ),
-  // ── Cancelled ───────────────────────────────────────────────────────────
-  CaseModel(
-    consultationId: 'C-0039',
-    patientName: 'Sophie Blanc',
-    diagnosis: 'Severe Allergic Reaction',
-    date: '16 Feb 2026',
-    time: '03:15 PM',
-    type: CaseType.emergency,
-    status: 'Cancelled',
-  ),
-  CaseModel(
-    consultationId: 'C-0036',
-    patientName: 'Ethan Clarke',
-    diagnosis: 'Annual Health Check',
-    date: '13 Feb 2026',
-    time: '10:30 AM',
-    type: CaseType.normal,
-    status: 'Cancelled',
-  ),
-];
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 class Dochistory extends StatefulWidget {
@@ -154,6 +52,8 @@ class Dochistory extends StatefulWidget {
 class _DochistoryState extends State<Dochistory>
     with SingleTickerProviderStateMixin, RouteAware, WidgetsBindingObserver {
   late TabController _tabController;
+  bool _loading = false;
+  List<CaseModel> _cases = [];
 
   void _refreshData() {
     if (mounted) setState(() {});
@@ -164,6 +64,7 @@ class _DochistoryState extends State<Dochistory>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(length: 3, vsync: this);
+    _loadHistory();
   }
 
   @override
@@ -200,7 +101,68 @@ class _DochistoryState extends State<Dochistory>
   // 0 = Resolved  · 1 = Unresolved  · 2 = Cancelled
   List<CaseModel> _filtered(int index) {
     const statuses = ['Resolved', 'Unresolved', 'Cancelled'];
-    return _mockCases.where((c) => c.status == statuses[index]).toList();
+    return _cases.where((c) => c.status == statuses[index]).toList();
+  }
+
+  int _countForTab(int index) {
+    const statuses = ['Resolved', 'Unresolved', 'Cancelled'];
+    return _cases.where((c) => c.status == statuses[index]).length;
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() => _loading = true);
+    try {
+      final token = await TokenStorage.getToken();
+      final res = await ApiService().get('/doctor/history', token: token);
+
+      List<dynamic> raw;
+      if (res is List) {
+        raw = res;
+      } else if (res is Map && res['cases'] is List) {
+        raw = res['cases'];
+      } else if (res is Map) {
+        // Some backends return { doctor: {...}, cases: [...] }
+        raw = res.values.where((v) => v is List).cast<List>().fold<List<dynamic>>([], (p, e) => p..addAll(e));
+      } else {
+        raw = [];
+      }
+
+      final parsed = raw.map<CaseModel>((c) {
+        final id = c['_id']?.toString() ?? c['id']?.toString() ?? 'unknown';
+        final patient = (c['patient_id'] is Map) ? (c['patient_id']['name'] ?? 'Patient') : (c['patient_id']?.toString() ?? 'Patient');
+        final diagnosis = (c['doctorNotes'] ?? c['Problem'] ?? c['diagnosis'] ?? '').toString();
+        final created = c['createdAt']?.toString() ?? c['created_at']?.toString() ?? DateTime.now().toIso8601String();
+        DateTime dt = DateTime.tryParse(created) ?? DateTime.now();
+        final date = '${dt.day.toString().padLeft(2,'0')} ${_monthName(dt.month)} ${dt.year}';
+        final time = TimeOfDay.fromDateTime(dt).format(context);
+        final type = (c['type']?.toString() ?? '').toLowerCase() == 'emergency' ? CaseType.emergency : CaseType.normal;
+        final status = (c['status']?.toString() ?? 'Unresolved');
+
+        return CaseModel(
+          consultationId: id,
+          patientName: patient,
+          diagnosis: diagnosis,
+          date: date,
+          time: time,
+          type: type,
+          status: status,
+        );
+      }).toList();
+
+      setState(() {
+        _cases = parsed;
+      });
+      developer.log('Loaded ${_cases.length} history cases', name: 'DocHistory');
+    } catch (e) {
+      developer.log('Failed to load history: $e', name: 'DocHistory');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _monthName(int m) {
+    const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return (m>=1 && m<=12) ? names[m-1] : '';
   }
 
   @override
@@ -212,28 +174,27 @@ class _DochistoryState extends State<Dochistory>
           _HistorySliverAppBar(
             tabController: _tabController,
             forceElevated: innerBoxIsScrolled,
+            countForTab: _countForTab,
           ),
         ],
-        body: TabBarView(
-          controller: _tabController,
-          children: List.generate(
-            3,
-            (i) => AnimatedBuilder(
-              animation: _tabController,
-              builder: (_, __) => _CaseList(cases: _filtered(i)),
-            ),
-          ),
-        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                controller: _tabController,
+                children: List.generate(
+                  3,
+                  (i) => AnimatedBuilder(
+                    animation: _tabController,
+                    builder: (_, __) => _CaseList(cases: _filtered(i)),
+                  ),
+                ),
+              ),
       ),
     );
   }
 }
 
-// ── Tab count helper (top-level so both header and filter can use it) ────────
-int _countForTab(int index) {
-  const statuses = ['Resolved', 'Unresolved', 'Cancelled'];
-  return _mockCases.where((c) => c.status == statuses[index]).length;
-}
+// (counts are provided by the stateful widget)
 
 // ── Responsive helpers ────────────────────────────────────────────────────────
 extension _Resp on BuildContext {
@@ -247,10 +208,12 @@ class _HistorySliverAppBar extends StatelessWidget {
   const _HistorySliverAppBar({
     required this.tabController,
     required this.forceElevated,
+    required this.countForTab,
   });
 
   final TabController tabController;
   final bool forceElevated;
+  final int Function(int) countForTab;
 
   @override
   Widget build(BuildContext context) {
@@ -283,6 +246,7 @@ class _HistorySliverAppBar extends StatelessWidget {
         background: _ExpandedHeader(
           expandedHeight: expandedH,
           tabController: tabController,
+          countForTab: countForTab,
         ),
       ),
       bottom: PreferredSize(
@@ -298,9 +262,11 @@ class _ExpandedHeader extends StatelessWidget {
   const _ExpandedHeader({
     required this.expandedHeight,
     required this.tabController,
+    required this.countForTab,
   });
   final double expandedHeight;
   final TabController tabController;
+  final int Function(int) countForTab;
 
   @override
   Widget build(BuildContext context) {
@@ -345,7 +311,7 @@ class _ExpandedHeader extends StatelessWidget {
                 builder: (_, __) {
                   final index = tabController.index;
                   const labels = ['Resolved', 'Unresolved', 'Cancelled'];
-                  final count = _countForTab(index);
+                  final count = countForTab(index);
                   return _PillBadge(
                     icon: Icons.folder_copy_rounded,
                     label: '$count ${labels[index]}',
