@@ -1,5 +1,6 @@
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/health_news/health_news_provider.dart';
 import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -15,13 +16,15 @@ import 'package:flutter/material.dart';
 import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:frontend/patient/profile/patient_profile.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'dart:async';
 
 class PatientHome extends ConsumerStatefulWidget {
   @override
   ConsumerState<PatientHome> createState() => _PatientHomeState();
 }
 
-class _PatientHomeState extends ConsumerState<PatientHome> {
+class _PatientHomeState extends ConsumerState<PatientHome>
+    with RouteAware, WidgetsBindingObserver {
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkColor = Color(0xFF080826);
   final TextEditingController _searchCtrl = TextEditingController();
@@ -36,6 +39,12 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
   List<Map<String, dynamic>> _doctors = [];
   int _doctorTabIndex = 0;
   bool _doctorsLoading = false;
+
+  // Notifications
+  List<Map<String, dynamic>> _notifications = [];
+  bool _notificationsLoading = false;
+  Timer? _notificationCheckTimer;
+  Timer? _notificationDismissTimer;
 
   final ApiService _api = ApiService();
 
@@ -62,7 +71,8 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                   'name': m['name'] ?? 'Doctor',
                   'speciality': m['speciality'] ?? 'General',
                   'fee': m['fees'] ?? 0,
-                  'licenceId': m['licenceId'] ?? '',
+                  'regId': m['licenceId'] ?? '',
+                  'availTime': m['availTime'] ?? '',
                 });
               }
             }
@@ -79,9 +89,178 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
     }
   }
 
+  /// Returns true if current time is within the doctor's availTime range.
+  /// availTime format from DB: "9:00 AM - 5:00 PM" or "09:00 - 17:00".
+  bool _isDoctorAvailable(String availTime) {
+    if (availTime.isEmpty) return true;
+    try {
+      final parts = availTime.split(' - ');
+      if (parts.length != 2) return true;
+      final start = _parseTime(parts[0].trim());
+      final end = _parseTime(parts[1].trim());
+      if (start == null || end == null) return true;
+      final now = DateTime.now();
+      final nowMins = now.hour * 60 + now.minute;
+      if (start <= end) {
+        return nowMins >= start && nowMins <= end;
+      }
+      return nowMins >= start || nowMins <= end;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  int? _parseTime(String s) {
+    final m24 = RegExp(r'^(\d{1,2}):(\d{2})$');
+    final m12 = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false);
+    var m = m12.firstMatch(s);
+    if (m != null) {
+      var h = int.parse(m.group(1)!);
+      final mins = int.parse(m.group(2)!);
+      final ampm = (m.group(3) ?? '').toUpperCase();
+      if (ampm == 'PM' && h != 12) h += 12;
+      if (ampm == 'AM' && h == 12) h = 0;
+      return h * 60 + mins;
+    }
+    m = m24.firstMatch(s);
+    if (m != null) {
+      final h = int.parse(m.group(1)!);
+      final mins = int.parse(m.group(2)!);
+      return h * 60 + mins;
+    }
+    return null;
+  }
+
+  Future<void> _fetchNotifications() async {
+    final token = await TokenStorage.getToken();
+    if (token == null || token.isEmpty) {
+      print("No token available");
+      return;
+    }
+    try {
+      print("Fetching notifications...");
+      final res = await _api.get('/patient/notifications', token: token);
+      print("Notification response: $res");
+      
+      // Try different response structures
+      List<dynamic> notifList = [];
+      
+      if (res is Map) {
+        // Try 'notifications' key first
+        if (res.containsKey('notifications')) {
+          notifList = res['notifications'] as List<dynamic>? ?? [];
+        }
+        // Try direct response as list
+        else if (res.containsKey('data')) {
+          notifList = res['data'] as List<dynamic>? ?? [];
+        }
+        // Try other common keys
+        else if (res.containsKey('alert') || res.containsKey('alerts')) {
+          notifList = res['alert'] ?? res['alerts'] ?? [];
+        }
+      }
+      
+      print("Notifications list: $notifList");
+      final newNotifications = <Map<String, dynamic>>[];
+      
+      for (final notif in notifList) {
+        final m = Map<String, dynamic>.from(notif as Map);
+        newNotifications.add({
+          'id': m['_id'] ?? m['id'] ?? '',
+          'title': m['title'] ?? m['subject'] ?? 'Notification',
+          'message': m['message'] ?? m['content'] ?? m['body'] ?? '',
+          'type': m['type'] ?? 'alert',
+          'createdAt': m['createdAt'] ?? m['createddate'] ?? '',
+          'read': m['read'] ?? m['isRead'] ?? false,
+        });
+      }
+      
+      print("Processed notifications: $newNotifications");
+      
+      if (mounted) {
+        setState(() => _notifications = newNotifications);
+        
+        // Show popup for unread notifications
+        if (newNotifications.isNotEmpty) {
+          final unread = newNotifications.where((n) => n['read'] == false).toList();
+          if (unread.isNotEmpty) {
+            _showNotificationPopup(unread.first);
+          }
+        }
+      }
+    } catch (e) {
+      print("Fetch notifications error: $e");
+      print("Error details: ${e.toString()}");
+    }
+  }
+
+  void _showNotificationPopup(Map<String, dynamic> notification) {
+    _notificationDismissTimer?.cancel();
+    
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              notification['title'] ?? 'Notification',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              notification['message'] ?? '',
+              style: GoogleFonts.manrope(
+                fontSize: 12,
+                color: Colors.white70,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+        backgroundColor: primaryColor,
+        duration: const Duration(seconds: 5),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+    
+    _notificationDismissTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
+    });
+  }
+
+  void _refreshData() {
+    ref.invalidate(newsProvider);
+    try {
+      final dt = doctypesymptom();
+      final specs = _selectedSymptoms.isEmpty
+          ? dt.symptoms.keys.toList()
+          : _selectedSymptoms
+              .map((s) => _symptomToSpeciality[s] ?? '')
+              .where((sp) => sp.isNotEmpty)
+              .toSet()
+              .toList();
+      _loadDoctorsBySpecialities(specs);
+    } catch (_) {}
+    _fetchNotifications();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     try {
       final dt = doctypesymptom();
       final merged = <String>{};
@@ -104,6 +283,46 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
       _filteredSymptoms = [];
       _symptomToSpeciality = {};
     }
+    
+    // Fetch notifications on startup
+    _fetchNotifications();
+    
+    // Set up periodic notification check every 30 seconds
+    _notificationCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _fetchNotifications();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
+    _searchCtrl.dispose();
+    _notificationCheckTimer?.cancel();
+    _notificationDismissTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.unsubscribe(this);
+    final route = ModalRoute.of(context);
+    if (route != null && route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _refreshData();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshData();
+    }
   }
 
   @override
@@ -124,6 +343,12 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
               padding: const EdgeInsets.only(left: 8.0),
               child: _buildAppBarMenu(),
             ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12.0),
+                child: _buildNotificationIcon(),
+              ),
+            ],
             flexibleSpace: LayoutBuilder(
               builder: (context, constraints) {
                 final double maxHeight = constraints.maxHeight;
@@ -400,11 +625,8 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                       ],
                     ),
                   ),
-                  // Health News Carousel
-                  _buildHealthNewsCarousel(),
-                  const SizedBox(height: 24),
 
-                  // Doctors section with Free/Paid tabs
+                  // Doctors section with Free/Paid tabs — above Health News
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
@@ -421,6 +643,7 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Simple segmented control instead of TabBar
                         Container(
@@ -490,10 +713,9 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        // Grid of doctors (two columns). shrinkWrap + NeverScrollable to let
-                        // outer CustomScrollView handle scrolling.
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                        // Horizontal scrollable list of doctors
+                        SizedBox(
+                          height: MediaQuery.of(context).size.width > 600 ? 220 : 200,
                           child: _doctorsLoading
                               ? const Center(
                                   child: Padding(
@@ -501,38 +723,39 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                                     child: CircularProgressIndicator(),
                                   ),
                                 )
-                              : GridView.count(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 0.72,
-                                  children:
-                                      (_doctorTabIndex == 0
-                                              ? _doctors
-                                                    .where(
-                                                      (d) =>
-                                                          ((d['fee'] ?? 0)
-                                                              as num) ==
-                                                          0,
-                                                    )
-                                                    .toList()
-                                              : _doctors
-                                                    .where(
-                                                      (d) =>
-                                                          ((d['fee'] ?? 0)
-                                                              as num) >
-                                                          0,
-                                                    )
-                                                    .toList())
-                                          .map((doc) => _buildDoctorCard(doc))
-                                          .toList(),
+                              : Builder(
+                                  builder: (context) {
+                                    var filtered = _doctorTabIndex == 0
+                                        ? _doctors.where((d) =>
+                                            ((d['fee'] ?? 0) as num) == 0)
+                                        : _doctors.where((d) =>
+                                            ((d['fee'] ?? 0) as num) > 0);
+                                    filtered = filtered.where((d) =>
+                                        _isDoctorAvailable(
+                                            (d['availTime'] ?? '') as String));
+                                    final list = filtered.toList();
+                                    final cardWidth = MediaQuery.of(context).size.width > 600 ? 160.0 : 140.0;
+                                    return ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                      itemCount: list.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (context, index) => SizedBox(
+                                        width: cardWidth,
+                                        child: _buildDoctorCard(list[index]),
+                                      ),
+                                    );
+                                  },
                                 ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 24),
+
+                  // Health News Carousel
+                  _buildHealthNewsCarousel(),
                   const SizedBox(height: 24),
                   const SizedBox(height: 100), // Space for floating button
                 ],
@@ -695,6 +918,183 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildNotificationIcon() {
+    final unreadCount = _notifications.where((n) => n['read'] == false).length;
+    
+    return Stack(
+      alignment: Alignment.topRight,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.notifications_none, color: Colors.white),
+          onPressed: () => _showNotificationModal(),
+          padding: const EdgeInsets.all(8),
+        ),
+        if (unreadCount > 0)
+          Positioned(
+            right: 4,
+            top: 4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.red,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                unreadCount.toString(),
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showNotificationModal() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF080826),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Row(
+              children: [
+                Text(
+                  'Notifications',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white70),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            
+            // Notifications List
+            if (_notifications.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Text(
+                  'No notifications yet',
+                  style: GoogleFonts.manrope(
+                    color: Colors.white70,
+                    fontSize: 14,
+                  ),
+                ),
+              )
+            else
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _notifications.length,
+                  separatorBuilder: (_, __) => Divider(
+                    color: Colors.white10,
+                    height: 1,
+                  ),
+                  itemBuilder: (context, index) {
+                    final notif = _notifications[index];
+                    final isRead = notif['read'] == true;
+                    
+                    return Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(
+                        color: isRead
+                            ? Colors.transparent
+                            : primaryColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: primaryColor.withOpacity(0.2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.notifications_active,
+                            color: primaryColor,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          notif['title'] ?? '',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        subtitle: Text(
+                          notif['message'] ?? '',
+                          style: GoogleFonts.manrope(
+                            fontSize: 11,
+                            color: Colors.white70,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: !isRead
+                            ? Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            : null,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 16),
+            // Manual Refresh Button
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  _fetchNotifications();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Refreshing notifications...'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Refresh'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -997,210 +1397,204 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
               const Color(0xFF0C0B38),
             ],
           ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: accentColor.withOpacity(0.5), width: 1.4),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accentColor.withOpacity(0.5), width: 1.2),
           boxShadow: [
             BoxShadow(
-              color: accentColor.withOpacity(0.28),
-              blurRadius: 28,
+              color: accentColor.withOpacity(0.2),
+              blurRadius: 16,
               spreadRadius: 0,
-              offset: const Offset(0, 8),
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Top accent bar ─────────────────────────────────────────
-            Container(
-              height: 5,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [accentColor, accentColor.withOpacity(0.15)],
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(18),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ── Top accent bar ─────────────────────────────────────────
+              Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [accentColor, accentColor.withOpacity(0.15)],
+                  ),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
                 ),
               ),
-            ),
 
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── Avatar + Name ──────────────────────────────────
-                  Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              accentColor.withOpacity(0.8),
-                              accentColor.withOpacity(0.3),
-                            ],
-                          ),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: accentColor.withOpacity(0.4), width: 1.5),
-                        ),
-                        child: Center(
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : '?',
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Dr. $name',
-                              style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            if (licenceId.isNotEmpty) ...
-                            [
-                              const SizedBox(height: 3),
-                              Row(
-                                children: [
-                                  Icon(Icons.badge_rounded,
-                                      size: 9,
-                                      color: accentColor.withOpacity(0.75)),
-                                  const SizedBox(width: 3),
-                                  Flexible(
-                                    child: Text(
-                                      licenceId,
-                                      style: GoogleFonts.manrope(
-                                        color:
-                                            accentColor.withOpacity(0.8),
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 0.4,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // ── Speciality badge ───────────────────────────────
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: accentColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                          color: accentColor.withOpacity(0.3), width: 1),
-                    ),
-                    child: Row(
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ── Avatar + Name ──────────────────────────────────
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.medical_services_rounded,
-                            size: 10, color: accentColor),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            speciality,
-                            style: GoogleFonts.manrope(
-                              color: accentColor,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                accentColor.withOpacity(0.8),
+                                accentColor.withOpacity(0.3),
+                              ],
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: accentColor.withOpacity(0.4), width: 1.2),
+                          ),
+                          child: Center(
+                            child: Text(
+                              name.isNotEmpty ? name[0].toUpperCase() : '?',
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                name,
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11,
+                                  height: 1.1,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (licenceId.isNotEmpty)
+                                Text(
+                                  licenceId,
+                                  style: GoogleFonts.manrope(
+                                    color: accentColor.withOpacity(0.7),
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
 
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 8),
 
-                  // ── Fee + Book row ──────────────────────────────────
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    // ── Speciality badge ───────────────────────────────
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: accentColor.withOpacity(0.25), width: 0.8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            'Consultation',
-                            style: GoogleFonts.manrope(
-                              color: Colors.white38,
-                              fontSize: 9.5,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          Text(
-                            isFree ? 'FREE' : '₹$fee',
-                            style: GoogleFonts.poppins(
-                              color: accentColor,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                          Icon(Icons.medical_services_rounded,
+                              size: 8, color: accentColor),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              speciality,
+                              style: GoogleFonts.manrope(
+                                color: accentColor,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              accentColor,
-                              accentColor.withOpacity(0.7),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accentColor.withOpacity(0.35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // ── Fee + Book row ──────────────────────────────────
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Fee',
+                              style: GoogleFonts.manrope(
+                                color: Colors.white38,
+                                fontSize: 8,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                            Text(
+                              isFree ? 'FREE' : '₹$fee',
+                              style: GoogleFonts.poppins(
+                                color: accentColor,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
-                        child: Text(
-                          'Book',
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                accentColor,
+                                accentColor.withOpacity(0.7),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accentColor.withOpacity(0.3),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            'Book',
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

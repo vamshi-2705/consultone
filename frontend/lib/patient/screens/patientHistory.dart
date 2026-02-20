@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
@@ -99,7 +100,7 @@ extension _Resp on BuildContext {
 }
 
 class _PatientHistoryState extends State<PatientHistory>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RouteAware, WidgetsBindingObserver {
   late TabController _tabController;
   final ApiService _api = ApiService();
   List<_PatientCase> _resolved = [];
@@ -110,14 +111,39 @@ class _PatientHistoryState extends State<PatientHistory>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(length: 2, vsync: this);
     _loadHistory();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
     _tabController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.unsubscribe(this);
+    final route = ModalRoute.of(context);
+    if (route != null && route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _loadHistory();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadHistory();
+    }
   }
 
   Future<void> _loadHistory() async {

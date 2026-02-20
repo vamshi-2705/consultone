@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/app_route_observer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -40,7 +41,8 @@ class PatientConsultationChatScreen extends ConsumerStatefulWidget {
 }
 
 class _PatientConsultationChatScreenState
-    extends ConsumerState<PatientConsultationChatScreen> {
+    extends ConsumerState<PatientConsultationChatScreen>
+    with RouteAware, WidgetsBindingObserver {
   // ── Colours
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkBg = Color(0xFF0F0024);
@@ -71,13 +73,38 @@ class _PatientConsultationChatScreenState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchConsultation();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
     _notesCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.unsubscribe(this);
+    final route = ModalRoute.of(context);
+    if (route != null && route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _fetchConsultation();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _fetchConsultation();
+    }
   }
 
   // ── Data fetch 
