@@ -8,7 +8,8 @@ const Color _darkColor = Color(0xFF080826);
 const Color _cardColor = Color(0xFF1A0F2E);
 
 class PatientProfileScreen extends StatefulWidget {
-  const PatientProfileScreen({super.key});
+  final VoidCallback? onProfileUpdated; // callback to refresh parent
+  const PatientProfileScreen({super.key, this.onProfileUpdated});
 
   @override
   State<PatientProfileScreen> createState() => _PatientProfileScreenState();
@@ -45,6 +46,140 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     }
   }
 
+  Future<void> _updateProfile(String name, String email, String phoneNo) async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null || token.isEmpty) throw Exception('Not authenticated');
+
+      final payload = {
+        "name": name,
+        "email": email,
+        "phoneNo": phoneNo
+      };
+
+      final res = await _api.post('/patient/edit', payload, token: token);
+      
+      if (res['patient'] != null) {
+        if (mounted) {
+          setState(() {
+            _profile = res['patient'] as Map<String, dynamic>;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Profile updated successfully'), backgroundColor: Colors.green),
+          );
+          if (widget.onProfileUpdated != null) {
+            widget.onProfileUpdated!();
+          }
+        }
+      } else {
+        throw Exception('Failed to update profile');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  void _showEditDialog() {
+    final nameCtrl = TextEditingController(text: _profile?['name'] ?? '');
+    final emailCtrl = TextEditingController(text: _profile?['email'] ?? '');
+    final phoneCtrl = TextEditingController(text: _profile?['phoneNo'] ?? '');
+
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: _cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Text(
+                'Edit Profile',
+                style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      style: GoogleFonts.manrope(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: 'Name',
+                        labelStyle: GoogleFonts.manrope(color: Colors.white70),
+                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)),
+                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      style: GoogleFonts.manrope(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: 'Email',
+                        labelStyle: GoogleFonts.manrope(color: Colors.white70),
+                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)),
+                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      style: GoogleFonts.manrope(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: 'Phone No.',
+                        labelStyle: GoogleFonts.manrope(color: Colors.white70),
+                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)),
+                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                  child: Text('Cancel', style: GoogleFonts.manrope(color: Colors.redAccent)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          setDialogState(() => isSubmitting = true);
+                          await _updateProfile(
+                            nameCtrl.text.trim(),
+                            emailCtrl.text.trim(),
+                            phoneCtrl.text.trim(),
+                          );
+                          if (mounted && Navigator.canPop(ctx)) {
+                            Navigator.pop(ctx);
+                          }
+                        },
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)),
+                        )
+                      : Text('Save', style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -54,6 +189,14 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text('My Profile', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600)),
+        actions: [
+          if (!_loading && _profile != null)
+            IconButton(
+              icon: const Icon(Icons.edit, color: Colors.white),
+              onPressed: _showEditDialog,
+              tooltip: 'Edit Profile',
+            ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _primaryColor))
