@@ -5,6 +5,7 @@ class TokenStorage {
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'auth_token';
   static const _roleKey = 'user_role';
+  static const _readNotificationsKey = 'read_notifications';
 
   static Future<void> saveToken(String token) async {
     if (token.isEmpty) {
@@ -43,6 +44,17 @@ class TokenStorage {
   static Future<void> deleteToken() async {
     await _storage.delete(key: _tokenKey);
     developer.log('TokenStorage: deleted token', name: 'TokenStorage');
+  }
+
+  static Future<List<String>> getReadNotificationIds() async {
+    final str = await _storage.read(key: _readNotificationsKey);
+    if (str == null || str.isEmpty) return [];
+    return str.split(',').where((s) => s.isNotEmpty).toList();
+  }
+
+  static Future<void> saveReadNotificationIds(List<String> ids) async {
+    final str = ids.join(',');
+    await _storage.write(key: _readNotificationsKey, value: str);
   }
 
   static Future<void> clearAll() async {
