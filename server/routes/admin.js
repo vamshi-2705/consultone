@@ -5,7 +5,7 @@ const router = express.Router();
 const { DoctorModel } = require("../model/doctorModel");
 const Patient = require("../model/patientModel");
 const patientIssue=require("../model/patientIssueModel");
-
+const Notification=require("../model/notificationModel.js")
 router.route("/").get(async(req,res)=>{
     const totalDoctors = await DoctorModel.countDocuments();
   const totalPatients = await Patient.countDocuments();
@@ -63,7 +63,19 @@ router.get("/doctors/unverified", async (req, res) => {
     res.send("Error fetching unverified doctors");
   }
 });
-// 
+// router to set the imp notification ---->
+router.post("/notification",async (req,res)=>{
+     const noti=req.body.message;
+    await Notification.create({message:noti});
+    res.redirect("/admin");
+})
+// open notification page
+router.get("/notification", async (req, res) => {
+
+    res.render("adminNotification");
+
+});
+
 
 
 module.exports=router;

@@ -4,6 +4,7 @@ const {DoctorModel}=require("../model/doctorModel.js")
 const Patient=require("../model/patientModel.js");
 const {checkValidPatient}=require("../services/patientAuth.js")
 const {ai} =require("../configuration/gemini.js");
+const Notification=require("../model/notificationModel.js")
 // pacakage require for the report analyzer----->
 const multer=require("multer")
 const storage = multer.memoryStorage();// ye RAM me store karta hai file ke binary form ko 
@@ -62,7 +63,10 @@ Always add disclaimer: "This does not replace professional medical advice.Give a
 router.route("/").get(checkValidPatient,async(req,res)=>{
     const totalPatient =await Patient.estimatedDocumentCount();
     const totalDoctor=await DoctorModel.estimatedDocumentCount();
-    return res.json({totalPatient,totalDoctor});
+    // sending the notification ----->
+    const latest=await Notification.findOne.sort({createdAt:-1});
+
+    return res.json({totalPatient,totalDoctor,latest});
 })
 // route to analyze the report ------->
 router.route("/analyze-Report").post(upload.single("report"),async(req,res)=>{
