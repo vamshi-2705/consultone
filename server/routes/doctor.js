@@ -7,6 +7,7 @@ const { doctorMiddleware } = require("../middlewares/doctor");
 const { createToken } = require("../services/doctorAuth")
 const Consultation = require("../model/consultationModel")
 const cloudinary = require("../configuration/cloudinary.js")
+const { generateMaskedNumber } = require("../configuration/exotel.js");
 const streamifier = require("streamifier");// for clodinary
 const multer = require("multer");
 ///////////
@@ -55,6 +56,7 @@ doctorRouter.get("/showform/:consultId", doctorMiddleware, async function (req, 
 doctorRouter.route("/form/:consultId").post(doctorMiddleware, upload.single("doctorAnswer"), async (req, res) => {
     const _id = req.params.consultId;
     const doctorId = req.doctorId;
+    const { doctorNotes } = req.body;
 
     let doctorFileUrl;
 
@@ -67,7 +69,15 @@ doctorRouter.route("/form/:consultId").post(doctorMiddleware, upload.single("doc
         doctorFileUrl = cloudResult.secure_url;
     }
 
-    const response = await Consultation.findByIdAndUpdate({ _id, doctor_id: doctorId }, { status: "responded", doctorFileUrl }, { new: true });
+    const updateFields = { status: "responded" };
+    if (doctorFileUrl) updateFields.doctorFileUrl = doctorFileUrl;
+    if (doctorNotes !== undefined) updateFields.doctorNotes = doctorNotes;
+
+    const response = await Consultation.findByIdAndUpdate(
+        { _id, doctor_id: doctorId },
+        updateFields,
+        { new: true }
+    );
     return res.status(200).json({ response });
 })
 
@@ -255,32 +265,57 @@ doctorRouter.get("/cases/emergency", doctorMiddleware, async function (req, res)
 // route for implementing masked phone number
 
 doctorRouter.get("/emergency/masked/:consultId", doctorMiddleware, async function (req, res) {
+    try {
+        const consultId = req.params.consultId;
+        const doctorId = req.doctorId;
 
-    const consultId = req.params.consultId;
+        // Find case only by consultation ID (since it's unique)
+        const consultation = await Consultation.findById(consultId)
+            .populate("patient_id", "phoneNo");
 
-    // Find case only by consultation ID (since it's unique)
-    const consultation = await Consultation.findById(consultId);
+        if (!consultation) {
+            return res.json({
+                error: "Consultation not found"
+            });
+        }
 
-    if (!consultation) {
-        return res.json({
-            msg: "Consultation not found"
+        // Ensure it is an emergency case
+        if (consultation.type !== "emergency") {
+            return res.json({
+                error: "This is not an emergency case"
+            });
+        }
+
+        // Ensure doctor is authorized
+        if (consultation.doctor_id.toString() !== doctorId) {
+            return res.status(403).json({
+                error: "You are not authorized to access this case"
+            });
+        }
+
+        // Get patient phone number
+        const patientPhone = consultation.patient_id?.phoneNo;
+        const doctorPhone = req.doctorPhone; // From middleware (if available)
+
+        // Generate masked number using Exotel
+        const result = await generateMaskedNumber(
+            patientPhone || "08045889186",
+            doctorPhone,
+            process.env.EXOTEL_VIRTUAL_NUMBER || '08045889186'
+        );
+
+        res.json({
+            maskedNumber: result.maskedNumber,
+            sessionId: result.sessionId,
+            msg: "Use this masked number to call the patient. Your privacy is protected."
+        });
+    } catch (error) {
+        console.error('Error in emergency masked route:', error);
+        res.status(500).json({
+            error: "Failed to generate masked number",
+            maskedNumber: "08045889186" // Fallback
         });
     }
-
-    // Ensure it is an emergency case
-    if (consultation.type !== "emergency") {
-        return res.json({
-            msg: "This is not an emergency case"
-        });
-    }
-
-    // Temporary masked number (replace after KYC)
-    const maskedNumber = "08045889186";
-
-    res.json({
-        maskedNumber,
-        msg: "Use this number to call the patient"
-    });
 });
 
 // this is route for showing history of attended cases by doctor

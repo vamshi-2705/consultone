@@ -5,6 +5,7 @@ const { createPatientToken, checkValidPatient } = require("../services/patientAu
 const { DoctorModel } = require("../model/doctorModel.js")
 const Consultation = require("../model/consultationModel")
 const patientIssue = require("../model/patientIssueModel");
+const { generateMaskedNumber } = require("../configuration/exotel.js");
 
 const multer = require('multer')
 
@@ -88,7 +89,7 @@ router.route("/login").post(async (req, res) => {
 // route for the consulation form -------->
 //formsubmit by patient---------->
 router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm"), async (req, res) => {
-    const { full_name, age, gender, contactNo, Problem, life_style, type } = req.body;
+    const { full_name, email, age, gender, contactNo, Problem, life_style, type } = req.body;
     const doctor_id = req.params.doc_id;
     if (!doctor_id) {
         return res.json({ error: "doctor id not given" })
@@ -104,6 +105,7 @@ router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm
     //---------------------------------------//
     const con = await Consultation.create({
         full_name,
+        email: email || "",
         age,
         gender,
         contactNo,
@@ -141,7 +143,7 @@ router.route("/showform/:id").get(checkValidPatient, async (req, res) => {
 })
 // route for calling a doctor ------------>
 router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, res) => {
-
+    try {
         const consultId = req.params.consultId;
         const patient_id = req.patient.id;
 
@@ -149,7 +151,7 @@ router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, 
             _id: consultId,
             patient_id: patient_id,
             type: "emergency"
-        });
+        }).populate("doctor_id", "phone");
 
         if (!consultation) {
             return res.json({
@@ -157,15 +159,37 @@ router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, 
             });
         }
 
-        const maskedNumber = "08045889186";
+        // Get doctor's phone number
+        const doctorPhone = consultation.doctor_id?.phone;
+        const patientPhone = req.patient?.phoneNo;
+
+        if (!doctorPhone) {
+            return res.json({
+                error: "Doctor phone number not available",
+                maskedNumber: "08045889186" // Fallback
+            });
+        }
+
+        // Generate masked number using Exotel
+        const result = await generateMaskedNumber(
+            doctorPhone,
+            patientPhone,
+            process.env.EXOTEL_VIRTUAL_NUMBER || '08045889186'
+        );
 
         return res.json({
-            maskedNumber: maskedNumber,
-            msg: "Use this number to call the doctor"
+            maskedNumber: result.maskedNumber,
+            sessionId: result.sessionId,
+            msg: "Use this masked number to call the doctor. Your privacy is protected."
         });
-    });
-
- // route to get the full profile info of patient--------->
+    } catch (error) {
+        console.error('Error fetching masked number:', error);
+        return res.status(500).json({
+            error: "Failed to generate masked number",
+            maskedNumber: "08045889186" // Fallback
+        });
+    }
+});
 router.route("/profile").get(checkValidPatient,async(req,res)=>{
     try {
         const patient_id = req.patient.id;
