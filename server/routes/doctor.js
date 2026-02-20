@@ -169,20 +169,21 @@ doctorRouter.post("/signup", async function (req, res) {
         })
         return
     }
-    const { email, password, name, phone, licenceId, availTime, fees, speciality } = req.body;
+    const { email, password, name, phone, licenceId, availTime, fees, speciality,experience } = req.body;
 
     try {
         const hashedPassword = await bcrypt.hash(password, 5);
 
         await DoctorModel.create({
-            email,
-            password: hashedPassword,
-            name,
-            phone,
-            licenceId,
-            availTime,
-            fees,
-            speciality,
+            email, 
+        password: hashedPassword, 
+        name, 
+        phone, 
+        licenceId, 
+        availTime, 
+        fees, 
+        speciality,
+        experience
 
         });
 
