@@ -88,7 +88,7 @@ router.route("/login").post(async (req, res) => {
 // route for the consulation form -------->
 //formsubmit by patient---------->
 router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm"), async (req, res) => {
-    const { full_name, age, gender, contactNo, Problem, life_style, type } = req.body;
+    const { full_name, email, age, gender, contactNo, Problem, life_style, type } = req.body;
     const doctor_id = req.params.doc_id;
     if (!doctor_id) {
         return res.json({ error: "doctor id not given" })
@@ -104,6 +104,7 @@ router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm
     //---------------------------------------//
     const con = await Consultation.create({
         full_name,
+        email: email || "",
         age,
         gender,
         contactNo,

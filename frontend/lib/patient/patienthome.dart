@@ -1,9 +1,12 @@
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:google_fonts/google_fonts.dart';
-// flutter_riverpod removed from PatientHome to decouple backend during UI-only testing
 import 'package:frontend/start_page.dart';
 import 'package:frontend/patient/services/soctype-symptom.dart';
+import 'package:frontend/patient/services/apiservice.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
+import 'package:frontend/patient/screens/consultation_form_page.dart';
 import 'package:flutter/material.dart';
+
 class PatientHome extends StatefulWidget {
   @override
   State<PatientHome> createState() => _PatientHomeState();
@@ -14,10 +17,11 @@ class _PatientHomeState extends State<PatientHome> {
   static const Color darkColor = Color(0xFF080826);
   final TextEditingController _searchCtrl = TextEditingController();
   int _currentCarouselIndex = 0;
-  // Symptom selection state
+  // Symptom selection state (from soctype-symptom)
   List<String> _allSymptoms = [];
   List<String> _filteredSymptoms = [];
   final Set<String> _selectedSymptoms = {};
+  Map<String, String> _symptomToSpeciality = {};
 
   final List<Map<String, dynamic>> _healthNews = [
     {
@@ -37,28 +41,76 @@ class _PatientHomeState extends State<PatientHome> {
     },
   ];
 
-  // Sample doctors list
-  final List<Map<String, dynamic>> _doctors = [
-    { 'name': 'Dr. Ananya Gupta', 'speciality': 'Cardiologist', 'fee': 0 },
-    { 'name': 'Dr. Rajiv Menon', 'speciality': 'General Physician', 'fee': 200 },
-    { 'name': 'Dr. Meera Shah', 'speciality': 'Dermatologist', 'fee': 0 },
-    { 'name': 'Dr. Vikram Patel', 'speciality': 'Orthopedics', 'fee': 350 },
-  ];
+  // Doctors list: loaded from API
+  List<Map<String, dynamic>> _doctors = [];
   int _doctorTabIndex = 0;
+  bool _doctorsLoading = false;
+
+  final ApiService _api = ApiService();
+
+  /// Fetches doctors for the given list of specialities (deduped by _id).
+  Future<void> _loadDoctorsBySpecialities(List<String> specialities) async {
+    final token = await TokenStorage.getToken();
+    if (token == null || token.isEmpty) return;
+    if (mounted) setState(() => _doctorsLoading = true);
+    try {
+      final allDocs = <Map<String, dynamic>>[];
+      final seenIds = <String>{};
+      for (final spec in specialities) {
+        try {
+          final encoded = Uri.encodeComponent(spec);
+          final res = await _api.get('/patient/$encoded', token: token);
+          final list = res['Doclist'] as List<dynamic>?;
+          if (list != null) {
+            for (final d in list) {
+              final m = Map<String, dynamic>.from(d as Map);
+              final id = (m['_id'] ?? '').toString();
+              if (seenIds.add(id)) {
+                allDocs.add({
+                  'id': id,
+                  'name': m['name'] ?? 'Doctor',
+                  'speciality': m['speciality'] ?? 'General',
+                  'fee': m['fees'] ?? 0,
+                });
+              }
+            }
+          }
+        } catch (_) {
+          // skip failed speciality
+        }
+      }
+      if (mounted) setState(() => _doctors = allDocs);
+    } catch (_) {
+      // keep existing list
+    } finally {
+      if (mounted) setState(() => _doctorsLoading = false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    // load symptoms from doctypesymptom service
     try {
       final dt = doctypesymptom();
       final merged = <String>{};
-      dt.symptoms.values.forEach((list) => merged.addAll(list));
+      final specMap = <String, String>{};
+      for (final e in dt.symptoms.entries) {
+        for (final s in e.value) {
+          if (!merged.contains(s)) {
+            merged.add(s);
+            specMap[s] = e.key;
+          }
+        }
+      }
       _allSymptoms = merged.toList()..sort();
       _filteredSymptoms = List.from(_allSymptoms);
+      _symptomToSpeciality = specMap;
+      // Load all doctors for every speciality on startup
+      _loadDoctorsBySpecialities(dt.symptoms.keys.toList());
     } catch (_) {
       _allSymptoms = [];
       _filteredSymptoms = [];
+      _symptomToSpeciality = {};
     }
   }
 
@@ -180,7 +232,7 @@ class _PatientHomeState extends State<PatientHome> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Search field (filters symptoms)
+                        // Search bar – filters symptom cards
                         TextField(
                           controller: _searchCtrl,
                           style: GoogleFonts.manrope(color: Colors.white),
@@ -195,7 +247,7 @@ class _PatientHomeState extends State<PatientHome> {
                             });
                           },
                           decoration: InputDecoration(
-                            hintText: 'Search symptoms, doctors, health info...',
+                            hintText: 'Search symptoms...',
                             hintStyle: GoogleFonts.manrope(color: Colors.white70),
                             filled: true,
                             fillColor: const Color(0xFF1A0F32),
@@ -204,52 +256,72 @@ class _PatientHomeState extends State<PatientHome> {
                           ),
                         ),
 
+                        const SizedBox(height: 16),
+
+                        // Symptom cards section
+                        Text(
+                          'Select your symptoms',
+                          style: GoogleFonts.poppins(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                        if (_selectedSymptoms.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '${_selectedSymptoms.length} selected',
+                              style: GoogleFonts.manrope(color: Colors.white54, fontSize: 13),
+                            ),
+                          ),
                         const SizedBox(height: 12),
 
-                        // Mini symptom cards (selectable)
-                        SizedBox(
-                          height: 56,
-                          child: _filteredSymptoms.isEmpty
-                              ? const SizedBox.shrink()
-                              : ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: _filteredSymptoms.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                                  itemBuilder: (context, index) {
-                                    final s = _filteredSymptoms[index];
-                                    final selected = _selectedSymptoms.contains(s);
-                                    return GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          if (selected) {
-                                            _selectedSymptoms.remove(s);
-                                          } else {
-                                            _selectedSymptoms.add(s);
-                                          }
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: selected ? primaryColor : const Color(0xFF111023),
-                                          borderRadius: BorderRadius.circular(20),
-                                          border: Border.all(color: selected ? Colors.white24 : Colors.white10),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(selected ? Icons.check_circle : Icons.bubble_chart, size: 16, color: Colors.white70),
-                                            const SizedBox(width: 8),
-                                            ConstrainedBox(
-                                              constraints: const BoxConstraints(maxWidth: 160),
-                                              child: Text(s, style: GoogleFonts.manrope(color: Colors.white, fontSize: 13), overflow: TextOverflow.ellipsis),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
+                        // Multi-select symptom cards in a single horizontal scrollable row
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: _filteredSymptoms.asMap().entries.map((entry) {
+                              final i = entry.key;
+                              final s = entry.value;
+                              final selected = _selectedSymptoms.contains(s);
+                              final speciality = _symptomToSpeciality[s] ?? '';
+                              return Padding(
+                                padding: EdgeInsets.only(right: i < _filteredSymptoms.length - 1 ? 10 : 0),
+                                child: _SymptomCard(
+                                  symptom: s,
+                                  speciality: speciality,
+                                  selected: selected,
+                                  onTap: () {
+                                    setState(() {
+                                      if (selected) {
+                                        _selectedSymptoms.remove(s);
+                                      } else {
+                                        _selectedSymptoms.add(s);
+                                      }
+                                    });
+                                    // Reload doctors based on selection
+                                    final specs = _selectedSymptoms.isEmpty
+                                        ? doctypesymptom().symptoms.keys.toList()
+                                        : _selectedSymptoms
+                                            .map((sym) => _symptomToSpeciality[sym] ?? '')
+                                            .where((sp) => sp.isNotEmpty)
+                                            .toSet()
+                                            .toList();
+                                    _loadDoctorsBySpecialities(specs);
                                   },
+                                  primaryColor: primaryColor,
                                 ),
+                              );
+                            }).toList(),
+                          ),
                         ),
+                        if (_filteredSymptoms.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: Text(
+                                'No symptoms match your search',
+                                style: GoogleFonts.manrope(color: Colors.white38, fontSize: 14),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -312,18 +384,20 @@ class _PatientHomeState extends State<PatientHome> {
                         // outer CustomScrollView handle scrolling.
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 0.8,
-                            children: (_doctorTabIndex == 0
-                                ? _doctors.where((d) => (d['fee'] as int) == 0).toList()
-                                : _doctors.where((d) => (d['fee'] as int) > 0).toList())
-                                .map((doc) => _buildDoctorCard(doc)).toList(),
-                          ),
+                          child: _doctorsLoading
+                              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                              : GridView.count(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  childAspectRatio: 0.8,
+                                  children: (_doctorTabIndex == 0
+                                      ? _doctors.where((d) => ((d['fee'] ?? 0) as num) == 0).toList()
+                                      : _doctors.where((d) => ((d['fee'] ?? 0) as num) > 0).toList())
+                                      .map((doc) => _buildDoctorCard(doc)).toList(),
+                                ),
                         ),
                       ],
                     ),
@@ -523,47 +597,152 @@ class _PatientHomeState extends State<PatientHome> {
   }
 
   Widget _buildDoctorCard(Map<String, dynamic> doc) {
-    return Container(
-      height: 160,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A0F2E),
-        borderRadius: BorderRadius.circular(12),
+    final docId = (doc['id'] ?? doc['_id'] ?? '') as String;
+    final name = (doc['name'] as String?) ?? 'Doctor';
+    final speciality = (doc['speciality'] as String?) ?? 'General';
+    final fee = ((doc['fee'] as num?) ?? 0).toInt();
+
+    return GestureDetector(
+      onTap: () {
+        if (docId.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please log in to book a consultation')),
+          );
+          return;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ConsultationFormPage(
+              doctorId: docId,
+              doctorName: name,
+              doctorSpeciality: speciality,
+              fee: fee,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        height: 160,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A0F2E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: Colors.white12,
+                  child: Text(
+                    name.isNotEmpty ? name[0] : '?',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(speciality, style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(color: Colors.white10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  ((doc['fee'] as num?) ?? 0) == 0 ? 'Free' : '₹${doc['fee'] ?? ''}',
+                  style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+                Text('Book', style: GoogleFonts.manrope(color: primaryColor, fontSize: 13, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: Colors.white12,
-                child: Text(
-                  ((doc['name'] as String?) ?? 'Unknown').isNotEmpty
-                      ? ((doc['name'] as String?) ?? 'Unknown')[0]
-                      : '?',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text((doc['name'] as String?) ?? 'Unknown', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                    Text((doc['speciality'] as String?) ?? 'General', style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12)),
-                  ],
-                ),
-              ),
-            ],
+    );
+  }
+}
+
+/// Multi-selectable symptom card (fetchable from search bar via soctype-symptom)
+class _SymptomCard extends StatelessWidget {
+  final String symptom;
+  final String speciality;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color primaryColor;
+
+  const _SymptomCard({
+    required this.symptom,
+    required this.speciality,
+    required this.selected,
+    required this.onTap,
+    required this.primaryColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? primaryColor.withOpacity(0.85) : const Color(0xFF111023),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? primaryColor : Colors.white12,
+            width: selected ? 2 : 1,
           ),
-          const Divider(color: Colors.white10),
-          Text(
-            (doc['fee'] is int ? (doc['fee'] as int) == 0 : false) ? 'Free' : '₹${doc['fee'] ?? ''}',
-            style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600),
-          ),
-        ],
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: primaryColor.withOpacity(0.25),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected ? Icons.check_circle_rounded : Icons.medical_services_outlined,
+              size: 20,
+              color: selected ? Colors.white : Colors.white70,
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  symptom,
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (speciality.isNotEmpty)
+                  Text(
+                    speciality,
+                    style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

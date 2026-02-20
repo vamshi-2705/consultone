@@ -19,6 +19,10 @@ const consultSchema= new mongoose.Schema(
       type: String,
       required: true,
     },
+    email: {
+      type: String,
+      default: "",
+    },
     Problem: {
       type: String,
     },
