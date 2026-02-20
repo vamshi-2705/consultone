@@ -283,6 +283,97 @@ doctorRouter.get("/emergency/masked/:consultId", doctorMiddleware, async functio
     });
 });
 
+// this is route for showing history of attended cases by doctor
+
+doctorRouter.get("/history", doctorMiddleware, async function (req, res) {
+    try {
+        const doctorId = req.doctorId;
+
+        const cases = await Consultation.find({
+            doctor_id: doctorId,
+            status: "responded"
+        })
+            .sort({ createdAt: -1 });
+
+        res.json(cases);
+    }
+    catch (e) {
+        res.status(500).json({ msg: "Server error", error: e.message });
+    }
+});
+
+
+// route to get doctor profile (excluding password and fcmToken)
+doctorRouter.get("/profile", doctorMiddleware, async function (req, res) {
+    try {
+        const doctorId = req.doctorId;
+
+        const doctor = await DoctorModel.findById(doctorId)
+            .select("-password -fcmToken");
+
+        if (!doctor) {
+            return res.status(404).json({
+                msg: "Doctor not found"
+            });
+        }
+
+        return res.status(200).json({
+            doctor
+        });
+
+    } catch (e) {
+        return res.status(500).json({
+            msg: "Server error",
+            error: e.message
+        });
+    }
+});
+
+// route of editing profile 
+
+doctorRouter.post("/edit", doctorMiddleware, async function (req, res) {
+    try {
+        const doctorId = req.doctorId;
+
+        const { name, phone, availTime, fees, speciality } = req.body;
+
+        
+        // Build update object dynamically (only include provided fields)
+        const updateData = {};
+
+        if (name !== undefined) updateData.name = name;
+        if (phone !== undefined) updateData.phone = phone;
+        if (availTime !== undefined) updateData.availTime = availTime;
+        if (fees !== undefined) updateData.fees = fees;
+        if (speciality !== undefined) updateData.speciality = speciality;
+
+        const updatedDoctor = await DoctorModel.findByIdAndUpdate(
+            doctorId,
+            { $set: updateData },
+            { new: true }
+        ).select("-password -fcmToken");
+
+        if (!updatedDoctor) {
+            return res.status(404).json({
+                msg: "Doctor not found"
+            });
+        }
+
+        return res.status(200).json({
+            msg: "Doctor details updated successfully",
+            doctor: updatedDoctor
+        });
+
+    } catch (e) {
+        console.error(e);
+        return res.status(500).json({
+            msg: "Internal server error",
+            error: e.message
+        });
+    }
+});
+
+
 
 
 module.exports = {
