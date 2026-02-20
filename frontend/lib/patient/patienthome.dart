@@ -9,6 +9,7 @@ import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/screens/consultation_form_page.dart';
 import 'package:frontend/patient/screens/patientHistory.dart';
+import 'package:frontend/patient/screens/bmi_calculator.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:frontend/patient/profile/patient_profile.dart';
@@ -60,6 +61,7 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                   'name': m['name'] ?? 'Doctor',
                   'speciality': m['speciality'] ?? 'General',
                   'fee': m['fees'] ?? 0,
+                  'licenceId': m['licenceId'] ?? '',
                 });
               }
             }
@@ -504,7 +506,7 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                                   crossAxisCount: 2,
                                   crossAxisSpacing: 12,
                                   mainAxisSpacing: 12,
-                                  childAspectRatio: 0.8,
+                                  childAspectRatio: 0.72,
                                   children:
                                       (_doctorTabIndex == 0
                                               ? _doctors
@@ -685,6 +687,10 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: _buildHistoryCard(),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: _buildBMICard(),
+            ),
           ],
         );
       },
@@ -838,11 +844,73 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
     );
   }
 
+  Widget _buildBMICard() {
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const BMICalculator()));
+      },
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111023),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.calculate, color: Colors.white, size: 28),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'BMI Calculator',
+                    style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Calculate your Body Mass Index',
+                    style: GoogleFonts.manrope(
+                      color: Colors.white70,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDoctorCard(Map<String, dynamic> doc) {
     final docId = (doc['id'] ?? doc['_id'] ?? '') as String;
     final name = (doc['name'] as String?) ?? 'Doctor';
     final speciality = (doc['speciality'] as String?) ?? 'General';
     final fee = ((doc['fee'] as num?) ?? 0).toInt();
+    final licenceId = (doc['licenceId'] as String?) ?? '';
+    final isFree = fee == 0;
+
+    // Colour based on free/paid — vivid & noticeable
+    const freeColor  = Color(0xFF00E5B8); // brighter teal
+    const paidColor  = Color(0xFF6C63FF); // vivid indigo-violet
+    final accentColor = isFree ? freeColor : paidColor;
 
     return GestureDetector(
       onTap: () {
@@ -866,73 +934,217 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
         );
       },
       child: Container(
-        height: 160,
-        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A0F2E),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white10),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              accentColor.withOpacity(0.13),
+              const Color(0xFF0C0B38),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: accentColor.withOpacity(0.5), width: 1.4),
+          boxShadow: [
+            BoxShadow(
+              color: accentColor.withOpacity(0.28),
+              blurRadius: 28,
+              spreadRadius: 0,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: Colors.white12,
-                  child: Text(
-                    name.isNotEmpty ? name[0] : '?',
-                    style: const TextStyle(color: Colors.white),
-                  ),
+            // ── Top accent bar ─────────────────────────────────────────
+            Container(
+              height: 5,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [accentColor, accentColor.withOpacity(0.15)],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Avatar + Name ──────────────────────────────────
+                  Row(
                     children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.poppins(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              accentColor.withOpacity(0.8),
+                              accentColor.withOpacity(0.3),
+                            ],
+                          ),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: accentColor.withOpacity(0.4), width: 1.5),
+                        ),
+                        child: Center(
+                          child: Text(
+                            name.isNotEmpty ? name[0].toUpperCase() : '?',
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        speciality,
-                        style: GoogleFonts.manrope(
-                          color: Colors.white70,
-                          fontSize: 12,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Dr. $name',
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (licenceId.isNotEmpty) ...
+                            [
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Icon(Icons.badge_rounded,
+                                      size: 9,
+                                      color: accentColor.withOpacity(0.75)),
+                                  const SizedBox(width: 3),
+                                  Flexible(
+                                    child: Text(
+                                      licenceId,
+                                      style: GoogleFonts.manrope(
+                                        color:
+                                            accentColor.withOpacity(0.8),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.4,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-            const Divider(color: Colors.white10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  ((doc['fee'] as num?) ?? 0) == 0
-                      ? 'Free'
-                      : '₹${doc['fee'] ?? ''}',
-                  style: GoogleFonts.manrope(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+
+                  const SizedBox(height: 10),
+
+                  // ── Speciality badge ───────────────────────────────
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: accentColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: accentColor.withOpacity(0.3), width: 1),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.medical_services_rounded,
+                            size: 10, color: accentColor),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            speciality,
+                            style: GoogleFonts.manrope(
+                              color: accentColor,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  'Book',
-                  style: GoogleFonts.manrope(
-                    color: primaryColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+
+                  const SizedBox(height: 14),
+
+                  // ── Fee + Book row ──────────────────────────────────
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Consultation',
+                            style: GoogleFonts.manrope(
+                              color: Colors.white38,
+                              fontSize: 9.5,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          Text(
+                            isFree ? 'FREE' : '₹$fee',
+                            style: GoogleFonts.poppins(
+                              color: accentColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              accentColor,
+                              accentColor.withOpacity(0.7),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accentColor.withOpacity(0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          'Book',
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

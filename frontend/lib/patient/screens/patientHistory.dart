@@ -499,11 +499,11 @@ class _CaseList extends StatelessWidget {
             childAspectRatio: 1.6,
           ),
           itemCount: cases.length,
-          itemBuilder: (context, i) => GestureDetector(
+          itemBuilder: (context, i) => InkWell(
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => PatientConsultationChatScreen(
+                  builder: (ctx) => PatientConsultationChatScreen(
                     consultationId: cases[i].consultationId,
                     doctorName: cases[i].doctorName,
                     doctorSpeciality: cases[i].doctorSpeciality,
@@ -513,6 +513,7 @@ class _CaseList extends StatelessWidget {
                 ),
               );
             },
+            borderRadius: BorderRadius.circular(18),
             child: _CaseCard(caseModel: cases[i]),
           ),
         ),
@@ -529,11 +530,11 @@ class _CaseList extends StatelessWidget {
           context.sp(32),
         ),
         itemCount: cases.length,
-        itemBuilder: (context, i) => GestureDetector(
+        itemBuilder: (context, i) => InkWell(
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => PatientConsultationChatScreen(
+                builder: (ctx) => PatientConsultationChatScreen(
                   consultationId: cases[i].consultationId,
                   doctorName: cases[i].doctorName,
                   doctorSpeciality: cases[i].doctorSpeciality,
@@ -543,6 +544,7 @@ class _CaseList extends StatelessWidget {
               ),
             );
           },
+          borderRadius: BorderRadius.circular(18),
           child: _CaseCard(caseModel: cases[i]),
         ),
       ),
@@ -651,8 +653,8 @@ class _CaseCard extends StatelessWidget {
                         Text(
                           caseModel.problem.isNotEmpty
                               ? caseModel.problem
-                              : (caseModel.notes.isNotEmpty
-                                    ? caseModel.notes
+                              : (caseModel.doctorNotes.isNotEmpty
+                                    ? caseModel.doctorNotes
                                     : 'No details'),
                           style: GoogleFonts.manrope(
                             fontSize: context.sp(12.5),
@@ -720,6 +722,12 @@ class _CaseCard extends StatelessWidget {
                           status: caseModel.status == 'responded'
                               ? 'Resolved'
                               : 'Unresolved',
+                        ),
+                        SizedBox(height: context.sp(10)),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: kWhite.withOpacity(0.35),
+                          size: context.sp(22),
                         ),
                       ],
                     ),

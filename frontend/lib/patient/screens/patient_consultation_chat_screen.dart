@@ -160,19 +160,119 @@ class _PatientConsultationChatScreenState
       final number = res['maskedNumber'] as String?;
       if (number == null || number.isEmpty) {
         _showSnack('Doctor number unavailable. Try again later.', error: true);
+        setState(() => _callLoading = false);
         return;
       }
-      final uri = Uri(scheme: 'tel', path: number);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        _showSnack('Could not launch phone dialer.', error: true);
+      
+      // Show masked number dialog before calling
+      if (mounted) {
+        _showMaskedNumberDialog(number);
       }
     } catch (e) {
       _showSnack(e.toString().replaceFirst('Exception: ', ''), error: true);
     } finally {
       if (mounted) setState(() => _callLoading = false);
     }
+  }
+
+  void _showMaskedNumberDialog(String maskedNumber) {
+    if (!mounted) return;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0F32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Call Doctor',
+          style: GoogleFonts.poppins(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 18,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Your call will be connected via a masked number for privacy.',
+              style: GoogleFonts.manrope(
+                color: Colors.white70,
+                fontSize: 14,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF080826),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF1D1F8C).withOpacity(0.5)),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'Doctor\'s Masked Number',
+                    style: GoogleFonts.manrope(
+                      color: Colors.white54,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    maskedNumber,
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF1D1F8C),
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(
+                color: Colors.white70,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              final uri = Uri(scheme: 'tel', path: maskedNumber);
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri);
+                _showSnack('Opening phone dialer...');
+              } else {
+                _showSnack('Could not launch phone dialer.', error: true);
+              }
+            },
+            icon: const Icon(Icons.call_rounded, color: Colors.white),
+            label: Text(
+              'Call Now',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF4C6A),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleVideoCall() async {
