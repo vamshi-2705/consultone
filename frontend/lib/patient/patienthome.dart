@@ -15,6 +15,7 @@ import 'package:frontend/patient/screens/ai_call_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:frontend/patient/profile/patient_profile.dart';
+import 'package:frontend/patient/help/help_support.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
 import 'package:frontend/patient/providers/auth_provider.dart';
@@ -1111,9 +1112,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
             );
             break;
           case 'contact':
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PatientHelpSupport()));
             break;
           case 'logout':
             try {
@@ -1130,7 +1129,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
       },
       itemBuilder: (context) => [
         const PopupMenuItem(value: 'profile', child: Text('Profile')),
-        const PopupMenuItem(value: 'contact', child: Text('Contact Us')),
+        const PopupMenuItem(value: 'contact', child: Text('Help and Support')),
         const PopupMenuItem(value: 'logout', child: Text('Logout')),
       ],
     );

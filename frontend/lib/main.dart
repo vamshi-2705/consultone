@@ -61,13 +61,67 @@ class MainApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: theme,
         navigatorObservers: [routeObserver],
-        home: AuthGate(
-          child: _RoleRouter(),
-          fallback: const StartPage(),
-        ),
+            home: const SplashScreen(),
       );
   }
 }
+
+    class SplashScreen extends StatefulWidget {
+      const SplashScreen({super.key});
+
+      @override
+      State<SplashScreen> createState() => _SplashScreenState();
+    }
+
+    class _SplashScreenState extends State<SplashScreen> {
+      @override
+      void initState() {
+        super.initState();
+        Future.delayed(const Duration(seconds: 2), () {
+          if (!mounted) return;
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (context) => AuthGate(
+                child: _RoleRouter(),
+                fallback: const StartPage(),
+              ),
+            ),
+          );
+        });
+      }
+
+      @override
+      Widget build(BuildContext context) {
+        return Scaffold(
+          backgroundColor: const Color(0xFF0F0024),
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                      'assets/images/logo.png',
+                      height: 120,
+                      width: 120,
+                      fit: BoxFit.cover,
+                    ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'ConsultOne',
+                  style: GoogleFonts.poppins(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
 
 /// Widget to route user to correct home based on role
 class _RoleRouter extends StatefulWidget {
