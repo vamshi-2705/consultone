@@ -79,6 +79,9 @@ class _RoleRouterState extends State<_RoleRouter> {
 
   Future<void> _loadRole() async {
     final role = await TokenStorage.getUserRole();
+    // log chosen role for debugging
+    // ignore: avoid_print
+    print('[RoleRouter] loaded role: $role');
     setState(() {
       _role = role;
     });
