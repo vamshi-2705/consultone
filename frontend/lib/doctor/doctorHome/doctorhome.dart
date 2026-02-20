@@ -15,6 +15,9 @@ import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
 import 'package:frontend/start_page.dart';
 import 'dart:developer' as developer;
+import 'package:frontend/firebase_api.dart';
+import 'package:frontend/doctor/services/fcm_api.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 
 class DoctorHome extends ConsumerStatefulWidget {
@@ -41,6 +44,22 @@ class _DoctorHomeState extends ConsumerState<DoctorHome> {
   @override
   void initState() {
     super.initState();
+    _initFcmAndLoadCases();
+  }
+
+  Future<void> _initFcmAndLoadCases() async {
+    // 1. Initialize FCM Notifications
+    try {
+      await FirebaseApi().initNotifications(context);
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+      if (fcmToken != null) {
+        await FcmApi.registerToken(fcmToken);
+      }
+    } catch (e) {
+      developer.log('FCM Initialization Failed: $e');
+    }
+
+    // 2. Load Cases
     _loadCases();
   }
 

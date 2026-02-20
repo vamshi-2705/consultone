@@ -64,11 +64,29 @@ router.get("/doctors/unverified", async (req, res) => {
   }
 });
 // router to set the imp notification ---->
-router.post("/notification",async (req,res)=>{
-     const noti=req.body.message;
-    await Notification.create({message:noti});
-    res.render("adminHome");
-})
+router.post("/notification", async (req, res) => {
+
+    try {
+
+        const message = req.body.message;
+
+        await Notification.create({
+            message: message
+        });
+
+        // ✅ redirect to admin dashboard
+        res.redirect("/admin");
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).send("Error saving notification");
+
+    }
+
+});
+
 // open notification page
 router.get("/notification", async (req, res) => {
 
