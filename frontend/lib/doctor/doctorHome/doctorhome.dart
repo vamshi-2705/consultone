@@ -18,6 +18,7 @@ import 'package:frontend/start_page.dart';
 import 'dart:developer' as developer;
 import 'package:frontend/firebase_api.dart';
 import 'package:frontend/doctor/services/fcm_api.dart';
+import 'package:frontend/doctor/help/help_support.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 
@@ -746,7 +747,7 @@ Widget _buildHealthNewsCarousel() {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DoctorProfileScreen()));
             break;
           case 'contact':
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DoctorHelpSupport()));
             break;
           case 'logout':
             _handleDoctorLogout();
@@ -755,7 +756,7 @@ Widget _buildHealthNewsCarousel() {
       },
       itemBuilder: (context) => [
         const PopupMenuItem(value: 'profile', child: Text('Profile')),
-        const PopupMenuItem(value: 'contact', child: Text('Contact Us')),
+        const PopupMenuItem(value: 'contact', child: Text('Help and Support')),
         const PopupMenuDivider(),
         const PopupMenuItem(
           value: 'logout',
