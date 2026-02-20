@@ -1,10 +1,9 @@
-import 'package:dio/dio.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:frontend/patient/services/apiservice.dart';
 
 class VideoCallApi {
-  // Update this to your deployed backend URL or emulator
-  static const String baseUrl = 'http://10.0.2.2:5000/patient'; 
+  static final ApiService _api = ApiService();
 
   static Future<void> requestVideoCall(String doctorId, String consultationId) async {
     final token = await TokenStorage.getToken();
@@ -13,33 +12,30 @@ class VideoCallApi {
     }
 
     try {
-      final dio = Dio();
-      final response = await dio.post(
-        '$baseUrl/request-video-call',
-        data: {
+      final response = await _api.post(
+        '/patient/request-video-call',
+        {
           'doctorId': doctorId,
           'consultationId': consultationId,
         },
-        options: Options(
-          headers: {'auth-token': token},
-        ),
+        token: token,
       );
 
-      if (response.statusCode == 200 && response.data['meetLink'] != null) {
-        final meetLink = response.data['meetLink'];
+      if (response['meetLink'] != null) {
+        final meetLink = response['meetLink'];
         final Uri url = Uri.parse(meetLink);
         
-        // Launch Google Meet for the Patient
+        // Launch Jitsi / Meet Link for the Patient
         if (await canLaunchUrl(url)) {
           await launchUrl(url, mode: LaunchMode.externalApplication);
         } else {
-          throw Exception('Could not launch Google Meet');
+          throw Exception('Could not launch video call link');
         }
       } else {
-         throw Exception('Failed to get meet link');
+         throw Exception('Failed to get video call link');
       }
-    } on DioException catch (e) {
-      throw Exception('Failed to request video call: ${e.response?.data['error'] ?? e.message}');
+    } catch (e) {
+      throw Exception('Failed to request video call: $e');
     }
   }
 }
