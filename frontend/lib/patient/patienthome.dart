@@ -10,6 +10,7 @@ import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/screens/consultation_form_page.dart';
 import 'package:frontend/patient/screens/patientHistory.dart';
 import 'package:frontend/patient/screens/bmi_calculator.dart';
+import 'package:frontend/patient/screens/ai_call_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:frontend/patient/profile/patient_profile.dart';
@@ -845,57 +846,110 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
   }
 
   Widget _buildBMICard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const BMICalculator()));
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF111023),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: Row(
-          children: [
-            Container(
+    return Row(
+      children: [
+        // BMI Calculator Card
+        Expanded(
+          child: GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const BMICalculator()),
+              );
+            },
+            child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFF111023),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white10),
               ),
-              child: const Icon(Icons.calculate, color: Colors.white, size: 28),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.calculate, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(height: 10),
                   Text(
-                    'BMI Calculator',
+                    'BMI',
                     style: GoogleFonts.poppins(
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
-                    'Calculate your Body Mass Index',
+                    'Calculator',
                     style: GoogleFonts.manrope(
+                      fontSize: 12,
                       color: Colors.white70,
-                      fontSize: 14,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 14),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(width: 12),
+        // AI Doctor Card
+        Expanded(
+          child: GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AICallScreen()),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF111023),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.medical_services, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'AI',
+                    style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Doctor',
+                    style: GoogleFonts.manrope(
+                      fontSize: 12,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 14),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
