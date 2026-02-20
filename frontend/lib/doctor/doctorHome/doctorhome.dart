@@ -1,18 +1,24 @@
 import "package:flutter/material.dart";
 import "package:carousel_slider/carousel_slider.dart";
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/doctor/docHistory/docHistory.dart';
+import 'package:frontend/health_news/health_news_provider.dart';
+import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
+import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/doctor/doctorProfile/profile.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:dio/dio.dart';
 
 
-class DoctorHome extends StatefulWidget {
+class DoctorHome extends ConsumerStatefulWidget {
   const DoctorHome({super.key});
 
   @override
-  State<DoctorHome> createState() => _DoctorHomeState();
+  ConsumerState<DoctorHome> createState() => _DoctorHomeState();
 }
 
-class _DoctorHomeState extends State<DoctorHome> {
+class _DoctorHomeState extends ConsumerState<DoctorHome> {
   // Color constants
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkColor = Color(0xFF080826);
@@ -20,24 +26,11 @@ class _DoctorHomeState extends State<DoctorHome> {
   int _selectedTabIndex = 0;
   int _currentCarouselIndex = 0;
 
-  // Sample health news data (will be fetched from API later)
-  final List<Map<String, dynamic>> _healthNews = [
-    {
-      'title': 'New Breakthrough in Heart Disease Treatment',
-      'description': 'Researchers discover innovative approach to treating cardiovascular conditions',
-      'image': 'health1',
-    },
-    {
-      'title': 'AI-Powered Diagnostic Tools Revolutionize Healthcare',
-      'description': 'Machine learning algorithms improve accuracy in medical diagnosis',
-      'image': 'health2',
-    },
-    {
-      'title': 'Telemedicine Adoption Reaches New Heights',
-      'description': 'Remote consultations become standard practice in modern healthcare',
-      'image': 'health3',
-    },
-  ];
+
+  @override
+  void initState() {
+    super.initState();
+  }
 
   // Sample patient data
   final List<Map<String, dynamic>> _allPatients = [
@@ -118,7 +111,9 @@ class _DoctorHomeState extends State<DoctorHome> {
             flexibleSpace: LayoutBuilder(
               builder: (context, constraints) {
                 final double maxHeight = constraints.maxHeight;
-                final bool isCollapsed = maxHeight <= kToolbarHeight + 20;
+                final double topPad = MediaQuery.of(context).padding.top;
+                final double collapsedHeight = kToolbarHeight + topPad;
+                final bool isCollapsed = maxHeight <= collapsedHeight + 1;
                 final bool isExpanded = maxHeight >= expandedHeight - 10;
 
                 final bg = Container(
@@ -135,21 +130,18 @@ class _DoctorHomeState extends State<DoctorHome> {
                 );
 
                 if (isCollapsed) {
-                  // only show the compact title when fully collapsed
+                  // Collapsed: show only the compact title (no logo/subtitle)
                   return Stack(children: [
                     bg,
                     Align(
                       alignment: Alignment.center,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          'Welcome, Doctor',
-                          style: GoogleFonts.poppins(
-                            textStyle: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
+                      child: Text(
+                        'Welcome Back!',
+                        style: GoogleFonts.poppins(
+                          textStyle: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 18,
                           ),
                         ),
                       ),
@@ -162,53 +154,12 @@ class _DoctorHomeState extends State<DoctorHome> {
                   return Stack(children: [
                     bg,
                     Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.local_hospital,
-                            size: 60,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Welcome Back!',
-                            style: GoogleFonts.poppins(
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Manage your patients and appointments',
-                            style: GoogleFonts.manrope(
-                              textStyle: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ]);
-                }
-
-                // intermediate state: cross-fade - Welcome Back not rendered when collapsed
-                final double t = ((maxHeight - kToolbarHeight) / (expandedHeight - kToolbarHeight)).clamp(0.0, 1.0);
-
-                return Stack(
-                  children: [
-                    bg,
-                    // Only render Welcome Back when meaningfully expanded (t > 0.25)
-                    if (t > 0.25)
-                      Opacity(
-                        opacity: t,
-                        child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
                           child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
@@ -241,20 +192,73 @@ class _DoctorHomeState extends State<DoctorHome> {
                           ),
                         ),
                       ),
+                    ),
+                  ]);
+                }
+
+                // intermediate state: cross-fade the expanded header out, and the compact
+                // title in. Logo/subtitle fade away as the bar shrinks.
+                final double t = ((maxHeight - collapsedHeight) /
+                    (expandedHeight - collapsedHeight))
+                  .clamp(0.0, 1.0);
+
+                return Stack(
+                  children: [
+                    bg,
+                    Opacity(
+                      opacity: t,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.local_hospital,
+                                  size: 60,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Welcome Back!',
+                                  style: GoogleFonts.poppins(
+                                    textStyle: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Manage your patients and appointments',
+                                  style: GoogleFonts.manrope(
+                                    textStyle: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     Align(
                       alignment: Alignment.center,
                       child: Opacity(
                         opacity: 1.0 - t,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Welcome, Doctor',
-                            style: GoogleFonts.poppins(
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
+                        child: Text(
+                          'Welcome Back!',
+                          style: GoogleFonts.poppins(
+                            textStyle: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
                             ),
                           ),
                         ),
@@ -302,8 +306,10 @@ class _DoctorHomeState extends State<DoctorHome> {
       // Floating Chatbot Icon
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          // TODO: Open chatbot popup
-          _showChatbotDialog(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ConsultaiPage()),
+          );
         },
         backgroundColor: primaryColor,
         child: const Icon(Icons.chat_bubble, color: Colors.white),
@@ -311,121 +317,142 @@ class _DoctorHomeState extends State<DoctorHome> {
     );
   }
 
-  Widget _buildHealthNewsCarousel() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Health News',
-                style: GoogleFonts.poppins(
-                  textStyle: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              Row(
-                children: List.generate(
-                  _healthNews.length,
-                  (index) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _currentCarouselIndex == index
-                            ? primaryColor
-                            : Colors.grey.withOpacity(0.3),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+Widget _buildHealthNewsCarousel() {
+  final newsAsync = ref.watch(newsProvider);
+
+  return newsAsync.when(
+    loading: () => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: CircularProgressIndicator(color: primaryColor),
+      ),
+    ),
+    error: (error, stack) => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: Text(
+          "Failed to load news",
+          style: TextStyle(color: Colors.white),
         ),
-        CarouselSlider.builder(
-          itemCount: _healthNews.length,
-          itemBuilder: (context, index, realIndex) {
-            final news = _healthNews[index];
-            return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    primaryColor.withOpacity(0.8),
-                    darkColor.withOpacity(0.8),
-                  ],
+      ),
+    ),
+    data: (healthNews) {
+      if (healthNews.isEmpty) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              "No health news available",
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Text(
+              'Health News',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+
+          CarouselSlider.builder(
+            itemCount: healthNews.length,
+            itemBuilder: (context, index, realIndex) {
+              final news = healthNews[index];
+              final imageUrl = news['image'];
+              final title = news['title'];
+              final url = news['url'];
+
+              return GestureDetector(
+                onTap: () async {
+                  if (url != null && url.toString().startsWith('http')) {
+                    await launchUrl(Uri.parse(url),
+                        mode: LaunchMode.externalApplication);
+                  }
+                },
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(
+                          imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: primaryColor,
+                            child: const Icon(Icons.image,
+                                color: Colors.white),
+                          ),
+                        ),
+                        Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [
+                                Colors.black87,
+                                Colors.transparent
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 16,
+                          left: 16,
+                          right: 16,
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        )
+                      ],
+                    ),
+                  ),
                 ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.article,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    news['title'],
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    news['description'],
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            );
-          },
-          options: CarouselOptions(
-            height: (MediaQuery.of(context).size.height * 0.22).clamp(140.0, 260.0),
-            viewportFraction: 0.9,
-            autoPlay: true,
-            autoPlayInterval: const Duration(seconds: 4),
-            autoPlayAnimationDuration: const Duration(milliseconds: 800),
-            autoPlayCurve: Curves.fastOutSlowIn,
-            enlargeCenterPage: true,
-            onPageChanged: (index, reason) {
-              setState(() {
-                _currentCarouselIndex = index;
-              });
+              );
             },
+            options: CarouselOptions(
+              height: 200,
+              autoPlay: true,
+              enlargeCenterPage: true,
+              viewportFraction: 0.9,
+              onPageChanged: (index, reason) {
+                setState(() {
+                  _currentCarouselIndex = index;
+                });
+              },
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      );
+    },
+  );
+}
 
   Widget _buildReportAnalyserCard() {
     return GestureDetector(
       onTap: () {
-        // TODO: Navigate to Report Analyser
+        Navigator.push(context, MaterialPageRoute(builder: (_)=>ReportAnalyzerPage()));
       },
       child: Container(
         padding: const EdgeInsets.all(20),
@@ -556,18 +583,27 @@ class _DoctorHomeState extends State<DoctorHome> {
           ),
         ),
         const SizedBox(height: 16),
-        // Tab Bar
+        // Tab Bar (styled to match History tab bar pill)
         Container(
+          height: 48,
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1D3F),
-            borderRadius: BorderRadius.circular(30),
+            color: const Color(0xFF0A093A),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white10),
+            boxShadow: [
+              BoxShadow(
+                color: primaryColor.withOpacity(0.3),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Row(
             children: [
-              _buildTabButton('All Cases', Icons.grid_view, 0),
-              _buildTabButton('Emergency', Icons.add_circle_outline, 1),
-              _buildTabButton('Normal', Icons.favorite_outline, 2),
+              _buildTabButton('All Cases', Icons.grid_view_rounded, 0),
+              _buildTabButton('Emergency', Icons.add_circle_outline_rounded, 1),
+              _buildTabButton('Normal', Icons.favorite_border_rounded, 2),
             ],
           ),
         ),
@@ -587,29 +623,48 @@ class _DoctorHomeState extends State<DoctorHome> {
             _selectedTabIndex = index;
           });
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF2D3E91) : Colors.transparent,
-            borderRadius: BorderRadius.circular(26),
-          ),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: isSelected
+              ? BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF1D1F8C), Color(0xFF3D40CC)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF3D40CC).withOpacity(0.5),
+                      blurRadius: 14,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                )
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
-                size: 18,
-                color: isSelected ? Colors.white : const Color(0xFFA0A2B3),
+                size: 16,
+                color: isSelected ? Colors.white : Colors.white.withOpacity(0.6),
               ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : const Color(0xFFA0A2B3),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                  style: GoogleFonts.manrope(
+                    textStyle: TextStyle(
+                      color:
+                          isSelected ? Colors.white : Colors.white.withOpacity(0.6),
+                      fontSize: 11.5,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -682,357 +737,141 @@ class _DoctorHomeState extends State<DoctorHome> {
   }
 
   Widget _buildPatientCard(Map<String, dynamic> patient) {
-    final isEmergency = patient['type'] == 'Emergency';
-    final accentColor = isEmergency ? const Color(0xFFFF6B9D) : const Color(0xFF4ECDC4);
-    final avatarRadius = (MediaQuery.of(context).size.width * 0.07).clamp(16.0, 36.0);
+    final sw = MediaQuery.of(context).size.width;
+    double sp(double base) => base * (sw / 390).clamp(0.82, 1.22);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A0F2E),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Stack(
-        children: [
-          // Left accent bar
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            child: Container(
-              width: 4,
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(12),
-                  bottomLeft: Radius.circular(12),
-                ),
+    final isEmergency = patient['type'] == 'Emergency';
+    final typeColor = isEmergency
+        ? const Color(0xFFFF4C6A) // matches doc history emergency
+        : const Color(0xFF00D4AA); // matches doc history normal
+    final typeIcon =
+        isEmergency ? Icons.local_hospital_rounded : Icons.healing_rounded;
+    final typeLabel = isEmergency ? 'Emergency' : 'Normal';
+
+    Widget typeBadge() {
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: sp(9), vertical: sp(3.5)),
+        decoration: BoxDecoration(
+          color: typeColor.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: typeColor.withOpacity(0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(typeIcon, size: sp(10.5), color: typeColor),
+            SizedBox(width: sp(4)),
+            Text(
+              typeLabel,
+              style: GoogleFonts.oswald(
+                fontSize: sp(10.5),
+                letterSpacing: 0.8,
+                color: typeColor,
+                fontWeight: FontWeight.w500,
               ),
             ),
-          ),
-          // Card content with responsiveness
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final narrow = constraints.maxWidth < 420;
-                if (narrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: avatarRadius,
-                            backgroundColor: accentColor.withOpacity(0.2),
-                            child: Text(
-                              patient['patientName'][0],
-                              style: TextStyle(
-                                color: accentColor,
-                                fontSize: (avatarRadius * 0.7),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  patient['patientName'],
-                                  style: GoogleFonts.poppins(
-                                    textStyle: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${patient['age']} years • ${patient['diagnosis']}',
-                                  style: GoogleFonts.manrope(
-                                    textStyle: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey[400],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: accentColor.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  patient['type'],
-                                  style: GoogleFonts.oswald(
-                                    textStyle: TextStyle(
-                                      fontSize: 11,
-                                      color: accentColor,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Last visit: ${patient['lastVisit']}',
-                                style: GoogleFonts.manrope(
-                                  textStyle: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey[500],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.chevron_right,
-                                  color: Colors.grey[400],
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: _getStatusColor(patient['status']),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                }
+          ],
+        ),
+      );
+    }
 
-                // Wide layout
-                return Row(
-                  children: [
-                    CircleAvatar(
-                      radius: avatarRadius,
-                      backgroundColor: accentColor.withOpacity(0.2),
-                      child: Text(
-                        patient['patientName'][0],
-                        style: TextStyle(
-                          color: accentColor,
-                          fontSize: (avatarRadius * 0.7),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            patient['patientName'],
-                            style: GoogleFonts.poppins(
-                              textStyle: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${patient['age']} years • ${patient['diagnosis']}',
-                            style: GoogleFonts.manrope(
-                              textStyle: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey[400],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: accentColor.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  patient['type'],
-                                  style: GoogleFonts.oswald(
-                                    textStyle: TextStyle(
-                                      fontSize: 11,
-                                      color: accentColor,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Last visit: ${patient['lastVisit']}',
-                                style: GoogleFonts.manrope(
-                                  textStyle: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey[500],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.chevron_right,
-                            color: Colors.grey[400],
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(patient['status']),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
+    return Container(
+      margin: EdgeInsets.only(bottom: sp(13)),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0C0B38), // matches doc history card face
+        borderRadius: BorderRadius.circular(sp(18)),
+        border: Border.all(color: const Color(0x331D1F8C), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: primaryColor.withOpacity(0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-    );
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Active':
-      case 'Recovering':
-        return Colors.orange;
-      case 'Stable':
-      case 'Healthy':
-        return Colors.green;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  void _showChatbotDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A0F2E),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.chat_bubble_outline,
-                color: primaryColor,
-                size: 48,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'AI Medical Assistant',
-                style: GoogleFonts.poppins(
-                  textStyle: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(sp(18)),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              child: Container(
+                width: 4,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [typeColor, typeColor.withOpacity(0.2)],
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Get instant answers to medical questions',
-                style: GoogleFonts.manrope(
-                  textStyle: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey[400],
-                  ),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    // TODO: Open full chatbot interface
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    'Start Chat',
-                    style: GoogleFonts.manrope(
-                      textStyle: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(sp(20), sp(14), sp(14), sp(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        (patient['id'] ?? '').toString(),
+                        style: GoogleFonts.oswald(
+                          fontSize: sp(11.5),
+                          letterSpacing: 1.5,
+                          color: Colors.white.withOpacity(0.38),
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
+                      typeBadge(),
+                    ],
+                  ),
+                  SizedBox(height: sp(7)),
+                  Text(
+                    (patient['patientName'] ?? '').toString(),
+                    style: GoogleFonts.poppins(
+                      fontSize: sp(16.5),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
                   ),
-                ),
+                  SizedBox(height: sp(3)),
+                  Text(
+                    (patient['diagnosis'] ?? '').toString(),
+                    style: GoogleFonts.manrope(
+                      fontSize: sp(12.5),
+                      color: Colors.white.withOpacity(0.58),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                  SizedBox(height: sp(13)),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        size: sp(12),
+                        color: Colors.white.withOpacity(0.35),
+                      ),
+                      SizedBox(width: sp(5)),
+                      Text(
+                        (patient['lastVisit'] ?? '').toString(),
+                        style: GoogleFonts.inter(
+                          fontSize: sp(11.5),
+                          color: Colors.white.withOpacity(0.45),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Close',
-                  style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.grey)),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
+

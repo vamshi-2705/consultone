@@ -52,10 +52,12 @@ class MainApp extends StatelessWidget {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme,
-        home: AuthGate(
-          child: _RoleRouter(),
-          fallback: const StartPage(),
-        ),
+        home: DoctorHome()
+        
+        // AuthGate(
+        //   child: _RoleRouter(),
+        //   fallback: const StartPage(),
+        // ),
       );
   }
 }
