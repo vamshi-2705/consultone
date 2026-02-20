@@ -2,7 +2,7 @@
 const express = require("express");
 const  router=express.Router();
 const crypto = require("crypto")
-
+const Patient=require("../model/patientModel.js")
 const {razorpay }= require("../configuration/razorpay.js");
 ///////
 
@@ -34,6 +34,7 @@ const expectedSignature = crypto
       .digest("hex");
 
       if (expectedSignature === rzSign) {
+        
       return res.json({
         success: true,
         message: "Payment verified"
