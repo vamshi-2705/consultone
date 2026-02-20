@@ -67,7 +67,7 @@ router.get("/doctors/unverified", async (req, res) => {
 router.post("/notification",async (req,res)=>{
      const noti=req.body.message;
     await Notification.create({message:noti});
-    res.redirect("/admin");
+    res.render("adminHome");
 })
 // open notification page
 router.get("/notification", async (req, res) => {
