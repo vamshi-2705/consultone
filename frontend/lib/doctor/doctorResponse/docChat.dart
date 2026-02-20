@@ -277,12 +277,12 @@ class _PatientCard extends StatelessWidget {
                   _EmergencyCallButton(
                     icon: Icons.phone_in_talk_rounded,
                     label: 'Voice Call',
-                    onPressed:(){}
+                    onPressed: _handleVoiceCall,
                   ),
                   _EmergencyCallButton(
                     icon: Icons.videocam_rounded,
                     label: 'Video Call',
-                    onPressed:(){}
+                    onPressed: _handleVideoCall,
                   ),
                 ],
               ),
