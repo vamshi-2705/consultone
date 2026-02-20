@@ -226,6 +226,9 @@ class _HistorySliverAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double expandedH = (context.sh * 0.22).clamp(160.0, 210.0);
+    // Keep the SliverAppBar bottom height in sync with the actual TabBar
+    // widget height + its bottom margin to prevent RenderFlex overflow.
+    final double tabBarTotalHeight = context.sp(48) + context.sp(10);
 
     return SliverAppBar(
       backgroundColor: kBg,
@@ -254,7 +257,7 @@ class _HistorySliverAppBar extends StatelessWidget {
         ),
       ),
       bottom: PreferredSize(
-        preferredSize: Size.fromHeight(context.sp(56)),
+        preferredSize: Size.fromHeight(tabBarTotalHeight),
         child: _HistoryTabBar(controller: tabController),
       ),
     );
@@ -273,6 +276,7 @@ class _ExpandedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
+    final bottomPad = (expandedHeight * 0.32).clamp(context.sp(44), context.sp(68));
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -285,7 +289,7 @@ class _ExpandedHeader extends StatelessWidget {
         top: top + 14,
         left: context.sp(22),
         right: context.sp(22),
-        bottom: context.sp(68), // room for tab bar
+        bottom: bottomPad, // room for tab bar (dynamic to avoid overflow)
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
