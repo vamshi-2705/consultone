@@ -10,142 +10,48 @@ const cloudinary = require("../configuration/cloudinary.js")
 const { generateMaskedNumber } = require("../configuration/exotel.js");
 const streamifier = require("streamifier");// for clodinary
 const multer = require("multer");
-const axios = require("axios");
-const { generateKey, encryptBuffer, decryptBuffer } = require("../services/encryptionService");
 ///////////
-const storage = multer.memoryStorage(); // stores file in RAM as binary
+const storage = multer.memoryStorage();
+
 const upload = multer({
-    storage,
-    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB
+    storage, limits: { fileSize: 10 * 1024 * 1024 } // 10MB
 });
 
-// cloudinary upload pipeline
+//
 const uploadToCloudinary = (buffer, folder) => {
-
     return new Promise((resolve, reject) => {
-
         const stream = cloudinary.uploader.upload_stream(
-
-            {
-                folder: folder,
-
-                resource_type: "raw", // ✅ FIX: allows encrypted / pdf / any binary file
-
-                use_filename: true,
-
-                unique_filename: true
-
-            },
-
+            { folder },
             (error, result) => {
-
-                if (error) {
-
-                    reject(error);
-
-                } else {
-
-                    resolve(result);
-
-                }
-
+                if (result) resolve(result);
+                else reject(error);
             }
         );
 
-        // convert buffer to stream and upload
         streamifier.createReadStream(buffer).pipe(stream);
-
     });
-
 };
 // this is route for showing form 
 
-doctorRouter.get(
-    "/showform/:consultId",
-    doctorMiddleware,
-    async function (req, res) {
+doctorRouter.get("/showform/:consultId", doctorMiddleware, async function (req, res) {
+    try {
+        const consultId = req.params.consultId;
 
-        try {
+        const consultation = await Consultation.findById(consultId)
+            .populate("patient_id", "name")
+            .populate("doctor_id", "name speciality");
 
-            const consultId = req.params.consultId;
 
-            const consultation = await Consultation.findById(consultId)
-                .populate("patient_id", "name")
-                .populate("doctor_id", "name speciality");
-
-            if (!consultation) {
-                return res.status(404).json({
-                    msg: "Consultation not found"
-                });
-            }
-
-            let decryptedPatientFile = null;
-            let decryptedDoctorFile = null;
-
-            // decrypt patient file
-            if (
-                consultation.patientFileUrl &&
-                consultation.patientFileKey &&
-                consultation.patientFileIv
-            ) {
-
-                const response = await axios.get(
-                    consultation.patientFileUrl,
-                    { responseType: "arraybuffer" }
-                );
-
-                const decryptedBuffer = decryptBuffer(
-                    Buffer.from(response.data),
-                    consultation.patientFileKey,
-                    consultation.patientFileIv
-                );
-
-                decryptedPatientFile =
-                    decryptedBuffer.toString("base64");
-            }
-
-            // decrypt doctor file
-            if (
-                consultation.doctorFileUrl &&
-                consultation.doctorFileKey &&
-                consultation.doctorFileIv
-            ) {
-
-                const response = await axios.get(
-                    consultation.doctorFileUrl,
-                    { responseType: "arraybuffer" }
-                );
-
-                const decryptedBuffer = decryptBuffer(
-                    Buffer.from(response.data),
-                    consultation.doctorFileKey,
-                    consultation.doctorFileIv
-                );
-
-                decryptedDoctorFile =
-                    decryptedBuffer.toString("base64");
-            }
-
-            res.json({
-
-                consultation,
-
-                decryptedPatientFile,
-
-                decryptedDoctorFile
-
-            });
-
-        } catch (e) {
-
-            res.status(500).json({
-                msg: "Server error",
-                error: e.message
-            });
-
+        if (!consultation) {
+            return res.status(404).json({ msg: "Consultation not found" });
         }
+
+        res.json(consultation);
+
+    } catch (e) {
+        res.status(500).json({ msg: "Server error", error: e.message });
     }
-);
+});
 // route for the doctor to upload the file ------------>
 doctorRouter
 .route("/form/:consultId")
@@ -159,35 +65,21 @@ doctorRouter
             const _id = req.params.consultId;
             const doctorId = req.doctorId;
 
+            // get text response
             const textResponse = req.body.textResponse;
 
             let doctorFileUrl;
-            let doctorFileKey;
-            let doctorFileIv;
 
             if (req.file) {
 
-                // 1. generate encryption key
-                doctorFileKey = generateKey();
-
-                // 2. encrypt file buffer
-                const encrypted = encryptBuffer(
-                    req.file.buffer,
-                    doctorFileKey
-                );
-
-                doctorFileIv = encrypted.iv;
-
-                // 3. upload encrypted file
                 const cloudResult = await uploadToCloudinary(
-                    encrypted.encryptedBuffer,
+                    req.file.buffer,
                     "doctor_uploads"
                 );
 
                 doctorFileUrl = cloudResult.secure_url;
             }
 
-            // 4. save encrypted file info
             const response = await Consultation.findByIdAndUpdate(
                 {
                     _id,
@@ -196,11 +88,7 @@ doctorRouter
                 {
                     status: "responded",
 
-                    doctorFileUrl,
-
-                    doctorFileKey,   // ✅ encryption key saved
-
-                    doctorFileIv,    // ✅ IV saved
+                    doctorFileUrl: doctorFileUrl,
 
                     doctorTextResponse: textResponse
                 },

@@ -7,9 +7,6 @@ const Consultation = require("../model/consultationModel")
 const patientIssue = require("../model/patientIssueModel");
 const { generateMaskedNumber } = require("../configuration/exotel.js");
 const admin = require('../configuration/firebase.js');
-const { generateKey, encryptBuffer, decryptBuffer } = require("../services/encryptionService");
-const axios = require("axios");
-const Notification = require("../model/notificationModel.js");
 
 const multer = require('multer')
 
@@ -29,50 +26,25 @@ const router = express.Router();
 // const upload=multer({storage:storage})
 //---------------------------------
 
-const storage = multer.memoryStorage(); // stores file in RAM as binary
+const storage = multer.memoryStorage();// ye RAM me store karta hai file ke binary form ko 
 const upload = multer({
     storage,
-    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB
+    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB ho sakta hai 
 });
 
-// cloudinary upload pipeline
+// cloudinary building pipeline connection for uploading the file -->
 const uploadToCloudinary = (buffer, folder) => {
-
     return new Promise((resolve, reject) => {
-
-        const stream = cloudinary.uploader.upload_stream(
-
-            {
-                folder: folder,
-
-                resource_type: "raw", // ✅ FIX: allows encrypted / pdf / any binary file
-
-                use_filename: true,
-
-                unique_filename: true
-
-            },
-
+        const stream = cloudinary.uploader.upload_stream(//Open upload connection to Cloudinary inside this folder-->
+            { folder },
             (error, result) => {
-
-                if (error) {
-
-                    reject(error);
-
-                } else {
-
-                    resolve(result);
-
-                }
-
+                if (result) resolve(result);
+                else reject(error);
             }
         );
 
-        // convert buffer to stream and upload
-        streamifier.createReadStream(buffer).pipe(stream);
-
+        streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
     });
-
 };
 
 // signup of patient ---------->
@@ -117,98 +89,36 @@ router.route("/login").post(async (req, res) => {
 })
 // route for the consulation form -------->
 //formsubmit by patient---------->
-router.route("/form/:doc_id").post(
-    checkValidPatient,
-    upload.single("patientForm"),
-    async (req, res) => {
-
-        try {
-
-            const { full_name, email, age, gender, contactNo, Problem, life_style, type } = req.body;
-
-            const doctor_id = req.params.doc_id;
-
-            if (!doctor_id) {
-                return res.json({ error: "doctor id not given" });
-            }
-
-            const patient_id = req.patient.id;
-
-            let patientFileUrl;
-            let patientFileKey;
-            let patientFileIv;
-
-            //------ ENCRYPT + CLOUDINARY UPLOAD ------------//
-            if (req.file) {
-
-                // 1. generate secret key
-                patientFileKey = generateKey();
-
-                // 2. encrypt file buffer
-                const encrypted = encryptBuffer(
-                    req.file.buffer,
-                    patientFileKey
-                );
-
-                patientFileIv = encrypted.iv;
-
-                // 3. upload encrypted file to Cloudinary
-                const cloudResult = await uploadToCloudinary(
-                    encrypted.encryptedBuffer,
-                    "patient_uploads"
-                );
-
-                patientFileUrl = cloudResult.secure_url;
-            }
-            //----------------------------------------------//
-
-            // 4. save consultation with encryption info
-            const con = await Consultation.create({
-
-                full_name,
-
-                email: email || "",
-
-                age,
-
-                gender,
-
-                contactNo,
-
-                type,
-
-                Problem,
-
-                life_style,
-
-                patient_id,
-
-                doctor_id,
-
-                patientFileUrl,
-
-                patientFileKey,   // ✅ encryption key saved
-
-                patientFileIv     // ✅ IV saved
-
-            });
-
-            return res.status(200).json({
-                consultation: con
-            });
-
-        } catch (error) {
-
-            console.log(error);
-
-            res.status(500).json({
-                message: "Error creating consultation"
-            });
-
-        }
-
+router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm"), async (req, res) => {
+    const { full_name, email, age, gender, contactNo, Problem, life_style, type } = req.body;
+    const doctor_id = req.params.doc_id;
+    if (!doctor_id) {
+        return res.json({ error: "doctor id not given" })
     }
-);
+    const patient_id = req.patient.id;
+
+    //------cloudinary code below ------------//
+    let patientFileUrl;
+    if (req.file) {// cloudResult is js object contain many key value 
+        const cloudResult = await uploadToCloudinary(req.file.buffer, "patient_uploads");
+        patientFileUrl = cloudResult.secure_url;
+    }
+    //---------------------------------------//
+    const con = await Consultation.create({
+        full_name,
+        email: email || "",
+        age,
+        gender,
+        contactNo,
+        type,
+        Problem,
+        life_style,
+        patient_id,
+        doctor_id,
+        patientFileUrl,
+    })
+    return res.status(200).json({ consultation: con })
+})
 // route for the user to see unresolved form ----------->
 router.route("/unresolved").get(checkValidPatient, async (req, res) => {
 
@@ -224,67 +134,14 @@ router.route("/resolved").get(checkValidPatient, async (req, res) => {
 
 })
 // route to view the form -------->
-router.route("/showform/:id").get(
-    checkValidPatient,
-    async (req, res) => {
+router.route("/showform/:id").get(checkValidPatient, async (req, res) => {
+    const consultId = req.params.id;
+    const fullform = await Consultation.findById(consultId)
+        .populate("doctor_id", "name speciality");
 
-        try {
+    return res.json({ full: fullform });
 
-            const consultId = req.params.id;
-
-            const fullform = await Consultation.findById(consultId)
-                .populate("doctor_id", "name speciality");
-
-            if (!fullform) {
-                return res.status(404).json({
-                    message: "Consultation not found"
-                });
-            }
-
-            let decryptedFileBase64 = null;
-
-            // decrypt patient file if exists
-            if (fullform.patientFileUrl && fullform.patientFileKey && fullform.patientFileIv) {
-
-                // download encrypted file
-                const response = await axios.get(
-                    fullform.patientFileUrl,
-                    {
-                        responseType: "arraybuffer"
-                    }
-                );
-
-                // decrypt
-                const decryptedBuffer = decryptBuffer(
-                    Buffer.from(response.data),
-                    fullform.patientFileKey,
-                    fullform.patientFileIv
-                );
-
-                // convert to base64 for frontend
-                decryptedFileBase64 = decryptedBuffer.toString("base64");
-            }
-
-            return res.json({
-
-                full: fullform,
-
-                decryptedFile: decryptedFileBase64
-
-            });
-
-        } catch (error) {
-
-            console.log(error);
-
-            res.status(500).json({
-                message: "Error fetching consultation"
-            });
-
-        }
-
-    }
-);
+})
 // route for calling a doctor ------------>
 router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, res) => {
     try {
@@ -439,17 +296,6 @@ router.route("/request-video-call").post(checkValidPatient, async (req, res) => 
     } catch (error) {
         console.error('Error sending video call request:', error);
         return res.status(500).json({ error: 'Failed to notify doctor for video call' });
-    }
-});
-
-// route to get all global admin notifications
-router.route("/notifications").get(checkValidPatient, async (req, res) => {
-    try {
-        const notifications = await Notification.find().sort({ createdAt: -1 }).lean();
-        return res.status(200).json({ notifications });
-    } catch (error) {
-        console.error('Error fetching notifications:', error);
-        return res.status(500).json({ error: 'Failed to fetch notifications' });
     }
 });
 
