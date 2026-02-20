@@ -252,6 +252,37 @@ doctorRouter.get("/cases/emergency", doctorMiddleware, async function (req, res)
 });
 
 
+// route for implementing masked phone number
+
+doctorRouter.get("/emergency/masked/:consultId", doctorMiddleware, async function (req, res) {
+
+    const consultId = req.params.consultId;
+
+    // Find case only by consultation ID (since it's unique)
+    const consultation = await Consultation.findById(consultId);
+
+    if (!consultation) {
+        return res.json({
+            msg: "Consultation not found"
+        });
+    }
+
+    // Ensure it is an emergency case
+    if (consultation.type !== "emergency") {
+        return res.json({
+            msg: "This is not an emergency case"
+        });
+    }
+
+    // Temporary masked number (replace after KYC)
+    const maskedNumber = "08045889186";
+
+    res.json({
+        maskedNumber,
+        msg: "Use this number to call the patient"
+    });
+});
+
 
 
 module.exports = {
