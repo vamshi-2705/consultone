@@ -165,15 +165,19 @@ class _PatientHomeState extends ConsumerState<PatientHome>
       print("Notifications list: $notifList");
       final newNotifications = <Map<String, dynamic>>[];
       
+      final readIds = await TokenStorage.getReadNotificationIds();
+
       for (final notif in notifList) {
         final m = Map<String, dynamic>.from(notif as Map);
+        final String notifId = m['_id']?.toString() ?? m['id']?.toString() ?? '';
+        
         newNotifications.add({
-          'id': m['_id'] ?? m['id'] ?? '',
-          'title': m['title'] ?? m['subject'] ?? 'Notification',
+          'id': notifId,
+          'title': m['title'] ?? m['subject'] ?? 'Admin Notification',
           'message': m['message'] ?? m['content'] ?? m['body'] ?? '',
           'type': m['type'] ?? 'alert',
           'createdAt': m['createdAt'] ?? m['createddate'] ?? '',
-          'read': m['read'] ?? m['isRead'] ?? false,
+          'read': readIds.contains(notifId),
         });
       }
       
@@ -186,7 +190,24 @@ class _PatientHomeState extends ConsumerState<PatientHome>
         if (newNotifications.isNotEmpty) {
           final unread = newNotifications.where((n) => n['read'] == false).toList();
           if (unread.isNotEmpty) {
-            _showNotificationPopup(unread.first);
+            final firstUnread = unread.first;
+            
+            // Note: marking as read so we don't show it again across polls/restarts
+            final String firstId = firstUnread['id'] as String;
+            if (firstId.isNotEmpty) {
+              readIds.add(firstId);
+              await TokenStorage.saveReadNotificationIds(readIds);
+              
+              // update local state to avoid immediate re-trigger during setState
+              setState(() {
+                final idx = _notifications.indexWhere((n) => n['id'] == firstId);
+                if (idx != -1) {
+                  _notifications[idx]['read'] = true;
+                }
+              });
+            }
+            
+            _showNotificationPopup(firstUnread);
           }
         }
       }

@@ -9,6 +9,7 @@ const { generateMaskedNumber } = require("../configuration/exotel.js");
 const admin = require('../configuration/firebase.js');
 const { generateKey, encryptBuffer, decryptBuffer } = require("../services/encryptionService");
 const axios = require("axios");
+const Notification = require("../model/notificationModel.js");
 
 const multer = require('multer')
 
@@ -438,6 +439,17 @@ router.route("/request-video-call").post(checkValidPatient, async (req, res) => 
     } catch (error) {
         console.error('Error sending video call request:', error);
         return res.status(500).json({ error: 'Failed to notify doctor for video call' });
+    }
+});
+
+// route to get all global admin notifications
+router.route("/notifications").get(checkValidPatient, async (req, res) => {
+    try {
+        const notifications = await Notification.find().sort({ createdAt: -1 }).lean();
+        return res.status(200).json({ notifications });
+    } catch (error) {
+        console.error('Error fetching notifications:', error);
+        return res.status(500).json({ error: 'Failed to fetch notifications' });
     }
 });
 
