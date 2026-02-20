@@ -3,26 +3,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
 
-class PatientSignupScreen extends ConsumerStatefulWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/patient/providers/auth_provider.dart';
+import 'package:frontend/patient/services/authgate.dart';
+import 'package:frontend/patient/patienthome.dart';
+
+class PatientSignupScreen extends StatelessWidget {
   const PatientSignupScreen({super.key});
 
   @override
-  ConsumerState<PatientSignupScreen> createState() => _PatientSignupScreenState();
+  Widget build(BuildContext context) {
+    return AuthGate(
+      child: PatientHome(),
+      fallback: _SignupForm(),
+    );
+  }
 }
 
-class _PatientSignupScreenState extends ConsumerState<PatientSignupScreen> {
+class _SignupForm extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<_SignupForm> createState() => _SignupFormState();
+}
+
+class _SignupFormState extends ConsumerState<_SignupForm> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  final _ageCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
-    _ageCtrl.dispose();
+    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -33,19 +50,14 @@ class _PatientSignupScreenState extends ConsumerState<PatientSignupScreen> {
       'name': _nameCtrl.text.trim(),
       'email': _emailCtrl.text.trim(),
       'password': _passwordCtrl.text,
-      'age': int.tryParse(_ageCtrl.text) ?? 0,
+      'phoneNo': _phoneCtrl.text.trim(),
     };
 
     final auth = ref.read(authProvider.notifier);
     final success = await auth.signUp(data, false);
 
     final state = ref.read(authProvider);
-    if (success) {
-      // Navigate to main/home - pop for now
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
-    } else {
+    if (!success) {
       final error = state.error ?? 'Signup failed';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     }
@@ -92,11 +104,11 @@ class _PatientSignupScreenState extends ConsumerState<PatientSignupScreen> {
               ),
               const SizedBox(height: 12),
               TextFormField(
-                controller: _ageCtrl,
-                keyboardType: TextInputType.number,
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
                 style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.white)),
-                decoration: const InputDecoration(labelText: 'Age', filled: true, fillColor: Color(0xFF111023)),
-                validator: (v) => v == null || int.tryParse(v) == null ? 'Enter age' : null,
+                decoration: const InputDecoration(labelText: 'Phone Number', filled: true, fillColor: Color(0xFF111023)),
+                validator: (v) => v == null || v.trim().isEmpty ? 'Enter phone number' : null,
               ),
               const SizedBox(height: 20),
               state.isLoading

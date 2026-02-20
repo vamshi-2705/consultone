@@ -37,7 +37,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (state.role == 'doctor') {
         if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DoctorHome()));
       } else {
-        if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PatientHome()));
+        if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Scaffold(body: PatientHome())));
       }
     } else {
       final message = state.error ?? 'Login failed';
