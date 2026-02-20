@@ -4,8 +4,9 @@ const express = require("express")
 const app = express()
 const handlehome = require("./routes/home.js")
 const adminRoutes = require("./routes/admin.js")
-const bcrypt = require("bcryptjs");
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
 const handlePatientRoute = require("./routes/patient.js")
 const { doctorRouter } = require("./routes/doctor.js")
 const newsRoute = require("./routes/news.js");
