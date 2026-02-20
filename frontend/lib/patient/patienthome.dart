@@ -1,19 +1,23 @@
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/patient/providers/auth_provider.dart';
+// flutter_riverpod removed from PatientHome to decouple backend during UI-only testing
 import 'package:frontend/start_page.dart';
+import 'package:frontend/patient/services/soctype-symptom.dart';
 import 'package:flutter/material.dart';
-class PatientHome extends ConsumerStatefulWidget {
+class PatientHome extends StatefulWidget {
   @override
-  ConsumerState<PatientHome> createState() => _PatientHomeState();
+  State<PatientHome> createState() => _PatientHomeState();
 }
 
-class _PatientHomeState extends ConsumerState<PatientHome> {
+class _PatientHomeState extends State<PatientHome> {
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkColor = Color(0xFF080826);
   final TextEditingController _searchCtrl = TextEditingController();
   int _currentCarouselIndex = 0;
+  // Symptom selection state
+  List<String> _allSymptoms = [];
+  List<String> _filteredSymptoms = [];
+  final Set<String> _selectedSymptoms = {};
 
   final List<Map<String, dynamic>> _healthNews = [
     {
@@ -41,6 +45,22 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
     { 'name': 'Dr. Vikram Patel', 'speciality': 'Orthopedics', 'fee': 350 },
   ];
   int _doctorTabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // load symptoms from doctypesymptom service
+    try {
+      final dt = doctypesymptom();
+      final merged = <String>{};
+      dt.symptoms.values.forEach((list) => merged.addAll(list));
+      _allSymptoms = merged.toList()..sort();
+      _filteredSymptoms = List.from(_allSymptoms);
+    } catch (_) {
+      _allSymptoms = [];
+      _filteredSymptoms = [];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +169,7 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
           ),
           SliverToBoxAdapter(
             child: Container(
+              width: double.infinity,
               color: const Color(0xFF0F0024),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,17 +177,80 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                   // Search Bar
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                    child: TextField(
-                      controller: _searchCtrl,
-                      style: GoogleFonts.manrope(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: 'Search health info, doctors, etc.',
-                        hintStyle: GoogleFonts.manrope(color: Colors.white70),
-                        filled: true,
-                        fillColor: const Color(0xFF1A0F32),
-                        prefixIcon: const Icon(Icons.search, color: Colors.white70),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Search field (filters symptoms)
+                        TextField(
+                          controller: _searchCtrl,
+                          style: GoogleFonts.manrope(color: Colors.white),
+                          onChanged: (v) {
+                            setState(() {
+                              final query = v.trim().toLowerCase();
+                              if (query.isEmpty) {
+                                _filteredSymptoms = List.from(_allSymptoms);
+                              } else {
+                                _filteredSymptoms = _allSymptoms.where((s) => s.toLowerCase().contains(query)).toList();
+                              }
+                            });
+                          },
+                          decoration: InputDecoration(
+                            hintText: 'Search symptoms, doctors, health info...',
+                            hintStyle: GoogleFonts.manrope(color: Colors.white70),
+                            filled: true,
+                            fillColor: const Color(0xFF1A0F32),
+                            prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Mini symptom cards (selectable)
+                        SizedBox(
+                          height: 56,
+                          child: _filteredSymptoms.isEmpty
+                              ? const SizedBox.shrink()
+                              : ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: _filteredSymptoms.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                                  itemBuilder: (context, index) {
+                                    final s = _filteredSymptoms[index];
+                                    final selected = _selectedSymptoms.contains(s);
+                                    return GestureDetector(
+                                      onTap: () {
+                                        setState(() {
+                                          if (selected) {
+                                            _selectedSymptoms.remove(s);
+                                          } else {
+                                            _selectedSymptoms.add(s);
+                                          }
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: selected ? primaryColor : const Color(0xFF111023),
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(color: selected ? Colors.white24 : Colors.white10),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(selected ? Icons.check_circle : Icons.bubble_chart, size: 16, color: Colors.white70),
+                                            const SizedBox(width: 8),
+                                            ConstrainedBox(
+                                              constraints: const BoxConstraints(maxWidth: 160),
+                                              child: Text(s, style: GoogleFonts.manrope(color: Colors.white, fontSize: 13), overflow: TextOverflow.ellipsis),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
                     ),
                   ),
                   // Health News Carousel
@@ -224,18 +308,21 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        // Vertical list of doctors (outer CustomScrollView handles scrolling)
+                        // Grid of doctors (two columns). shrinkWrap + NeverScrollable to let
+                        // outer CustomScrollView handle scrolling.
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            children: (
-                              _doctorTabIndex == 0
+                          child: GridView.count(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 0.8,
+                            children: (_doctorTabIndex == 0
                                 ? _doctors.where((d) => (d['fee'] as int) == 0).toList()
-                                : _doctors.where((d) => (d['fee'] as int) > 0).toList()
-                            ).map((doc) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _buildDoctorCard(doc),
-                            )).toList(),
+                                : _doctors.where((d) => (d['fee'] as int) > 0).toList())
+                                .map((doc) => _buildDoctorCard(doc)).toList(),
                           ),
                         ),
                       ],
@@ -350,12 +437,7 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
             break;
           case 'logout':
-            // call auth provider logout
-            try {
-              await ref.read(authProvider.notifier).logout();
-            } catch (_) {
-              // fallback clear
-            }
+            // navigate back to start page (no backend/logout call here)
             Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const StartPage()), (route) => false);
             break;
         }
@@ -442,6 +524,7 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
 
   Widget _buildDoctorCard(Map<String, dynamic> doc) {
     return Container(
+      height: 160,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF1A0F2E),
@@ -449,17 +532,37 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          CircleAvatar(
-            backgroundColor: Colors.white12,
-            child: Text(doc['name'][0], style: const TextStyle(color: Colors.white)),
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: Colors.white12,
+                child: Text(
+                  ((doc['name'] as String?) ?? 'Unknown').isNotEmpty
+                      ? ((doc['name'] as String?) ?? 'Unknown')[0]
+                      : '?',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text((doc['name'] as String?) ?? 'Unknown', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text((doc['speciality'] as String?) ?? 'General', style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(doc['name'], style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          Text(doc['speciality'], style: GoogleFonts.manrope(color: Colors.white70)),
-          const Spacer(),
-          Text(doc['fee'] == 0 ? 'Free' : '₹${doc['fee']}', style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600)),
+          const Divider(color: Colors.white10),
+          Text(
+            (doc['fee'] is int ? (doc['fee'] as int) == 0 : false) ? 'Free' : '₹${doc['fee'] ?? ''}',
+            style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
         ],
       ),
     );
