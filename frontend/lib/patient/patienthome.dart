@@ -1,18 +1,25 @@
 import 'package:carousel_slider/carousel_slider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/health_news/health_news_provider.dart';
+import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/start_page.dart';
 import 'package:frontend/patient/services/soctype-symptom.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/screens/consultation_form_page.dart';
+import 'package:frontend/patient/screens/patientHistory.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/consultAi/consultAi_page.dart';
+import 'package:frontend/patient/profile/patient_profile.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-class PatientHome extends StatefulWidget {
+class PatientHome extends ConsumerStatefulWidget {
   @override
-  State<PatientHome> createState() => _PatientHomeState();
+  ConsumerState<PatientHome> createState() => _PatientHomeState();
 }
 
-class _PatientHomeState extends State<PatientHome> {
+class _PatientHomeState extends ConsumerState<PatientHome> {
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkColor = Color(0xFF080826);
   final TextEditingController _searchCtrl = TextEditingController();
@@ -22,24 +29,6 @@ class _PatientHomeState extends State<PatientHome> {
   List<String> _filteredSymptoms = [];
   final Set<String> _selectedSymptoms = {};
   Map<String, String> _symptomToSpeciality = {};
-
-  final List<Map<String, dynamic>> _healthNews = [
-    {
-      'title': 'New Breakthrough in Heart Disease Treatment',
-      'description': 'Researchers discover innovative approach to treating cardiovascular conditions',
-      'image': 'health1',
-    },
-    {
-      'title': 'AI-Powered Diagnostic Tools Revolutionize Healthcare',
-      'description': 'Machine learning algorithms improve accuracy in medical diagnosis',
-      'image': 'health2',
-    },
-    {
-      'title': 'Telemedicine Adoption Reaches New Heights',
-      'description': 'Remote consultations become standard practice in modern healthcare',
-      'image': 'health3',
-    },
-  ];
 
   // Doctors list: loaded from API
   List<Map<String, dynamic>> _doctors = [];
@@ -147,44 +136,68 @@ class _PatientHomeState extends State<PatientHome> {
                   ),
                 );
                 if (isCollapsed) {
-                  return Stack(children: [
-                    bg,
-                    Align(
-                      alignment: Alignment.center,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          'Welcome, Patient',
-                          style: GoogleFonts.poppins(
-                            textStyle: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                  return Stack(
+                    children: [
+                      bg,
+                      Align(
+                        alignment: Alignment.center,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'Welcome, Patient',
+                            style: GoogleFonts.poppins(
+                              textStyle: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ]);
+                    ],
+                  );
                 }
                 if (isExpanded) {
-                  return Stack(children: [
-                    bg,
-                    Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.person, size: 60, color: Colors.white),
-                          const SizedBox(height: 16),
-                          Text('Welcome Back!', style: GoogleFonts.poppins(textStyle: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold))),
-                          const SizedBox(height: 8),
-                          Text('Explore your health dashboard', style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.white70, fontSize: 16))),
-                        ],
+                  return Stack(
+                    children: [
+                      bg,
+                      Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.person, size: 60, color: Colors.white),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Welcome Back!',
+                              style: GoogleFonts.poppins(
+                                textStyle: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Explore your health dashboard',
+                              style: GoogleFonts.manrope(
+                                textStyle: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ]);
+                    ],
+                  );
                 }
-                final double t = ((maxHeight - kToolbarHeight) / (expandedHeight - kToolbarHeight)).clamp(0.0, 1.0);
+                final double t =
+                    ((maxHeight - kToolbarHeight) /
+                            (expandedHeight - kToolbarHeight))
+                        .clamp(0.0, 1.0);
                 return Stack(
                   children: [
                     bg,
@@ -197,9 +210,26 @@ class _PatientHomeState extends State<PatientHome> {
                             children: [
                               Icon(Icons.person, size: 60, color: Colors.white),
                               const SizedBox(height: 16),
-                              Text('Welcome Back!', style: GoogleFonts.poppins(textStyle: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold))),
+                              Text(
+                                'Welcome Back!',
+                                style: GoogleFonts.poppins(
+                                  textStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                               const SizedBox(height: 8),
-                              Text('Explore your health dashboard', style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.white70, fontSize: 16))),
+                              Text(
+                                'Explore your health dashboard',
+                                style: GoogleFonts.manrope(
+                                  textStyle: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -210,7 +240,16 @@ class _PatientHomeState extends State<PatientHome> {
                         opacity: 1.0 - t,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: Text('Welcome, Patient', style: GoogleFonts.poppins(textStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18))),
+                          child: Text(
+                            'Welcome, Patient',
+                            style: GoogleFonts.poppins(
+                              textStyle: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -242,17 +281,29 @@ class _PatientHomeState extends State<PatientHome> {
                               if (query.isEmpty) {
                                 _filteredSymptoms = List.from(_allSymptoms);
                               } else {
-                                _filteredSymptoms = _allSymptoms.where((s) => s.toLowerCase().contains(query)).toList();
+                                _filteredSymptoms = _allSymptoms
+                                    .where(
+                                      (s) => s.toLowerCase().contains(query),
+                                    )
+                                    .toList();
                               }
                             });
                           },
                           decoration: InputDecoration(
                             hintText: 'Search symptoms...',
-                            hintStyle: GoogleFonts.manrope(color: Colors.white70),
+                            hintStyle: GoogleFonts.manrope(
+                              color: Colors.white70,
+                            ),
                             filled: true,
                             fillColor: const Color(0xFF1A0F32),
-                            prefixIcon: const Icon(Icons.search, color: Colors.white70),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: Colors.white70,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
                         ),
 
@@ -261,14 +312,21 @@ class _PatientHomeState extends State<PatientHome> {
                         // Symptom cards section
                         Text(
                           'Select your symptoms',
-                          style: GoogleFonts.poppins(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         if (_selectedSymptoms.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
                               '${_selectedSymptoms.length} selected',
-                              style: GoogleFonts.manrope(color: Colors.white54, fontSize: 13),
+                              style: GoogleFonts.manrope(
+                                color: Colors.white54,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         const SizedBox(height: 12),
@@ -277,13 +335,19 @@ class _PatientHomeState extends State<PatientHome> {
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
-                            children: _filteredSymptoms.asMap().entries.map((entry) {
+                            children: _filteredSymptoms.asMap().entries.map((
+                              entry,
+                            ) {
                               final i = entry.key;
                               final s = entry.value;
                               final selected = _selectedSymptoms.contains(s);
                               final speciality = _symptomToSpeciality[s] ?? '';
                               return Padding(
-                                padding: EdgeInsets.only(right: i < _filteredSymptoms.length - 1 ? 10 : 0),
+                                padding: EdgeInsets.only(
+                                  right: i < _filteredSymptoms.length - 1
+                                      ? 10
+                                      : 0,
+                                ),
                                 child: _SymptomCard(
                                   symptom: s,
                                   speciality: speciality,
@@ -298,12 +362,17 @@ class _PatientHomeState extends State<PatientHome> {
                                     });
                                     // Reload doctors based on selection
                                     final specs = _selectedSymptoms.isEmpty
-                                        ? doctypesymptom().symptoms.keys.toList()
+                                        ? doctypesymptom().symptoms.keys
+                                              .toList()
                                         : _selectedSymptoms
-                                            .map((sym) => _symptomToSpeciality[sym] ?? '')
-                                            .where((sp) => sp.isNotEmpty)
-                                            .toSet()
-                                            .toList();
+                                              .map(
+                                                (sym) =>
+                                                    _symptomToSpeciality[sym] ??
+                                                    '',
+                                              )
+                                              .where((sp) => sp.isNotEmpty)
+                                              .toSet()
+                                              .toList();
                                     _loadDoctorsBySpecialities(specs);
                                   },
                                   primaryColor: primaryColor,
@@ -318,7 +387,10 @@ class _PatientHomeState extends State<PatientHome> {
                             child: Center(
                               child: Text(
                                 'No symptoms match your search',
-                                style: GoogleFonts.manrope(color: Colors.white38, fontSize: 14),
+                                style: GoogleFonts.manrope(
+                                  color: Colors.white38,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                           ),
@@ -332,7 +404,14 @@ class _PatientHomeState extends State<PatientHome> {
                   // Doctors section with Free/Paid tabs
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text('Doctors', style: GoogleFonts.poppins(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      'Doctors',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   // Tab switcher for Free / Paid doctors
@@ -351,28 +430,56 @@ class _PatientHomeState extends State<PatientHome> {
                             children: [
                               Expanded(
                                 child: GestureDetector(
-                                  onTap: () => setState(() => _doctorTabIndex = 0),
+                                  onTap: () =>
+                                      setState(() => _doctorTabIndex = 0),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: _doctorTabIndex == 0 ? primaryColor : Colors.transparent,
+                                      color: _doctorTabIndex == 0
+                                          ? primaryColor
+                                          : Colors.transparent,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: Center(child: Text('Free', style: TextStyle(color: _doctorTabIndex == 0 ? Colors.white : Colors.white70))),
+                                    child: Center(
+                                      child: Text(
+                                        'Free',
+                                        style: TextStyle(
+                                          color: _doctorTabIndex == 0
+                                              ? Colors.white
+                                              : Colors.white70,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: GestureDetector(
-                                  onTap: () => setState(() => _doctorTabIndex = 1),
+                                  onTap: () =>
+                                      setState(() => _doctorTabIndex = 1),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: _doctorTabIndex == 1 ? primaryColor : Colors.transparent,
+                                      color: _doctorTabIndex == 1
+                                          ? primaryColor
+                                          : Colors.transparent,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: Center(child: Text('Paid', style: TextStyle(color: _doctorTabIndex == 1 ? Colors.white : Colors.white70))),
+                                    child: Center(
+                                      child: Text(
+                                        'Paid',
+                                        style: TextStyle(
+                                          color: _doctorTabIndex == 1
+                                              ? Colors.white
+                                              : Colors.white70,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -385,7 +492,12 @@ class _PatientHomeState extends State<PatientHome> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: _doctorsLoading
-                              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                              ? const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                )
                               : GridView.count(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
@@ -393,112 +505,189 @@ class _PatientHomeState extends State<PatientHome> {
                                   crossAxisSpacing: 12,
                                   mainAxisSpacing: 12,
                                   childAspectRatio: 0.8,
-                                  children: (_doctorTabIndex == 0
-                                      ? _doctors.where((d) => ((d['fee'] ?? 0) as num) == 0).toList()
-                                      : _doctors.where((d) => ((d['fee'] ?? 0) as num) > 0).toList())
-                                      .map((doc) => _buildDoctorCard(doc)).toList(),
+                                  children:
+                                      (_doctorTabIndex == 0
+                                              ? _doctors
+                                                    .where(
+                                                      (d) =>
+                                                          ((d['fee'] ?? 0)
+                                                              as num) ==
+                                                          0,
+                                                    )
+                                                    .toList()
+                                              : _doctors
+                                                    .where(
+                                                      (d) =>
+                                                          ((d['fee'] ?? 0)
+                                                              as num) >
+                                                          0,
+                                                    )
+                                                    .toList())
+                                          .map((doc) => _buildDoctorCard(doc))
+                                          .toList(),
                                 ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
+                  const SizedBox(height: 100), // Space for floating button
                 ],
               ),
             ),
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ConsultaiPage()),
+          );
+        },
+        backgroundColor: primaryColor,
+        child: const Icon(Icons.chat_bubble, color: Colors.white),
+      ),
     );
   }
 
   Widget _buildHealthNewsCarousel() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Health News', style: GoogleFonts.poppins(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-              Icon(Icons.article, color: Colors.white70),
-            ],
+    final newsAsync = ref.watch(newsProvider);
+
+    return newsAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator(color: primaryColor)),
+      ),
+      error: (error, stack) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(
+          child: Text(
+            "Failed to load news",
+            style: TextStyle(color: Colors.white),
           ),
         ),
-        CarouselSlider(
-          items: _healthNews.map((news) {
-            return Builder(
-              builder: (context) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1A0F32),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(news['title'], style: GoogleFonts.poppins(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold), maxLines: 2, overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 6),
-                        Text(news['description'], style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white12,
-                              borderRadius: BorderRadius.circular(12),
+      ),
+      data: (healthNews) {
+        if (healthNews.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text(
+                "No health news available",
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Text(
+                'Health News',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+
+            CarouselSlider.builder(
+              itemCount: healthNews.length,
+              itemBuilder: (context, index, realIndex) {
+                final news = healthNews[index];
+                final imageUrl = news['image'];
+                final title = news['title'];
+                final url = news['url'];
+
+                return GestureDetector(
+                  onTap: () async {
+                    if (url != null && url.toString().startsWith('http')) {
+                      await launchUrl(
+                        Uri.parse(url),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    }
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: primaryColor,
+                              child: const Icon(
+                                Icons.image,
+                                color: Colors.white,
+                              ),
                             ),
-                            child: Center(child: Icon(Icons.image, color: Colors.white38, size: 48)),
                           ),
-                        ),
-                      ],
+                          Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [Colors.black87, Colors.transparent],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 16,
+                            left: 16,
+                            right: 16,
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
               },
-            );
-          }).toList(),
-          options: CarouselOptions(
-            height: 220,
-            autoPlay: true,
-            enlargeCenterPage: true,
-            onPageChanged: (index, reason) {
-              setState(() {
-                _currentCarouselIndex = index;
-              });
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(_healthNews.length, (index) {
-              return Container(
-                width: 8,
-                height: 8,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _currentCarouselIndex == index ? Colors.white : Colors.white24,
-                ),
-              );
-            }),
-          ),
-        ),
-        // Doctor dashboard widgets
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          child: _buildReportAnalyserCard(),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          child: _buildHistoryCard(),
-        ),
-      ],
+              options: CarouselOptions(
+                height: 200,
+                autoPlay: true,
+                enlargeCenterPage: true,
+                viewportFraction: 0.9,
+                onPageChanged: (index, reason) {
+                  setState(() {
+                    _currentCarouselIndex = index;
+                  });
+                },
+              ),
+            ),
+            // Report analyser + history cards below the carousel
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: _buildReportAnalyserCard(),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: _buildHistoryCard(),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -507,16 +696,28 @@ class _PatientHomeState extends State<PatientHome> {
       icon: const Icon(Icons.menu, color: Colors.white),
       onSelected: (value) async {
         switch (value) {
+          case 'profile':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PatientProfileScreen()),
+            );
+            break;
           case 'contact':
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
             break;
           case 'logout':
             // navigate back to start page (no backend/logout call here)
-            Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const StartPage()), (route) => false);
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const StartPage()),
+              (route) => false,
+            );
             break;
         }
       },
       itemBuilder: (context) => [
+        const PopupMenuItem(value: 'profile', child: Text('Profile')),
         const PopupMenuItem(value: 'contact', child: Text('Contact Us')),
         const PopupMenuItem(value: 'logout', child: Text('Logout')),
       ],
@@ -524,74 +725,115 @@ class _PatientHomeState extends State<PatientHome> {
   }
 
   Widget _buildReportAnalyserCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [const Color(0xFF6B5CE6), const Color(0xFF4ECDC4)],
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ReportAnalyzerPage()),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [const Color(0xFF6B5CE6), const Color(0xFF4ECDC4)],
+          ),
+          borderRadius: BorderRadius.circular(16),
         ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.analytics, color: Colors.white, size: 32),
             ),
-            child: const Icon(Icons.analytics, color: Colors.white, size: 32),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Report Analyser', style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
-                const SizedBox(height: 4),
-                Text('AI-powered medical report analysis', style: GoogleFonts.manrope(fontSize: 14, color: Colors.white.withOpacity(0.9))),
-              ],
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Report Analyser',
+                    style: GoogleFonts.poppins(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'AI-powered medical report analysis',
+                    style: GoogleFonts.manrope(
+                      fontSize: 14,
+                      color: Colors.white.withOpacity(0.9),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 20),
-        ],
+            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 20),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildHistoryCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111023),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
-              borderRadius: BorderRadius.circular(12),
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const PatientHistory()));
+      },
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111023),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.history, color: Colors.white, size: 28),
             ),
-            child: const Icon(Icons.history, color: Colors.white, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('View History', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-                const SizedBox(height: 6),
-                Text('See recent activity and patient history', style: GoogleFonts.manrope(color: Colors.white70, fontSize: 14)),
-              ],
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'View History',
+                    style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'See recent activity and patient history',
+                    style: GoogleFonts.manrope(
+                      color: Colors.white70,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-        ],
+            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
+          ],
+        ),
       ),
     );
   }
@@ -606,7 +848,9 @@ class _PatientHomeState extends State<PatientHome> {
       onTap: () {
         if (docId.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please log in to book a consultation')),
+            const SnackBar(
+              content: Text('Please log in to book a consultation'),
+            ),
           );
           return;
         }
@@ -647,9 +891,21 @@ class _PatientHomeState extends State<PatientHome> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
+                      Text(
+                        name,
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text(speciality, style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12)),
+                      Text(
+                        speciality,
+                        style: GoogleFonts.manrope(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -660,10 +916,22 @@ class _PatientHomeState extends State<PatientHome> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  ((doc['fee'] as num?) ?? 0) == 0 ? 'Free' : '₹${doc['fee'] ?? ''}',
-                  style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600),
+                  ((doc['fee'] as num?) ?? 0) == 0
+                      ? 'Free'
+                      : '₹${doc['fee'] ?? ''}',
+                  style: GoogleFonts.manrope(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                Text('Book', style: GoogleFonts.manrope(color: primaryColor, fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  'Book',
+                  style: GoogleFonts.manrope(
+                    color: primaryColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ],
@@ -697,7 +965,9 @@ class _SymptomCard extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? primaryColor.withOpacity(0.85) : const Color(0xFF111023),
+          color: selected
+              ? primaryColor.withOpacity(0.85)
+              : const Color(0xFF111023),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? primaryColor : Colors.white12,
@@ -717,7 +987,9 @@ class _SymptomCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              selected ? Icons.check_circle_rounded : Icons.medical_services_outlined,
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.medical_services_outlined,
               size: 20,
               color: selected ? Colors.white : Colors.white70,
             ),
@@ -737,7 +1009,10 @@ class _SymptomCard extends StatelessWidget {
                 if (speciality.isNotEmpty)
                   Text(
                     speciality,
-                    style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11),
+                    style: GoogleFonts.manrope(
+                      color: Colors.white70,
+                      fontSize: 11,
+                    ),
                   ),
               ],
             ),
