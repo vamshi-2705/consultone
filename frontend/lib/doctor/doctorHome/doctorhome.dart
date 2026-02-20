@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:carousel_slider/carousel_slider.dart";
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/doctor/docHistory/docHistory.dart';
 import 'package:frontend/health_news/health_news_provider.dart';
 import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
@@ -27,7 +28,8 @@ class DoctorHome extends ConsumerStatefulWidget {
   ConsumerState<DoctorHome> createState() => _DoctorHomeState();
 }
 
-class _DoctorHomeState extends ConsumerState<DoctorHome> {
+class _DoctorHomeState extends ConsumerState<DoctorHome>
+    with RouteAware, WidgetsBindingObserver {
   // Color constants
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkColor = Color(0xFF080826);
@@ -41,10 +43,45 @@ class _DoctorHomeState extends ConsumerState<DoctorHome> {
   bool _casesLoading = false;
   String? _casesError;
 
+  void _refreshData() {
+    ref.invalidate(newsProvider);
+    _loadCases();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initFcmAndLoadCases();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.unsubscribe(this);
+    final route = ModalRoute.of(context);
+    if (route != null && route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _refreshData();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshData();
+    }
   }
 
   Future<void> _initFcmAndLoadCases() async {
@@ -815,23 +852,47 @@ Widget _buildHealthNewsCarousel() {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: _loadCases,
+                    onPressed: () {
+                      developer.log('Retrying to load cases', name: 'DoctorHome');
+                      _loadCases();
+                    },
                     icon: const Icon(Icons.refresh),
                     label: const Text('Retry'),
-                    style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
                   ),
                 ),
                 if (_casesError?.contains('Authentication') == true) ...[
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        TokenStorage.clearAll();
-                        Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+                      onPressed: () async {
+                        developer.log('Doctor login again: Clearing tokens and navigating', name: 'DoctorHome');
+                        try {
+                          await TokenStorage.clearAll();
+                          if (mounted) {
+                            Navigator.of(context).pushAndRemoveUntil(
+                              MaterialPageRoute(builder: (context) => const StartPage()),
+                              (Route<dynamic> route) => false,
+                            );
+                          }
+                        } catch (e) {
+                          developer.log('Error during login again: $e', name: 'DoctorHome');
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: $e')),
+                            );
+                          }
+                        }
                       },
                       icon: const Icon(Icons.login),
                       label: const Text('Login Again'),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4C6A)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF4C6A),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                     ),
                   ),
                 ],
