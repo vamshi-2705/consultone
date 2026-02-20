@@ -1,61 +1,8 @@
 .env
-node_modules
+node_modules/
 
 
 
 
-Folder highlights
-Project files detail a MERN-stack medical app (medapp) using Firebase and Gemini AI, with routes for patient/doctor auth and payment processing.
-
-require("dotenv").config()//------what this  does -------
-const express=require("express")
-const app=express()
-const port = process.env.PORT||5000;
-const mongoose=require("mongoose")
-const cors = require('cors');///------what this does ----
-//imoprt files-------->
-const handlePatientRoute = require("./routes/patient.js")
-const { doctorRouter } = require("./routes/doctor.js")
-const handlePayment=require("./routes/payment.js")
-const handlehome=require("./routes/home.js")
-const zegoRoutes = require("./routes/zego");
-const newsRoute = require("./routes/news.js");
-//required for the ejs ------>
-const adminRoutes=require("./routes/admin.js")
-const path = require("path");
-app.set("view engine", "ejs");
-app.set("views",path.resolve("./views"))
-// database connection----------->
-mongoose.connect("mongodb+srv://orbital:orbital1058@cluster0.ediaafr.mongodb.net/MedApp").then(()=>{
-    console.log("data base connect ho gya")
-}).catch((err) => {
-    console.error("database error occured", err);
-  });
-
-//middleware-------------->
-app.use(cors());
-app.use(express.json())
-app.use(express.urlencoded({ extended: false }));
-// route for home ----->
-app.use("/home",handlehome);
-//Route---------->
-app.use("/patient",handlePatientRoute);
-//Route for the doctor ----->
-app.use("/doctor", doctorRouter);
-// razorpay payment route ----------->
-app.use("/payment",handlePayment);
-// zego token helper
-app.use('/zego', zegoRoutes);
-// news route
-app.use("/news", newsRoute);
-// routes related to admin--->
-app.use("/admin",adminRoutes);
-
-
-
-
-app.listen(port,()=>{
-    console.log("server connected")
-})
 
 
