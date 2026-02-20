@@ -1,6 +1,4 @@
 
-
-patientIssueModel.js
 const mongoose=require("mongoose")
 
 const PatientIssue=new mongoose.Schema({
