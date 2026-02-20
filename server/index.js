@@ -7,6 +7,7 @@ app.use(express.json());
 const handlePatientRoute = require("./routes/patient.js")
 const { doctorRouter } = require("./routes/doctor.js")
 const newsRoute = require("./routes/news.js");
+const handlePayment=require("./routes/payment.js")
 const port=process.env.PORT||5000;
 const mongoose =require("mongoose")
 const cors=require("cors")
@@ -21,7 +22,7 @@ app.use("/patient",handlePatientRoute);
 app.use("/doctor", doctorRouter);
 app.use("/home",handlehome);
 app.use("/news", newsRoute);
-//
+app.use("/payment",handlePayment);
 app.listen(port,()=>{
     console.log("server started");
 })
