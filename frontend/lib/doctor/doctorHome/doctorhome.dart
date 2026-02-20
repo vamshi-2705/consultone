@@ -1,20 +1,24 @@
 import "package:flutter/material.dart";
 import "package:carousel_slider/carousel_slider.dart";
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/doctor/docHistory/docHistory.dart';
+import 'package:frontend/health_news/health_news_provider.dart';
 import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
 import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/doctor/doctorProfile/profile.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:dio/dio.dart';
 
 
-class DoctorHome extends StatefulWidget {
+class DoctorHome extends ConsumerStatefulWidget {
   const DoctorHome({super.key});
 
   @override
-  State<DoctorHome> createState() => _DoctorHomeState();
+  ConsumerState<DoctorHome> createState() => _DoctorHomeState();
 }
 
-class _DoctorHomeState extends State<DoctorHome> {
+class _DoctorHomeState extends ConsumerState<DoctorHome> {
   // Color constants
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkColor = Color(0xFF080826);
@@ -22,24 +26,11 @@ class _DoctorHomeState extends State<DoctorHome> {
   int _selectedTabIndex = 0;
   int _currentCarouselIndex = 0;
 
-  // Sample health news data (will be fetched from API later)
-  final List<Map<String, dynamic>> _healthNews = [
-    {
-      'title': 'New Breakthrough in Heart Disease Treatment',
-      'description': 'Researchers discover innovative approach to treating cardiovascular conditions',
-      'image': 'health1',
-    },
-    {
-      'title': 'AI-Powered Diagnostic Tools Revolutionize Healthcare',
-      'description': 'Machine learning algorithms improve accuracy in medical diagnosis',
-      'image': 'health2',
-    },
-    {
-      'title': 'Telemedicine Adoption Reaches New Heights',
-      'description': 'Remote consultations become standard practice in modern healthcare',
-      'image': 'health3',
-    },
-  ];
+
+  @override
+  void initState() {
+    super.initState();
+  }
 
   // Sample patient data
   final List<Map<String, dynamic>> _allPatients = [
@@ -326,132 +317,137 @@ class _DoctorHomeState extends State<DoctorHome> {
     );
   }
 
-  Widget _buildHealthNewsCarousel() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Health News',
-                style: GoogleFonts.poppins(
-                  textStyle: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: List.generate(
-                      _healthNews.length,
-                      (index) => Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _currentCarouselIndex == index
-                              ? primaryColor
-                              : Colors.grey.withOpacity(0.3),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        CarouselSlider.builder(
-          itemCount: _healthNews.length,
-          itemBuilder: (context, index, realIndex) {
-            final news = _healthNews[index];
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxHeight < 170;
-                final padding = isCompact ? 14.0 : 20.0;
-                final iconSize = isCompact ? 24.0 : 30.0;
-                final titleSize = isCompact ? 16.0 : 18.0;
-                final descSize = isCompact ? 12.0 : 14.0;
-                final descLines = isCompact ? 1 : 2;
+Widget _buildHealthNewsCarousel() {
+  final newsAsync = ref.watch(newsProvider);
 
-                return Container(
+  return newsAsync.when(
+    loading: () => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: CircularProgressIndicator(color: primaryColor),
+      ),
+    ),
+    error: (error, stack) => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: Text(
+          "Failed to load news",
+          style: TextStyle(color: Colors.white),
+        ),
+      ),
+    ),
+    data: (healthNews) {
+      if (healthNews.isEmpty) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              "No health news available",
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Text(
+              'Health News',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+
+          CarouselSlider.builder(
+            itemCount: healthNews.length,
+            itemBuilder: (context, index, realIndex) {
+              final news = healthNews[index];
+              final imageUrl = news['image'];
+              final title = news['title'];
+              final url = news['url'];
+
+              return GestureDetector(
+                onTap: () async {
+                  if (url != null && url.toString().startsWith('http')) {
+                    await launchUrl(Uri.parse(url),
+                        mode: LaunchMode.externalApplication);
+                  }
+                },
+                child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        primaryColor.withOpacity(0.8),
-                        darkColor.withOpacity(0.8),
-                      ],
-                    ),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  padding: EdgeInsets.all(padding),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.article,
-                        color: Colors.white,
-                        size: iconSize,
-                      ),
-                      SizedBox(height: isCompact ? 8 : 12),
-                      Text(
-                        news['title'],
-                        style: TextStyle(
-                          fontSize: titleSize,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(
+                          imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: primaryColor,
+                            child: const Icon(Icons.image,
+                                color: Colors.white),
+                          ),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        news['description'],
-                        style: TextStyle(
-                          fontSize: descSize,
-                          color: Colors.white.withOpacity(0.8),
+                        Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [
+                                Colors.black87,
+                                Colors.transparent
+                              ],
+                            ),
+                          ),
                         ),
-                        maxLines: descLines,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                        Positioned(
+                          bottom: 16,
+                          left: 16,
+                          right: 16,
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        )
+                      ],
+                    ),
                   ),
-                );
-              },
-            );
-          },
-          options: CarouselOptions(
-            height: (MediaQuery.of(context).size.height * 0.22).clamp(140.0, 260.0),
-            viewportFraction: 0.9,
-            autoPlay: true,
-            autoPlayInterval: const Duration(seconds: 4),
-            autoPlayAnimationDuration: const Duration(milliseconds: 800),
-            autoPlayCurve: Curves.fastOutSlowIn,
-            enlargeCenterPage: true,
-            onPageChanged: (index, reason) {
-              setState(() {
-                _currentCarouselIndex = index;
-              });
+                ),
+              );
             },
+            options: CarouselOptions(
+              height: 200,
+              autoPlay: true,
+              enlargeCenterPage: true,
+              viewportFraction: 0.9,
+              onPageChanged: (index, reason) {
+                setState(() {
+                  _currentCarouselIndex = index;
+                });
+              },
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      );
+    },
+  );
+}
 
   Widget _buildReportAnalyserCard() {
     return GestureDetector(
