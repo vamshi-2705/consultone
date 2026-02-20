@@ -7,22 +7,22 @@ class AuthGate extends ConsumerStatefulWidget {
   final Widget child;
   final Widget? fallback;
 
-  const AuthGate({Key? key, required this.child, this.fallback}) : super(key: key);
+  const AuthGate({super.key, required this.child, this.fallback});
 
   @override
   ConsumerState<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends ConsumerState<AuthGate> {
-  bool _initialized = false;
+  bool _checkDispatched = false;
 
   @override
   void initState() {
     super.initState();
-    // Defer calling checkAuthStatus until after the first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_initialized) {
-        _initialized = true;
+      if (!mounted) return;
+      if (!_checkDispatched) {
+        setState(() => _checkDispatched = true);
         ref.read(authProvider.notifier).checkAuthStatus();
       }
     });
@@ -31,13 +31,18 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    if (authState.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
+    // Show loading until we've at least dispatched the auth check (prevents flash of fallback)
+    if (!_checkDispatched || authState.isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
+
     if (authState.isAuthenticated) {
       return widget.child;
-    } else {
-      return widget.fallback ?? const Center(child: Text('Not authenticated'));
     }
+
+    return widget.fallback ?? const Scaffold(body: Center(child: Text('Not authenticated')));
   }
 }
