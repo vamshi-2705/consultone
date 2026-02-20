@@ -52,6 +52,9 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
 
   final ApiService _api = ApiService();
   late final Razorpay _razorpay;
+  Map<String, dynamic>? _patientProfile;
+  int _walletBalance = 0;
+  bool _walletLoading = true;
 
   // Your Razorpay Key ID (publishable — safe in client code).
   // Must match the RAZORPAY_KEY_ID set on your server (Render env vars).
@@ -65,6 +68,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
     _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+    _loadPatientProfile();
   }
 
   @override
@@ -76,6 +80,44 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
     _ageCtrl.dispose();
     _descriptionCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadPatientProfile() async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null || token.isEmpty) return;
+      final res = await _api.get('/patient/profile', token: token);
+      final p = res['fullPatientInfo'] as Map<String, dynamic>?;
+      if (p != null) {
+        if (mounted) setState(() {
+          _patientProfile = p;
+          _walletBalance = (p['balance'] ?? 0) as int;
+          _walletLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _walletLoading = false);
+    }
+  }
+
+  Future<void> _payWithWallet() async {
+    if (_patientProfile == null) return;
+    try {
+      final token = await TokenStorage.getToken();
+      final res = await _api.post('/payment/pay-with-wallet', {'patientId': _patientProfile!['_id'], 'fee': widget.fee}, token: token);
+      if (res['success'] == true) {
+        final newBal = res['balance'] as int? ?? _walletBalance - widget.fee;
+        if (mounted) setState(() {
+          _walletBalance = newBal;
+          _paymentDone = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paid using wallet')));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['message'] ?? 'Wallet payment failed')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Wallet payment error: $e')));
+    }
   }
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) async {
@@ -461,6 +503,30 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                 // Proceed to Payment button (only shown for paid consultations)
                 if (widget.fee > 0) ...
                   [
+                    // Wallet summary and wallet-pay option
+                    if (!_walletLoading) Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white10)),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('Wallet Balance', style: GoogleFonts.manrope(color: Colors.white70)),
+                              const SizedBox(height: 6),
+                              Text('₹$_walletBalance', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                            ]),
+                            if (_walletBalance >= widget.fee && !_paymentDone)
+                              ElevatedButton(
+                                onPressed: _payWithWallet,
+                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D1F8C)),
+                                child: Text('Pay with Wallet', style: GoogleFonts.manrope(color: Colors.white)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(

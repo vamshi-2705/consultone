@@ -1,4 +1,3 @@
-
 const mongoose=require("mongoose")
 
 const patientschema=new mongoose.Schema({
@@ -9,7 +8,6 @@ const patientschema=new mongoose.Schema({
     email:{
         type:String,
         required:true,
-
     },
     password:{
         type:String,
@@ -24,9 +22,14 @@ const patientschema=new mongoose.Schema({
         default: null
     },
     role: {
-  type: String,
-  default: "patient"
-}
+        type: String,
+        default: "patient"
+    },
+    balance:{
+        type:Number,
+        default:0
+    }
+
 },{timestamps:true})
 
 const Patient=new mongoose.model("patient",patientschema);

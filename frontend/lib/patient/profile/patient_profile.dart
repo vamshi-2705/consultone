@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:flutter/services.dart';
 
 const Color _primaryColor = Color(0xFF1D1F8C);
 const Color _darkColor = Color(0xFF080826);
@@ -20,12 +22,58 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
   Map<String, dynamic>? _profile;
   bool _loading = true;
   String? _error;
+  late final Razorpay _razorpay;
+  String? _currentOrderId;
+  static const String _razorpayKeyId = 'rzp_test_SIHjzOo44uZZjs';
 
   @override
   void initState() {
     super.initState();
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
     _loadProfile();
   }
+
+  @override
+  void dispose() {
+    _razorpay.clear();
+    super.dispose();
+  }
+
+  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    try {
+      if (_currentOrderId == null) return;
+      // Verify and credit wallet
+      final verifyRes = await _api.post('/payment/verify', {
+        'rzO_ID': _currentOrderId ?? '',
+        'rzP_ID': response.paymentId ?? '',
+        'rzSign': response.signature ?? '',
+        'patientId': _profile?['_id'],
+        'amount': int.tryParse(_topUpAmount?.toString() ?? '0') ?? 0,
+      });
+      if (verifyRes['success'] == true) {
+        // refresh profile to reflect new balance
+        await _loadProfile();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Wallet credited successfully')));
+      } else {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment verified but credit failed')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up verify failed: $e')));
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment error: ${response.message}')));
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('External wallet chosen: ${response.walletName}')));
+  }
+
+  int? _topUpAmount;
 
   Future<void> _loadProfile() async {
     setState(() {
@@ -43,6 +91,78 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
       if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _startTopUp() async {
+    // Ask user for amount
+    final amountCtrl = TextEditingController();
+    var submitting = false;
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        return AlertDialog(
+          backgroundColor: _cardColor,
+          title: Text('Add Money to Wallet', style: GoogleFonts.poppins(color: Colors.white)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amountCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: GoogleFonts.manrope(color: Colors.white),
+                decoration: InputDecoration(hintText: 'Amount (INR)', hintStyle: GoogleFonts.manrope(color: Colors.white38)),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: submitting ? null : () => Navigator.pop(ctx), child: Text('Cancel', style: GoogleFonts.manrope(color: Colors.white70))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final amtStr = amountCtrl.text.trim();
+                      final amt = int.tryParse(amtStr);
+                      if (amt == null || amt <= 0) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid amount')));
+                        return;
+                      }
+                      setS(() => submitting = true);
+                      Navigator.pop(ctx);
+                      await _createAndOpenOrder(amt);
+                    },
+              child: submitting ? const CircularProgressIndicator() : Text('Proceed', style: GoogleFonts.manrope(color: Colors.white)),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Future<void> _createAndOpenOrder(int amount) async {
+    try {
+      final token = await TokenStorage.getToken();
+      final orderRes = await _api.post('/payment', {'fees': amount}, token: token);
+      if (orderRes['success'] != true) throw Exception('Order creation failed');
+      final order = orderRes['order'] as Map<String, dynamic>?;
+      final orderId = order?['id'] as String?;
+      if (orderId == null) throw Exception('No order id');
+      _currentOrderId = orderId;
+      _topUpAmount = amount;
+      final options = {
+        'key': _razorpayKeyId,
+        'order_id': orderId,
+        'name': 'BitByBit Health',
+        'description': 'Wallet Top-up',
+        'currency': 'INR',
+        'prefill': {'contact': _profile?['phoneNo'] ?? '', 'email': _profile?['email'] ?? ''},
+        'theme': {'color': '#1D1F8C'},
+      };
+      _razorpay.open(options);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up failed: $e')));
     }
   }
 
@@ -240,6 +360,26 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         title: 'Account',
                         children: [
                           ProfileTile(icon: Icons.calendar_today, title: 'Joined', value: _formatDate(_profile?['createdAt'])),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      _buildInfoCard(
+                        title: 'Wallet',
+                        children: [
+                          ProfileTile(
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: 'Balance',
+                            value: (_profile?['balance'] ?? 0).toString(),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _startTopUp,
+                              style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+                              child: Text('Add Money to Wallet', style: GoogleFonts.manrope(color: Colors.white)),
+                            ),
+                          ),
                         ],
                       ),
                     ],
