@@ -99,6 +99,12 @@ class _DoctorSignupScreenState
       _showErrorDialog('Please enter consultation fees');
       return false;
     }
+    try {
+      double.parse(feesCtrl.text.trim());
+    } catch (e) {
+      _showErrorDialog('Consultation fees must be a valid number');
+      return false;
+    }
     if (startTime == null || endTime == null) {
       _showErrorDialog('Please select your available time slots');
       return false;
@@ -109,16 +115,19 @@ class _DoctorSignupScreenState
   Future<void> _handleSignup() async {
     if (!_validateForm()) return;
 
+    final availTime =
+        '${startTime!.format(context)} - ${endTime!.format(context)}';
+    final fees = double.parse(feesCtrl.text.trim());
+
     final model = DoctorSignupModel(
       name: nameCtrl.text.trim(),
       email: emailCtrl.text.trim(),
       password: passCtrl.text.trim(),
       phone: phoneCtrl.text.trim(),
-      licenseNumber: licenseCtrl.text.trim(),
+      licenceId: licenseCtrl.text.trim(),
       speciality: specialityCtrl.text.trim(),
-      fees: feesCtrl.text.trim(),
-      startTime: startTime!.format(context),
-      endTime: endTime!.format(context),
+      fees: fees,
+      availTime: availTime,
     );
 
     final result = await ref
