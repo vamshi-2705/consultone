@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/doctor/doctorHome/doctorhome.dart';
-import 'package:frontend/doctor/auth/doctor_signUp.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/patient/patienthome.dart';
-// import 'package:frontend/doctor/doctorHome/doctorhome.dart';
-import 'package:frontend/patient/screens/login_screen.dart';
 import 'package:frontend/patient/services/authgate.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/start_page.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:frontend/firebase_api.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+  } catch(e) {
+    print("Firebase init error: $e");
+  }
   runApp(const ProviderScope(child: MainApp()));
 }
 
@@ -52,12 +59,10 @@ class MainApp extends StatelessWidget {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme,
-        home: DoctorHome()
-        
-        // AuthGate(
-        //   child: _RoleRouter(),
-        //   fallback: const StartPage(),
-        // ),
+        home: AuthGate(
+          child: _RoleRouter(),
+          fallback: const StartPage(),
+        ),
       );
   }
 }
@@ -75,6 +80,8 @@ class _RoleRouterState extends State<_RoleRouter> {
   void initState() {
     super.initState();
     _loadRole();
+    // Initialize push notifications
+    FirebaseApi().initNotifications(context);
   }
 
   Future<void> _loadRole() async {

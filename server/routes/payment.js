@@ -15,7 +15,8 @@ router.route("/").post(async (req,res)=>{
     currency: "INR",
     receipt: "receipt_" + Date.now(),
    })
-  return res.status(200).json({success:true,order});
+  // Return key_id so Flutter doesn't need it hardcoded
+  return res.status(200).json({success:true, order, key_id: process.env.RAZORPAY_KEY_ID});
 }
 catch(error){
      res.status(500).json({ error: error.message });

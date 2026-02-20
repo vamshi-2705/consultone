@@ -19,6 +19,10 @@ const consultSchema= new mongoose.Schema(
       type: String,
       required: true,
     },
+    email: {
+      type: String,
+      default: "",
+    },
     Problem: {
       type: String,
     },
@@ -38,6 +42,10 @@ const consultSchema= new mongoose.Schema(
     },
     doctorFileUrl: {
       type: String,
+    },
+    doctorNotes: {
+      type: String,
+      default: "",
     },
      type: {                
       type: String,

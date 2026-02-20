@@ -5,6 +5,8 @@ const { createPatientToken, checkValidPatient } = require("../services/patientAu
 const { DoctorModel } = require("../model/doctorModel.js")
 const Consultation = require("../model/consultationModel")
 const patientIssue = require("../model/patientIssueModel");
+const { generateMaskedNumber } = require("../configuration/exotel.js");
+const admin = require('../configuration/firebase.js');
 
 const multer = require('multer')
 
@@ -41,7 +43,7 @@ const uploadToCloudinary = (buffer, folder) => {
             }
         );
 
-streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
+        streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
     });
 };
 
@@ -88,7 +90,7 @@ router.route("/login").post(async (req, res) => {
 // route for the consulation form -------->
 //formsubmit by patient---------->
 router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm"), async (req, res) => {
-    const { full_name, age, gender, contactNo, Problem, life_style, type } = req.body;
+    const { full_name, email, age, gender, contactNo, Problem, life_style, type } = req.body;
     const doctor_id = req.params.doc_id;
     if (!doctor_id) {
         return res.json({ error: "doctor id not given" })
@@ -104,6 +106,7 @@ router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm
     //---------------------------------------//
     const con = await Consultation.create({
         full_name,
+        email: email || "",
         age,
         gender,
         contactNo,
@@ -141,7 +144,7 @@ router.route("/showform/:id").get(checkValidPatient, async (req, res) => {
 })
 // route for calling a doctor ------------>
 router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, res) => {
-
+    try {
         const consultId = req.params.consultId;
         const patient_id = req.patient.id;
 
@@ -149,7 +152,7 @@ router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, 
             _id: consultId,
             patient_id: patient_id,
             type: "emergency"
-        });
+        }).populate("doctor_id", "phone");
 
         if (!consultation) {
             return res.json({
@@ -157,16 +160,38 @@ router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, 
             });
         }
 
-        const maskedNumber = "08045889186";
+        // Get doctor's phone number
+        const doctorPhone = consultation.doctor_id?.phone;
+        const patientPhone = req.patient?.phoneNo;
+
+        if (!doctorPhone) {
+            return res.json({
+                error: "Doctor phone number not available",
+                maskedNumber: "08045889186" // Fallback
+            });
+        }
+
+        // Generate masked number using Exotel
+        const result = await generateMaskedNumber(
+            doctorPhone,
+            patientPhone,
+            process.env.EXOTEL_VIRTUAL_NUMBER || '08045889186'
+        );
 
         return res.json({
-            maskedNumber: maskedNumber,
-            msg: "Use this number to call the doctor"
+            maskedNumber: result.maskedNumber,
+            sessionId: result.sessionId,
+            msg: "Use this masked number to call the doctor. Your privacy is protected."
         });
-    });
-
- // route to get the full profile info of patient--------->
-router.route("/profile").get(checkValidPatient,async(req,res)=>{
+    } catch (error) {
+        console.error('Error fetching masked number:', error);
+        return res.status(500).json({
+            error: "Failed to generate masked number",
+            maskedNumber: "08045889186" // Fallback
+        });
+    }
+});
+router.route("/profile").get(checkValidPatient, async (req, res) => {
     try {
         const patient_id = req.patient.id;
         const fullPatientInfo = await Patient.findById(patient_id).select("-password -fcmToken");
@@ -180,21 +205,21 @@ router.route("/profile").get(checkValidPatient,async(req,res)=>{
     }
 })
 // route to edit the profile --------->
-router.route("/edit").post(checkValidPatient,async (req,res)=>{
-    const patient_id=req.patient.id;
-    const {name,email,phoneNo}=req.body;
-    const updated = await Patient.findByIdAndUpdate(patient_id,{name,email,phoneNo},{new:true}).select("-password -fcmToken");
+router.route("/edit").post(checkValidPatient, async (req, res) => {
+    const patient_id = req.patient.id;
+    const { name, email, phoneNo } = req.body;
+    const updated = await Patient.findByIdAndUpdate(patient_id, { name, email, phoneNo }, { new: true }).select("-password -fcmToken");
     return res.status(200).json({ patient: updated });
 })
 // route to get doctors by speciality -------->
 
 // route to get the patient issue
-router.route("/problem").post(checkValidPatient,async(req,res)=>{
-    const {name,registrationID,problem}=req.body;
-    const issue= await patientIssue.create({
-        name,registrationID,problem,
+router.route("/problem").post(checkValidPatient, async (req, res) => {
+    const { name, registrationID, problem } = req.body;
+    const issue = await patientIssue.create({
+        name, registrationID, problem,
     })
-    return res.json({issue});
+    return res.json({ issue });
 })
 router.route("/:speciality").get(checkValidPatient, async (req, res) => {
     try {
@@ -206,4 +231,72 @@ router.route("/:speciality").get(checkValidPatient, async (req, res) => {
         return res.status(500).json({ error: 'Server error' });
     }
 });
- module.exports=router;
+
+// route to request a video call via FCM ->
+router.route("/request-video-call").post(checkValidPatient, async (req, res) => {
+    try {
+        const { doctorId, consultationId } = req.body;
+        const patientName = req.patient.name || "A Patient"; // Using info from token/db
+
+        if (!doctorId || !consultationId) {
+            return res.status(400).json({ error: "Doctor ID and Consultation ID are required" });
+        }
+
+        const doctor = await DoctorModel.findById(doctorId);
+        if (!doctor) {
+            return res.status(404).json({ error: "Doctor not found" });
+        }
+
+        if (!doctor.fcmToken) {
+            return res.status(400).json({ error: "Doctor is currently unavailable for video calls (No active device found)." });
+        }
+
+        // Use Jitsi instead of Google Meet to align with existing Patient UI
+        const meetLink = `https://meet.jit.si/consultone-${consultationId}`;
+
+        // Prepare FCM Payload
+        const message = {
+            token: doctor.fcmToken,
+            notification: {
+                title: "Incoming Video Call 📹",
+                body: `${patientName} is requesting a video consultation. Tap to join!`,
+            },
+            data: {
+                type: "video_call",
+                meetLink: meetLink,
+                callerName: patientName,
+                patientId: req.patient.id.toString(),
+            },
+            android: {
+                priority: "high",
+                notification: {
+                    sound: "default",
+                    channelId: "video_call_channel", // Optional high priority channel
+                }
+            },
+            apns: {
+                payload: {
+                    aps: {
+                        sound: 'default'
+                    }
+                }
+            }
+        };
+
+        // Send push notification via Firebase Admin
+        const response = await admin.messaging().send(message);
+        console.log("FCM Video Call request sent successfully:", response);
+
+        return res.status(200).json({
+            success: true,
+            message: "Notification sent to doctor.",
+            meetLink: meetLink
+        });
+
+    } catch (error) {
+        console.error('Error sending video call request:', error);
+        return res.status(500).json({ error: 'Failed to notify doctor for video call' });
+    }
+});
+
+module.exports = router;
