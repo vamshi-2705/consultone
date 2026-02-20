@@ -145,6 +145,58 @@ class _DocResponseScreenState extends State<DocResponseScreen> {
       );
     }
   }
+
+  Widget _buildEmergencyCallSection(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          padding: EdgeInsets.all(context.sp(16)),
+          decoration: BoxDecoration(
+            color: kEmergency.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(context.sp(16)),
+            border: Border.all(color: kEmergency.withOpacity(0.3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.emergency_rounded,
+                      size: context.sp(18), color: kEmergency),
+                  SizedBox(width: context.sp(8)),
+                  Text(
+                    'Emergency Case - Connect with Patient',
+                    style: GoogleFonts.poppins(
+                      fontSize: context.sp(13),
+                      fontWeight: FontWeight.w600,
+                      color: kEmergency,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: context.sp(14)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _EmergencyCallButton(
+                    icon: Icons.phone_in_talk_rounded,
+                    label: 'Voice Call',
+                    onPressed: _handleVoiceCall,
+                  ),
+                  _EmergencyCallButton(
+                    icon: Icons.videocam_rounded,
+                    label: 'Video Call',
+                    onPressed: _handleVideoCall,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: context.sp(28)),
+      ],
+    );
+  }
 }
 
 class _PatientCard extends StatelessWidget {
@@ -241,58 +293,6 @@ class _PatientCard extends StatelessWidget {
     );
   }
 }
-
-  Widget _buildEmergencyCallSection(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: EdgeInsets.all(context.sp(16)),
-          decoration: BoxDecoration(
-            color: kEmergency.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(context.sp(16)),
-            border: Border.all(color: kEmergency.withOpacity(0.3)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.emergency_rounded,
-                      size: context.sp(18), color: kEmergency),
-                  SizedBox(width: context.sp(8)),
-                  Text(
-                    'Emergency Case - Connect with Patient',
-                    style: GoogleFonts.poppins(
-                      fontSize: context.sp(13),
-                      fontWeight: FontWeight.w600,
-                      color: kEmergency,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: context.sp(14)),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _EmergencyCallButton(
-                    icon: Icons.phone_in_talk_rounded,
-                    label: 'Voice Call',
-                    onPressed: _handleVoiceCall,
-                  ),
-                  _EmergencyCallButton(
-                    icon: Icons.videocam_rounded,
-                    label: 'Video Call',
-                    onPressed: _handleVideoCall,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: context.sp(28)),
-      ],
-    );
-  }
 
 
 class _EmergencyCallButton extends StatelessWidget {
