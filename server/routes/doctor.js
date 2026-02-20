@@ -53,33 +53,67 @@ doctorRouter.get("/showform/:consultId", doctorMiddleware, async function (req, 
     }
 });
 // route for the doctor to upload the file ------------>
-doctorRouter.route("/form/:consultId").post(doctorMiddleware, upload.single("doctorAnswer"), async (req, res) => {
-    const _id = req.params.consultId;
-    const doctorId = req.doctorId;
-    const { doctorNotes } = req.body;
+doctorRouter
+.route("/form/:consultId")
+.post(
+    doctorMiddleware,
+    upload.single("doctorAnswer"),
+    async (req, res) => {
 
-    let doctorFileUrl;
+        try {
 
-    if (req.file) {
-        const cloudResult = await uploadToCloudinary(
-            req.file.buffer,
-            "doctor_uploads"
-        );
+            const _id = req.params.consultId;
+            const doctorId = req.doctorId;
 
-        doctorFileUrl = cloudResult.secure_url;
+            // get text response
+            const textResponse = req.body.textResponse;
+
+            let doctorFileUrl;
+
+            if (req.file) {
+
+                const cloudResult = await uploadToCloudinary(
+                    req.file.buffer,
+                    "doctor_uploads"
+                );
+
+                doctorFileUrl = cloudResult.secure_url;
+            }
+
+            const response = await Consultation.findByIdAndUpdate(
+                {
+                    _id,
+                    doctor_id: doctorId
+                },
+                {
+                    status: "responded",
+
+                    doctorFileUrl: doctorFileUrl,
+
+                    doctorTextResponse: textResponse
+                },
+                {
+                    new: true
+                }
+            );
+
+            return res.status(200).json({
+                message: "Response submitted successfully",
+                response
+            });
+
+        } catch (error) {
+
+            console.log(error);
+
+            return res.status(500).json({
+                message: "Server error"
+            });
+        }
+
     }
+);
 
-    const updateFields = { status: "responded" };
-    if (doctorFileUrl) updateFields.doctorFileUrl = doctorFileUrl;
-    if (doctorNotes !== undefined) updateFields.doctorNotes = doctorNotes;
-
-    const response = await Consultation.findByIdAndUpdate(
-        { _id, doctor_id: doctorId },
-        updateFields,
-        { new: true }
-    );
-    return res.status(200).json({ response });
-})
 
 
 // signup route for doctor
