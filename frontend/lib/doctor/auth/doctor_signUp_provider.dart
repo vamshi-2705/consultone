@@ -16,6 +16,11 @@ class DoctorAuthNotifier extends Notifier<bool> {
     state = true; // loading
 
     try {
+      // Clear any existing token before signup to prevent role conflicts
+      await TokenStorage.clearAll();
+      developer.log('🗑️ Doctor Signup: Cleared all stored tokens before fresh signup',
+          name: 'DoctorSignup');
+
       final requestBody = model.toJson();
       developer.log('🔵 Doctor Signup Request: $requestBody',
           name: 'DoctorSignup');
@@ -95,6 +100,11 @@ class DoctorAuthNotifier extends Notifier<bool> {
     state = true; // loading
 
     try {
+      // IMPORTANT: Clear any existing token before login to prevent using old patient token
+      await TokenStorage.clearAll();
+      developer.log('🗑️ Doctor Login: Cleared all stored tokens before fresh login',
+          name: 'DoctorLogin');
+
       final requestBody = {"email": email, "password": password};
       developer.log('🔵 Doctor Login Request: $requestBody',
           name: 'DoctorLogin');
@@ -110,8 +120,11 @@ class DoctorAuthNotifier extends Notifier<bool> {
       state = false;
 
       if (response['token'] != null) {
+        // Save fresh token and doctor role
         await TokenStorage.saveToken(response['token']);
         await TokenStorage.saveUserRole('doctor');
+        developer.log('✅ Doctor Login: Token and role saved successfully',
+            name: 'DoctorLogin');
         return {
           'success': true,
           'message': 'Login successful!',
@@ -135,6 +148,22 @@ class DoctorAuthNotifier extends Notifier<bool> {
       }
 
       return {'success': false, 'message': errorMessage};
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      developer.log('🗑️ Doctor Logout: Clearing all tokens and user data',
+          name: 'DoctorLogout');
+      
+      // Clear all tokens and user data
+      await TokenStorage.clearAll();
+      
+      developer.log('✅ Doctor Logout: All data cleared successfully',
+          name: 'DoctorLogout');
+      state = false;
+    } catch (e) {
+      developer.log('🔴 Error during logout: $e', name: 'DoctorLogout');
     }
   }
 }

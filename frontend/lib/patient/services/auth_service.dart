@@ -8,10 +8,10 @@ class AuthService {
   /// Returns null on success, or error message string on failure
   Future<String?> login({required String email, required String password, required bool isDoctor}) async {
     try {
-      final endpoint = isDoctor ? '/doctor/login' : '/patient/login';
+      final endpoint = isDoctor ? '/doctor/signin' : '/patient/login';
       final res = await _api.post(endpoint, {'email': email, 'password': password});
       final token = res['token'] as String?;
-      developer.log('AuthService.login: endpoint=$endpoint, tokenPresent=${token != null}, resKeys=${res.keys.toList()}', name: 'AuthService');
+      developer.log('🔵 AuthService.login: endpoint=$endpoint, tokenPresent=${token != null}, resKeys=${res.keys.toList()}', name: 'AuthService');
       // save role if provided
       if (res.containsKey('role')) {
         await TokenStorage.saveUserRole(res['role'] as String?);
@@ -22,10 +22,11 @@ class AuthService {
       }
       if (token != null && token.isNotEmpty) {
         await TokenStorage.saveToken(token);
-        developer.log('AuthService.login: token saved (length=${token.length})', name: 'AuthService');
+        developer.log('✅ AuthService.login: token saved (length=${token.length})', name: 'AuthService');
       }
       return null;
     } catch (e) {
+      developer.log('❌ AuthService.login error: $e', name: 'AuthService');
       return e.toString();
     }
   }
@@ -60,7 +61,9 @@ class AuthService {
   }
 
   Future<void> logout() async {
-    developer.log('AuthService.logout: deleting token', name: 'AuthService');
+    developer.log('🗑️ AuthService.logout: Clearing all authentication data', name: 'AuthService');
     await TokenStorage.deleteToken();
+    await TokenStorage.saveUserRole(null);
+    developer.log('✅ AuthService.logout: Token and role cleared', name: 'AuthService');
   }
 }
