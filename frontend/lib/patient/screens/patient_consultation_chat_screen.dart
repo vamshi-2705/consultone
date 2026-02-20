@@ -8,6 +8,7 @@ import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/doctor/doctorHome/consultation_form_popup.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
 import 'package:frontend/start_page.dart';
+import 'package:frontend/patient/services/video_call_api.dart';
 
 /// Unified consultation response screen for BOTH patient and doctor.
 ///
@@ -278,13 +279,19 @@ class _PatientConsultationChatScreenState
   Future<void> _handleVideoCall() async {
     setState(() => _videoLoading = true);
     try {
-      final uri = Uri.parse(
-          'https://meet.jit.si/consultone-${widget.consultationId}');
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        _showSnack('Could not open video call.', error: true);
+      final String doctorId =
+          (_consultation?['doctor_id'] is Map)
+              ? (_consultation!['doctor_id'] as Map)['_id']?.toString() ?? ''
+              : _consultation?['doctor_id']?.toString() ?? '';
+
+      if (doctorId.isEmpty) {
+        _showSnack('Doctor ID not found. Cannot launch video call.', error: true);
+        return;
       }
+
+      // Notify the doctor via FCM and get the link
+      await VideoCallApi.requestVideoCall(doctorId, widget.consultationId);
+
     } catch (e) {
       _showSnack(e.toString().replaceFirst('Exception: ', ''), error: true);
     } finally {
