@@ -11,6 +11,9 @@ const handlePayment=require("./routes/payment.js")
 const port=process.env.PORT||5000;
 const mongoose =require("mongoose")
 const cors=require("cors")
+app.set("view engine", "ejs");
+app.set("views",path.resolve("./views"))
+const path = require("path");
 
 //database connected-------->
 mongoose.connect ("mongodb+srv://orbital:orbital1058@cluster0.ediaafr.mongodb.net/Consultone").then(()=>{
@@ -23,6 +26,7 @@ app.use("/doctor", doctorRouter);
 app.use("/home",handlehome);
 app.use("/news", newsRoute);
 app.use("/payment",handlePayment);
+app.use("/admin",adminRoutes);
 app.listen(port,()=>{
     console.log("server started");
 })
