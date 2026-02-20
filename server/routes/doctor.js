@@ -32,7 +32,7 @@ const uploadToCloudinary = (buffer, folder) => {
     });
 };
 // this is route for showing form 
-                      
+
 doctorRouter.get("/showform/:consultId", doctorMiddleware, async function (req, res) {
     try {
         const consultId = req.params.consultId;
@@ -183,7 +183,7 @@ doctorRouter.post("/signup", async function (req, res) {
             availTime,
             fees,
             speciality,
-        
+
         });
 
     } catch (e) {
@@ -406,7 +406,7 @@ doctorRouter.post("/edit", doctorMiddleware, async function (req, res) {
 
         const { name, phone, availTime, fees, speciality } = req.body;
 
-        
+
         // Build update object dynamically (only include provided fields)
         const updateData = {};
 
@@ -443,6 +443,36 @@ doctorRouter.post("/edit", doctorMiddleware, async function (req, res) {
 });
 
 
+// route to save FCM token for video calls
+doctorRouter.post("/fcm", doctorMiddleware, async function (req, res) {
+    try {
+        const doctorId = req.doctorId;
+        const { fcmToken } = req.body;
+
+        if (!fcmToken) {
+            return res.status(400).json({ error: "fcmToken is required" });
+        }
+
+        const updatedDoctor = await DoctorModel.findByIdAndUpdate(
+            doctorId,
+            { fcmToken: fcmToken },
+            { new: true }
+        ).select("-password");
+
+        if (!updatedDoctor) {
+            return res.status(404).json({ error: "Doctor not found" });
+        }
+
+        return res.status(200).json({
+            success: true,
+            msg: "FCM Token registered successfully",
+        });
+
+    } catch (error) {
+        console.error("Error saving FCM token:", error);
+        return res.status(500).json({ error: "Failed to register device token" });
+    }
+});
 
 
 module.exports = {
