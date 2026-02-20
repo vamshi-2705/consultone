@@ -24,6 +24,7 @@ dependencies:
   firebase_messaging: ^16.1.1
   flutter_tts: ^4.2.5
   speech_to_text: ^7.3.0
+  flutter_launcher_icons: ^0.14.4
 
 dev_dependencies:
   flutter_test:
@@ -37,3 +38,9 @@ flutter:
     - assets/consultAi/
     - assets/reportAnalyzer/
     - assets/images/
+flutter_launcher_icons: 
+  android: true
+  ios: true
+  image_path: "assets/images/logo.jpeg"
+  adaptive_icon_background: "#ffffff"
+  adaptive_icon_foreground: "assets/images/logo.jpeg"
