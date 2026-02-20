@@ -10,10 +10,11 @@ const newsRoute = require("./routes/news.js");
 const handlePayment=require("./routes/payment.js")
 const port=process.env.PORT||5000;
 const mongoose =require("mongoose")
+const path = require("path");
 const cors=require("cors")
 app.set("view engine", "ejs");
 app.set("views",path.resolve("./views"))
-const path = require("path");
+
 
 //database connected-------->
 mongoose.connect ("mongodb+srv://orbital:orbital1058@cluster0.ediaafr.mongodb.net/Consultone").then(()=>{
