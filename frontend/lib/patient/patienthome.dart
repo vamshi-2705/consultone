@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:frontend/patient/profile/patient_profile.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:frontend/patient/providers/auth_provider.dart';
 
 class PatientHome extends ConsumerStatefulWidget {
   @override
@@ -715,7 +716,11 @@ class _PatientHomeState extends ConsumerState<PatientHome> {
             ).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
             break;
           case 'logout':
-            // navigate back to start page (no backend/logout call here)
+            try {
+              await ref.read(authProvider.notifier).logout();
+            } catch (e) {
+              // ignore logout errors, proceed to clear local token anyway
+            }
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const StartPage()),
               (route) => false,
