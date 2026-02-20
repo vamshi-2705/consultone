@@ -134,12 +134,12 @@ router.route("/form/:doc_id").post(
 
             const patient_id = req.patient.id;
 
-            let patientFileUrl;
-            let patientFileKey;
-            let patientFileIv;
+            let patientFileUrl = undefined;
+            let patientFileKey = undefined;
+            let patientFileIv = undefined;
 
             //------ ENCRYPT + CLOUDINARY UPLOAD ------------//
-            if (req.file) {
+            if (req.file && req.file.buffer && req.file.buffer.length > 0) {
 
                 // 1. generate secret key
                 patientFileKey = generateKey();
@@ -162,36 +162,25 @@ router.route("/form/:doc_id").post(
             }
             //----------------------------------------------//
 
-            // 4. save consultation with encryption info
-            const con = await Consultation.create({
-
+            // 4. save consultation with encryption info (only add file fields when present)
+            const consultationData = {
                 full_name,
-
-                email: email || "",
-
                 age,
-
                 gender,
-
                 contactNo,
-
                 type,
-
                 Problem,
-
                 life_style,
-
                 patient_id,
-
                 doctor_id,
+            };
+            if (patientFileUrl != null && patientFileKey != null && patientFileIv != null) {
+                consultationData.patientFileUrl = patientFileUrl;
+                consultationData.patientFileKey = patientFileKey;
+                consultationData.patientFileIv = patientFileIv;
+            }
 
-                patientFileUrl,
-
-                patientFileKey,   // ✅ encryption key saved
-
-                patientFileIv     // ✅ IV saved
-
-            });
+            const con = await Consultation.create(consultationData);
 
             return res.status(200).json({
                 consultation: con
@@ -199,10 +188,11 @@ router.route("/form/:doc_id").post(
 
         } catch (error) {
 
-            console.log(error);
+            console.error("Consultation form error:", error);
 
             res.status(500).json({
-                message: "Error creating consultation"
+                message: "Error creating consultation",
+                error: process.env.NODE_ENV !== "production" ? error.message : undefined
             });
 
         }
@@ -242,34 +232,45 @@ router.route("/showform/:id").get(
             }
 
             let decryptedFileBase64 = null;
+            let decryptedFileError = null;
 
             // decrypt patient file if exists
             if (fullform.patientFileUrl && fullform.patientFileKey && fullform.patientFileIv) {
+                try {
+                    // download encrypted file (raw bytes from Cloudinary)
+                    const response = await axios.get(
+                        fullform.patientFileUrl,
+                        {
+                            responseType: "arraybuffer",
+                            maxRedirects: 5
+                        }
+                    );
 
-                // download encrypted file
-                const response = await axios.get(
-                    fullform.patientFileUrl,
-                    {
-                        responseType: "arraybuffer"
+                    if (!response.data || (response.data.byteLength !== undefined && response.data.byteLength === 0)) {
+                        throw new Error("Downloaded file is empty");
                     }
-                );
 
-                // decrypt
-                const decryptedBuffer = decryptBuffer(
-                    Buffer.from(response.data),
-                    fullform.patientFileKey,
-                    fullform.patientFileIv
-                );
+                    const encryptedData = Buffer.from(response.data);
+                    const decryptedBuffer = decryptBuffer(
+                        encryptedData,
+                        String(fullform.patientFileKey).trim(),
+                        String(fullform.patientFileIv).trim()
+                    );
 
-                // convert to base64 for frontend
-                decryptedFileBase64 = decryptedBuffer.toString("base64");
+                    decryptedFileBase64 = decryptedBuffer.toString("base64");
+                } catch (decryptErr) {
+                    console.error("Patient file decrypt error:", decryptErr);
+                    decryptedFileError = process.env.NODE_ENV !== "production" ? decryptErr.message : "File could not be decrypted";
+                }
             }
 
             return res.json({
 
                 full: fullform,
 
-                decryptedFile: decryptedFileBase64
+                decryptedFile: decryptedFileBase64,
+
+                decryptedFileError: decryptedFileError || undefined
 
             });
 
