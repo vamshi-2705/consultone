@@ -211,6 +211,47 @@ doctorRouter.post("/signin", async function (req, res) {
 
 })
 
+// this is route for showing unsolved normal cases
+
+doctorRouter.get("/cases/normal", doctorMiddleware, async function (req, res) {
+    try {
+        const doctorId = req.doctorId;
+
+        const cases = await Consultation.find({
+            doctor_id: doctorId,
+            type: "normal",
+            status: "pending"
+        })
+            .sort({ createdAt: -1 });
+
+        res.json(cases);
+    }
+    catch (e) {
+        res.status(500).json({ msg: "Server error", error: e.message });
+    }
+});
+
+// this is route for showing unsolved emergency cases
+
+doctorRouter.get("/cases/emergency", doctorMiddleware, async function (req, res) {
+    try {
+        const doctorId = req.doctorId;
+
+        const cases = await Consultation.find({
+            doctor_id: doctorId,
+            type: "emergency",
+            status: "pending"
+        })
+            .sort({ createdAt: -1 });
+
+        res.json(cases);
+    }
+    catch (e) {
+        res.status(500).json({ msg: "Server error", error: e.message });
+    }
+});
+
+
 
 
 module.exports = {
