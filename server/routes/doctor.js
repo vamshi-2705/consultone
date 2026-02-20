@@ -13,25 +13,50 @@ const multer = require("multer");
 const axios = require("axios");
 const { generateKey, encryptBuffer, decryptBuffer } = require("../services/encryptionService");
 ///////////
-const storage = multer.memoryStorage();
-
+const storage = multer.memoryStorage(); // stores file in RAM as binary
 const upload = multer({
-    storage, limits: { fileSize: 10 * 1024 * 1024 } // 10MB
+    storage,
+    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB
 });
 
-//
+// cloudinary upload pipeline
 const uploadToCloudinary = (buffer, folder) => {
+
     return new Promise((resolve, reject) => {
+
         const stream = cloudinary.uploader.upload_stream(
-            { folder },
+
+            {
+                folder: folder,
+
+                resource_type: "raw", // ✅ FIX: allows encrypted / pdf / any binary file
+
+                use_filename: true,
+
+                unique_filename: true
+
+            },
+
             (error, result) => {
-                if (result) resolve(result);
-                else reject(error);
+
+                if (error) {
+
+                    reject(error);
+
+                } else {
+
+                    resolve(result);
+
+                }
+
             }
         );
 
+        // convert buffer to stream and upload
         streamifier.createReadStream(buffer).pipe(stream);
+
     });
+
 };
 // this is route for showing form 
 

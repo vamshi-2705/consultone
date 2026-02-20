@@ -7,7 +7,7 @@ const Consultation = require("../model/consultationModel")
 const patientIssue = require("../model/patientIssueModel");
 const { generateMaskedNumber } = require("../configuration/exotel.js");
 const admin = require('../configuration/firebase.js');
-const { generateKey, encryptBuffer } = require("../services/encryptionService");
+const { generateKey, encryptBuffer, decryptBuffer } = require("../services/encryptionService");
 const axios = require("axios");
 const Notification = require("../model/notificationModel.js");
 
@@ -29,25 +29,50 @@ const router = express.Router();
 // const upload=multer({storage:storage})
 //---------------------------------
 
-const storage = multer.memoryStorage();// ye RAM me store karta hai file ke binary form ko 
+const storage = multer.memoryStorage(); // stores file in RAM as binary
 const upload = multer({
     storage,
-    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB ho sakta hai 
+    limits: { fileSize: 10 * 1024 * 1024 } // max size 10MB
 });
 
-// cloudinary building pipeline connection for uploading the file -->
+// cloudinary upload pipeline
 const uploadToCloudinary = (buffer, folder) => {
+
     return new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(//Open upload connection to Cloudinary inside this folder-->
-            { folder },
+
+        const stream = cloudinary.uploader.upload_stream(
+
+            {
+                folder: folder,
+
+                resource_type: "raw", // ✅ FIX: allows encrypted / pdf / any binary file
+
+                use_filename: true,
+
+                unique_filename: true
+
+            },
+
             (error, result) => {
-                if (result) resolve(result);
-                else reject(error);
+
+                if (error) {
+
+                    reject(error);
+
+                } else {
+
+                    resolve(result);
+
+                }
+
             }
         );
 
-        streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
+        // convert buffer to stream and upload
+        streamifier.createReadStream(buffer).pipe(stream);
+
     });
+
 };
 
 // signup of patient ---------->
