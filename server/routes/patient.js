@@ -114,4 +114,5 @@ router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm
     })
     return res.status(200).json({ consultation: con })
 })
+
  module.exports=router;
