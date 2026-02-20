@@ -441,18 +441,18 @@ class _PatientHomeState extends State<PatientHome> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(news['title'], style: GoogleFonts.poppins(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text(news['title'], style: GoogleFonts.poppins(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 6),
+                        Text(news['description'], style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 8),
-                        Text(news['description'], style: GoogleFonts.manrope(color: Colors.white70, fontSize: 14)),
-                        // Placeholder for image
-                        const SizedBox(height: 12),
-                        Container(
-                          height: 120,
-                          decoration: BoxDecoration(
-                            color: Colors.white12,
-                            borderRadius: BorderRadius.circular(12),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white12,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Center(child: Icon(Icons.image, color: Colors.white38, size: 48)),
                           ),
-                          child: Center(child: Icon(Icons.image, color: Colors.white38, size: 48)),
                         ),
                       ],
                     ),

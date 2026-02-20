@@ -43,6 +43,10 @@ const consultSchema= new mongoose.Schema(
     doctorFileUrl: {
       type: String,
     },
+    doctorNotes: {
+      type: String,
+      default: "",
+    },
      type: {                
       type: String,
       enum: ["normal", "emergency"],

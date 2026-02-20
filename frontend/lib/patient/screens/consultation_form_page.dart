@@ -46,14 +46,17 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
   bool _isSubmitting = false;
   bool _isPaymentProcessing = false;
   bool _paymentDone = false;
+  String? _orderId; // Razorpay order_id from backend
   String? _pickedFileName;
   List<int>? _pickedFileBytes;
 
   final ApiService _api = ApiService();
   late final Razorpay _razorpay;
 
-  // Replace with your live Razorpay key in production
-  static const String _razorpayKey = 'rzp_test_YOUR_KEY_HERE';
+  // Your Razorpay Key ID (publishable — safe in client code).
+  // Must match the RAZORPAY_KEY_ID set on your server (Render env vars).
+  // Get it from https://dashboard.razorpay.com → Settings → API Keys
+  static const String _razorpayKeyId = 'rzp_test_SIHjzOo44uZZjs'; // ← paste your key here
 
   @override
   void initState() {
@@ -75,15 +78,41 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
     super.dispose();
   }
 
-  void _handlePaymentSuccess(PaymentSuccessResponse response) {
-    setState(() => _paymentDone = true);
+  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Payment successful! ID: ${response.paymentId}'),
-        backgroundColor: Colors.green.shade700,
-      ),
-    );
+    // Verify payment on backend
+    try {
+      final verifyRes = await _api.post(
+        '/payment/verify',
+        {
+          'rzO_ID': _orderId ?? '',
+          'rzP_ID': response.paymentId ?? '',
+          'rzSign': response.signature ?? '',
+        },
+      );
+      final success = verifyRes['success'] == true;
+      if (mounted) {
+        setState(() => _paymentDone = success);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(success
+                ? 'Payment verified! ID: ${response.paymentId}'
+                : 'Payment verification failed — contact support'),
+            backgroundColor: success ? Colors.green.shade700 : Colors.red.shade700,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _paymentDone = true); // mark done even if verify call fails
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Payment received (ID: ${response.paymentId}), but verification failed: $e'),
+            backgroundColor: Colors.orange.shade700,
+          ),
+        );
+      }
+    }
   }
 
   void _handlePaymentError(PaymentFailureResponse response) {
@@ -103,24 +132,45 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
     );
   }
 
-  void _initiatePayment() {
+  Future<void> _initiatePayment() async {
     if (_isPaymentProcessing) return;
-    setState(() => _isPaymentProcessing = true);
-    final options = <String, dynamic>{
-      'key': _razorpayKey,
-      'amount': widget.fee * 100, // Razorpay uses paise
-      'name': 'BitByBit Health',
-      'description': 'Consultation with ${widget.doctorName} (${widget.doctorSpeciality})',
-      'prefill': {
-        'contact': _phoneCtrl.text.trim(),
-        'email': _emailCtrl.text.trim(),
-      },
-      'theme': {'color': '#1D1F8C'},
-    };
+    if (_razorpayKeyId.contains('XXXX')) {
+      _showError('Paste your Razorpay Key ID into _razorpayKeyId in consultation_form_page.dart');
+      return;
+    }
+    if (mounted) setState(() => _isPaymentProcessing = true);
     try {
+      // Step 1: Create order on backend
+      final orderRes = await _api.post('/payment', {'fees': widget.fee});
+      if (orderRes['success'] != true) {
+        _showError(orderRes['error']?.toString() ?? 'Could not create payment order. Try again.');
+        return;
+      }
+      final order = orderRes['order'] as Map<String, dynamic>?;
+      final orderId = order?['id'] as String?;
+      if (orderId == null || orderId.isEmpty) {
+        // Show raw response for debugging
+        _showError('No order ID from server. Raw: ${orderRes.toString()}');
+        return;
+      }
+      _orderId = orderId;
+
+      // Step 2: Open Razorpay checkout
+      final options = <String, dynamic>{
+        'key': _razorpayKeyId,
+        'order_id': orderId,
+        'name': 'BitByBit Health',
+        'description': 'Consultation with ${widget.doctorName} (${widget.doctorSpeciality})',
+        'currency': 'INR',
+        'prefill': {
+          'contact': _phoneCtrl.text.trim(),
+          'email': _emailCtrl.text.trim(),
+        },
+        'theme': {'color': '#1D1F8C'},
+      };
       _razorpay.open(options);
     } catch (e) {
-      _showError('Could not open payment gateway: $e');
+      _showError('Payment error: ${e.toString().replaceFirst("Exception: ", "")}');
     } finally {
       if (mounted) setState(() => _isPaymentProcessing = false);
     }
@@ -405,7 +455,8 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: (_isSubmitting || _isPaymentProcessing) ? null : _initiatePayment,
+                        // Disabled once payment is done
+                        onPressed: (_isSubmitting || _isPaymentProcessing || _paymentDone) ? null : _initiatePayment,
                         icon: _paymentDone
                             ? const Icon(Icons.check_circle, color: Colors.white)
                             : const Icon(Icons.payment_rounded, color: Colors.white),
@@ -433,7 +484,8 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _submit,
+                    // For paid consultations, require payment first
+                    onPressed: (_isSubmitting || (widget.fee > 0 && !_paymentDone)) ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       padding: const EdgeInsets.symmetric(vertical: 16),
