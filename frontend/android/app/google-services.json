@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1088345598382",
+    "project_id": "consultone-7e371",
+    "storage_bucket": "consultone-7e371.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1088345598382:android:0c79637b64f0d8f4d5803f",
+        "android_client_info": {
+          "package_name": "com.example.frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZcfoRgLSLFXo34rvHXVyE7A0vOkhO2wk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1088345598382:android:a7c6d68d6c1ce9a3d5803f",
+        "android_client_info": {
+          "package_name": "com.example.medapp_frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZcfoRgLSLFXo34rvHXVyE7A0vOkhO2wk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,6 +1,10 @@
 .env
 node_modules/
 
+# Ignore Firebase service account keys (do not commit admin SDK JSON)
+consultone-*-firebase-adminsdk-*.json
+*-firebase-adminsdk-*.json
+
 
 Folder highlights
 Code implements API routes for patient/doctor auth, consultation management, payments, and Gemini AI integration for health assistance.

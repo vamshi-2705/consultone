@@ -6,6 +6,7 @@ const { DoctorModel } = require("../model/doctorModel.js")
 const Consultation = require("../model/consultationModel")
 const patientIssue = require("../model/patientIssueModel");
 const { generateMaskedNumber } = require("../configuration/exotel.js");
+const admin = require('../configuration/firebase.js');
 
 const multer = require('multer')
 
@@ -42,7 +43,7 @@ const uploadToCloudinary = (buffer, folder) => {
             }
         );
 
-streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
+        streamifier.createReadStream(buffer).pipe(stream); //convert binary file data into readable stream and then send gradually to connected stream --^
     });
 };
 
@@ -190,7 +191,7 @@ router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, 
         });
     }
 });
-router.route("/profile").get(checkValidPatient,async(req,res)=>{
+router.route("/profile").get(checkValidPatient, async (req, res) => {
     try {
         const patient_id = req.patient.id;
         const fullPatientInfo = await Patient.findById(patient_id).select("-password -fcmToken");
@@ -204,21 +205,21 @@ router.route("/profile").get(checkValidPatient,async(req,res)=>{
     }
 })
 // route to edit the profile --------->
-router.route("/edit").post(checkValidPatient,async (req,res)=>{
-    const patient_id=req.patient.id;
-    const {name,email,phoneNo}=req.body;
-    const updated = await Patient.findByIdAndUpdate(patient_id,{name,email,phoneNo},{new:true}).select("-password -fcmToken");
+router.route("/edit").post(checkValidPatient, async (req, res) => {
+    const patient_id = req.patient.id;
+    const { name, email, phoneNo } = req.body;
+    const updated = await Patient.findByIdAndUpdate(patient_id, { name, email, phoneNo }, { new: true }).select("-password -fcmToken");
     return res.status(200).json({ patient: updated });
 })
 // route to get doctors by speciality -------->
 
 // route to get the patient issue
-router.route("/problem").post(checkValidPatient,async(req,res)=>{
-    const {name,registrationID,problem}=req.body;
-    const issue= await patientIssue.create({
-        name,registrationID,problem,
+router.route("/problem").post(checkValidPatient, async (req, res) => {
+    const { name, registrationID, problem } = req.body;
+    const issue = await patientIssue.create({
+        name, registrationID, problem,
     })
-    return res.json({issue});
+    return res.json({ issue });
 })
 router.route("/:speciality").get(checkValidPatient, async (req, res) => {
     try {
@@ -230,4 +231,72 @@ router.route("/:speciality").get(checkValidPatient, async (req, res) => {
         return res.status(500).json({ error: 'Server error' });
     }
 });
- module.exports=router;
+
+// route to request a video call via FCM ->
+router.route("/request-video-call").post(checkValidPatient, async (req, res) => {
+    try {
+        const { doctorId, consultationId } = req.body;
+        const patientName = req.patient.name || "A Patient"; // Using info from token/db
+
+        if (!doctorId || !consultationId) {
+            return res.status(400).json({ error: "Doctor ID and Consultation ID are required" });
+        }
+
+        const doctor = await DoctorModel.findById(doctorId);
+        if (!doctor) {
+            return res.status(404).json({ error: "Doctor not found" });
+        }
+
+        if (!doctor.fcmToken) {
+            return res.status(400).json({ error: "Doctor is currently unavailable for video calls (No active device found)." });
+        }
+
+        // Use Jitsi instead of Google Meet to align with existing Patient UI
+        const meetLink = `https://meet.jit.si/consultone-${consultationId}`;
+
+        // Prepare FCM Payload
+        const message = {
+            token: doctor.fcmToken,
+            notification: {
+                title: "Incoming Video Call 📹",
+                body: `${patientName} is requesting a video consultation. Tap to join!`,
+            },
+            data: {
+                type: "video_call",
+                meetLink: meetLink,
+                callerName: patientName,
+                patientId: req.patient.id.toString(),
+            },
+            android: {
+                priority: "high",
+                notification: {
+                    sound: "default",
+                    channelId: "video_call_channel", // Optional high priority channel
+                }
+            },
+            apns: {
+                payload: {
+                    aps: {
+                        sound: 'default'
+                    }
+                }
+            }
+        };
+
+        // Send push notification via Firebase Admin
+        const response = await admin.messaging().send(message);
+        console.log("FCM Video Call request sent successfully:", response);
+
+        return res.status(200).json({
+            success: true,
+            message: "Notification sent to doctor.",
+            meetLink: meetLink
+        });
+
+    } catch (error) {
+        console.error('Error sending video call request:', error);
+        return res.status(500).json({ error: 'Failed to notify doctor for video call' });
+    }
+});
+
+module.exports = router;
