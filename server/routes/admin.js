@@ -49,6 +49,7 @@ router.route("/verification/:id").post(async(req,res)=>{
             { isVerified: true },
             { new: true }
         );
+        res.redirect("/admin/doctors/unverified");
 })
 // route to verify ---->
 router.get("/doctors/unverified", async (req, res) => {
