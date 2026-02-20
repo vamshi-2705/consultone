@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 // ── Colour palette ──────────────────────────────────────────────────────────
-const Color kBg = Color(0xFF03020F);          // very deep navy-black
-const Color kSurface = Color(0xFF080826);      // slightly lighter surface
+const Color kBg = Color(0xFF03020F); // very deep navy-black
+const Color kSurface = Color(0xFF080826); // slightly lighter surface
 const Color kAccent = Color(0xFF1D1F8C);
 const Color kAccentBright = Color(0xFF3D40CC);
-const Color kCardBg = Color(0x1A1D1F8C);      // 10 % opacity – darker cards
-const Color kCardBorder = Color(0x331D1F8C);  // 20 % opacity border
+const Color kCardBg = Color(0x1A1D1F8C); // 10 % opacity – darker cards
+const Color kCardBorder = Color(0x331D1F8C); // 20 % opacity border
 const Color kEmergency = Color(0xFFFF4C6A);
 const Color kNormal = Color(0xFF00D4AA);
 const Color kWhite = Colors.white;
 
 // ── Mock data (replace with API call once backend is ready) ──────────────────
 class CaseModel {
-  final String id;
+  // consultationId comes from the backend (consultation document _id)
+  final String consultationId;
   final String patientName;
   final String diagnosis;
   final String date;
@@ -23,7 +24,7 @@ class CaseModel {
   final String status;
 
   const CaseModel({
-    required this.id,
+    required this.consultationId,
     required this.patientName,
     required this.diagnosis,
     required this.date,
@@ -38,7 +39,7 @@ enum CaseType { emergency, normal }
 const List<CaseModel> _mockCases = [
   // ── Resolved ────────────────────────────────────────────────────────────
   CaseModel(
-    id: 'C-0041',
+    consultationId: 'C-0041',
     patientName: 'Aria Fernandez',
     diagnosis: 'Acute Myocardial Infarction',
     date: '18 Feb 2026',
@@ -47,7 +48,7 @@ const List<CaseModel> _mockCases = [
     status: 'Resolved',
   ),
   CaseModel(
-    id: 'C-0038',
+    consultationId: 'C-0038',
     patientName: 'Rayan Okonkwo',
     diagnosis: 'Hypertension Review',
     date: '15 Feb 2026',
@@ -56,7 +57,7 @@ const List<CaseModel> _mockCases = [
     status: 'Resolved',
   ),
   CaseModel(
-    id: 'C-0035',
+    consultationId: 'C-0035',
     patientName: 'Lena Müller',
     diagnosis: 'Pneumothorax',
     date: '12 Feb 2026',
@@ -65,7 +66,7 @@ const List<CaseModel> _mockCases = [
     status: 'Resolved',
   ),
   CaseModel(
-    id: 'C-0033',
+    consultationId: 'C-0033',
     patientName: 'James Whitfield',
     diagnosis: 'Appendicitis',
     date: '10 Feb 2026',
@@ -74,7 +75,7 @@ const List<CaseModel> _mockCases = [
     status: 'Resolved',
   ),
   CaseModel(
-    id: 'C-0031',
+    consultationId: 'C-0031',
     patientName: 'Aisha Nkosi',
     diagnosis: 'Migraine Management',
     date: '08 Feb 2026',
@@ -83,7 +84,7 @@ const List<CaseModel> _mockCases = [
     status: 'Resolved',
   ),
   CaseModel(
-    id: 'C-0029',
+    consultationId: 'C-0029',
     patientName: 'Carlos Romero',
     diagnosis: 'Fractured Radius',
     date: '06 Feb 2026',
@@ -92,7 +93,7 @@ const List<CaseModel> _mockCases = [
     status: 'Resolved',
   ),
   CaseModel(
-    id: 'C-0027',
+    consultationId: 'C-0027',
     patientName: 'Fatima Al-Hassan',
     diagnosis: 'Septic Shock',
     date: '04 Feb 2026',
@@ -102,7 +103,7 @@ const List<CaseModel> _mockCases = [
   ),
   // ── Unresolved ──────────────────────────────────────────────────────────
   CaseModel(
-    id: 'C-0040',
+    consultationId: 'C-0040',
     patientName: 'Marcus Lee',
     diagnosis: 'Type-2 Diabetes Follow-up',
     date: '17 Feb 2026',
@@ -111,7 +112,7 @@ const List<CaseModel> _mockCases = [
     status: 'Unresolved',
   ),
   CaseModel(
-    id: 'C-0037',
+    consultationId: 'C-0037',
     patientName: 'Priya Sharma',
     diagnosis: 'Ischemic Stroke',
     date: '14 Feb 2026',
@@ -121,7 +122,7 @@ const List<CaseModel> _mockCases = [
   ),
   // ── Cancelled ───────────────────────────────────────────────────────────
   CaseModel(
-    id: 'C-0039',
+    consultationId: 'C-0039',
     patientName: 'Sophie Blanc',
     diagnosis: 'Severe Allergic Reaction',
     date: '16 Feb 2026',
@@ -130,7 +131,7 @@ const List<CaseModel> _mockCases = [
     status: 'Cancelled',
   ),
   CaseModel(
-    id: 'C-0036',
+    consultationId: 'C-0036',
     patientName: 'Ethan Clarke',
     diagnosis: 'Annual Health Check',
     date: '13 Feb 2026',
@@ -169,9 +170,7 @@ class _DochistoryState extends State<Dochistory>
   // 0 = Resolved  · 1 = Unresolved  · 2 = Cancelled
   List<CaseModel> _filtered(int index) {
     const statuses = ['Resolved', 'Unresolved', 'Cancelled'];
-    return _mockCases
-        .where((c) => c.status == statuses[index])
-        .toList();
+    return _mockCases.where((c) => c.status == statuses[index]).toList();
   }
 
   @override
@@ -276,7 +275,10 @@ class _ExpandedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
-    final bottomPad = (expandedHeight * 0.32).clamp(context.sp(44), context.sp(68));
+    final bottomPad = (expandedHeight * 0.32).clamp(
+      context.sp(44),
+      context.sp(68),
+    );
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -357,7 +359,9 @@ class _PillBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: context.sp(10), vertical: context.sp(4)),
+        horizontal: context.sp(10),
+        vertical: context.sp(4),
+      ),
       decoration: BoxDecoration(
         color: kCardBg,
         borderRadius: BorderRadius.circular(20),
@@ -394,7 +398,11 @@ class _HistoryTabBar extends StatelessWidget {
     return Container(
       height: h,
       margin: EdgeInsets.fromLTRB(
-          context.sp(14), 0, context.sp(14), context.sp(10)),
+        context.sp(14),
+        0,
+        context.sp(14),
+        context.sp(10),
+      ),
       decoration: BoxDecoration(
         color: const Color(0xFF0A093A), // darker pill background
         borderRadius: BorderRadius.circular(14),
@@ -463,11 +471,7 @@ class _HistoryTabBar extends StatelessWidget {
 }
 
 class _TabItem extends StatelessWidget {
-  const _TabItem({
-    required this.icon,
-    required this.label,
-    required this.sp,
-  });
+  const _TabItem({required this.icon, required this.label, required this.sp});
 
   final IconData icon;
   final String label;
@@ -499,9 +503,11 @@ class _CaseList extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.folder_open_rounded,
-                size: context.sp(52),
-                color: kAccentBright.withOpacity(0.35)),
+            Icon(
+              Icons.folder_open_rounded,
+              size: context.sp(52),
+              color: kAccentBright.withOpacity(0.35),
+            ),
             SizedBox(height: context.sp(12)),
             Text(
               'No cases found',
@@ -518,7 +524,11 @@ class _CaseList extends StatelessWidget {
 
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(
-          context.sp(14), context.sp(10), context.sp(14), context.sp(32)),
+        context.sp(14),
+        context.sp(10),
+        context.sp(14),
+        context.sp(32),
+      ),
       itemCount: cases.length,
       itemBuilder: (context, i) => _CaseCard(caseModel: cases[i]),
     );
@@ -579,8 +589,11 @@ class _CaseCard extends StatelessWidget {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                  context.sp(20), context.sp(14),
-                  context.sp(14), context.sp(14)),
+                context.sp(20),
+                context.sp(14),
+                context.sp(14),
+                context.sp(14),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -589,7 +602,7 @@ class _CaseCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        caseModel.id,
+                        caseModel.consultationId,
                         style: GoogleFonts.oswald(
                           fontSize: context.sp(11.5),
                           letterSpacing: 1.5,
@@ -628,9 +641,11 @@ class _CaseCard extends StatelessWidget {
                   // ── Row 3: date + time + status ────────────────
                   Row(
                     children: [
-                      Icon(Icons.calendar_today_rounded,
-                          size: context.sp(12),
-                          color: kWhite.withOpacity(0.35)),
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        size: context.sp(12),
+                        color: kWhite.withOpacity(0.35),
+                      ),
                       SizedBox(width: context.sp(5)),
                       Text(
                         caseModel.date,
@@ -641,9 +656,11 @@ class _CaseCard extends StatelessWidget {
                         ),
                       ),
                       SizedBox(width: context.sp(12)),
-                      Icon(Icons.access_time_rounded,
-                          size: context.sp(12),
-                          color: kWhite.withOpacity(0.35)),
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: context.sp(12),
+                        color: kWhite.withOpacity(0.35),
+                      ),
                       SizedBox(width: context.sp(5)),
                       Text(
                         caseModel.time,
@@ -669,11 +686,7 @@ class _CaseCard extends StatelessWidget {
 
 // ── Small badge (Emergency / Normal) ─────────────────────────────────────────
 class _Badge extends StatelessWidget {
-  const _Badge({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+  const _Badge({required this.icon, required this.label, required this.color});
 
   final IconData icon;
   final String label;
@@ -683,7 +696,9 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: context.sp(9), vertical: context.sp(3.5)),
+        horizontal: context.sp(9),
+        vertical: context.sp(3.5),
+      ),
       decoration: BoxDecoration(
         color: color.withOpacity(0.10),
         borderRadius: BorderRadius.circular(20),
@@ -721,11 +736,11 @@ class _StatusChip extends StatelessWidget {
   Color get _color {
     switch (status) {
       case 'Resolved':
-        return const Color(0xFF00D4AA);   // teal
+        return const Color(0xFF00D4AA); // teal
       case 'Unresolved':
-        return const Color(0xFFFFC857);   // amber
+        return const Color(0xFFFFC857); // amber
       case 'Cancelled':
-        return const Color(0xFFFF6B8A);   // soft pink-red
+        return const Color(0xFFFF6B8A); // soft pink-red
       default:
         return kWhite.withOpacity(0.45);
     }
@@ -738,7 +753,9 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: context.sp(8), vertical: context.sp(3)),
+        horizontal: context.sp(8),
+        vertical: context.sp(3),
+      ),
       decoration: BoxDecoration(
         color: _bgColor,
         borderRadius: BorderRadius.circular(20),
@@ -755,9 +772,10 @@ class _StatusChip extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                    color: _color.withOpacity(0.6),
-                    blurRadius: 4,
-                    spreadRadius: 1),
+                  color: _color.withOpacity(0.6),
+                  blurRadius: 4,
+                  spreadRadius: 1,
+                ),
               ],
             ),
           ),
