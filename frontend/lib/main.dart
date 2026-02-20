@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/doctor/doctorHome/doctorhome.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/patient/patienthome.dart';
@@ -59,6 +60,7 @@ class MainApp extends StatelessWidget {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme,
+        navigatorObservers: [routeObserver],
         home: AuthGate(
           child: _RoleRouter(),
           fallback: const StartPage(),

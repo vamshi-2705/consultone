@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/patient/screens/patient_signup.dart';
+import 'package:frontend/start_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
 import 'package:frontend/doctor/doctorhome/doctorhome.dart';
@@ -104,7 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PatientSignupScreen())),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StartPage())),
                         child: Text('Don\'t have an account? Sign up', style: GoogleFonts.manrope(color: Colors.white70)),
                       ),
                     ],
