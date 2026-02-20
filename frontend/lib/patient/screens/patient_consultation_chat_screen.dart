@@ -1,10 +1,13 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/doctor/doctorHome/consultation_form_popup.dart';
+import 'package:frontend/patient/providers/auth_provider.dart';
+import 'package:frontend/start_page.dart';
 
 /// Unified consultation response screen for BOTH patient and doctor.
 ///
@@ -13,7 +16,7 @@ import 'package:frontend/doctor/doctorHome/consultation_form_popup.dart';
 ///
 /// [isDoctor] = true → doctor view:
 ///   shows patient form (expandable), notes text field, prescription upload, submit.
-class PatientConsultationChatScreen extends StatefulWidget {
+class PatientConsultationChatScreen extends ConsumerStatefulWidget {
   final String consultationId;
   final String doctorName;
   final String doctorSpeciality;
@@ -31,12 +34,12 @@ class PatientConsultationChatScreen extends StatefulWidget {
   });
 
   @override
-  State<PatientConsultationChatScreen> createState() =>
+  ConsumerState<PatientConsultationChatScreen> createState() =>
       _PatientConsultationChatScreenState();
 }
 
 class _PatientConsultationChatScreenState
-    extends State<PatientConsultationChatScreen> {
+    extends ConsumerState<PatientConsultationChatScreen> {
   // ── Colours ──────────────────────────────────────────────────────────────
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkBg = Color(0xFF0F0024);
@@ -228,7 +231,75 @@ class _PatientConsultationChatScreenState
           style: GoogleFonts.poppins(
               fontWeight: FontWeight.w600, color: Colors.white),
         ),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'logout') {
+                _handleLogout();
+              }
+            },
+            itemBuilder: (BuildContext context) => [
+              const PopupMenuItem<String>(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, size: 20, color: Colors.red),
+                    SizedBox(width: 12),
+                    Text('Logout'),
+                  ],
+                ),
+              ),
+            ],
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+          ),
+        ],
       );
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LOGOUT HANDLER
+  // ══════════════════════════════════════════════════════════════════════════
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Logout',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        // Call logout through provider
+        await ref.read(authProvider.notifier).logout();
+        
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (context) => const StartPage()),
+            (Route<dynamic> route) => false,
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Logout error: $e')),
+          );
+        }
+      }
+    }
+  }
 
   // ══════════════════════════════════════════════════════════════════════════
   // PATIENT VIEW
@@ -281,18 +352,12 @@ class _PatientConsultationChatScreenState
             ],
 
             // ── Doctor response section ─────────────────────────────────
-            Text('Doctor Response',
-                style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16)),
-            const SizedBox(height: 10),
-            _doctorResponseSection(
-              doctorFileUrl: responded ? doctorFileUrl : null,
-              doctorNotes: responded ? doctorNotes : null,
-              responded: responded,
-            ),
-            const SizedBox(height: 24),
+            if (responded)
+              _buildDoctorResponseSection(
+                doctorNotes: doctorNotes,
+                doctorFileUrl: doctorFileUrl,
+              ),
+            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -446,126 +511,6 @@ class _PatientConsultationChatScreenState
         ),
       );
 
-  Widget _doctorResponseSection({
-    String? doctorFileUrl,
-    String? doctorNotes,
-    required bool responded,
-  }) {
-    if (!responded) {
-      return Container(
-        height: 200,
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12),
-        ),
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.chat_bubble_outline, size: 48, color: Colors.white24),
-            const SizedBox(height: 12),
-            Text('Awaiting doctor response',
-                style: GoogleFonts.poppins(
-                    color: Colors.white60,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15)),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                'The doctor will review your form and respond here.',
-                style:
-                    GoogleFonts.manrope(color: Colors.white38, fontSize: 13),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ]),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kNormal.withOpacity(0.3)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.medical_services_rounded, color: kNormal, size: 20),
-          const SizedBox(width: 8),
-          Text("Doctor's Response",
-              style: GoogleFonts.poppins(
-                  color: kNormal,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14)),
-        ]),
-
-        // Doctor notes
-        if (doctorNotes != null && doctorNotes.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.black26,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(doctorNotes,
-                style: GoogleFonts.manrope(color: Colors.white, fontSize: 14)),
-          ),
-        ],
-
-        // Prescription file
-        if (doctorFileUrl != null && doctorFileUrl.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Prescription',
-              style: GoogleFonts.poppins(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13)),
-          const SizedBox(height: 8),
-          GestureDetector(
-            onTap: () async {
-              final uri = Uri.parse(doctorFileUrl);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: kNormal.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: kNormal.withOpacity(0.4)),
-              ),
-              child: Row(children: [
-                Icon(Icons.description_rounded, color: kNormal, size: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('View Prescription',
-                          style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13)),
-                      Text('Tap to open',
-                          style: GoogleFonts.manrope(
-                              color: Colors.white54, fontSize: 11)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.open_in_new, color: Colors.white54, size: 18),
-              ]),
-            ),
-          ),
-        ],
-      ]),
-    );
-  }
-
   // ══════════════════════════════════════════════════════════════════════════
   // DOCTOR VIEW
   // ══════════════════════════════════════════════════════════════════════════
@@ -581,6 +526,10 @@ class _PatientConsultationChatScreenState
     final status = c?['status'] as String? ?? 'pending';
     final isEmerg = type == 'emergency';
     final alreadyResponded = status == 'responded';
+    
+    // Doctor response fields
+    final doctorNotes = c?['doctorNotes'] as String?;
+    final doctorFileUrl = c?['doctorFileUrl'] as String?;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -707,7 +656,16 @@ class _PatientConsultationChatScreenState
 
             const SizedBox(height: 24),
 
-            // ── Response card ───────────────────────────────────────────
+            // ── Doctor's Response Section ────────────────────────────────
+            if (alreadyResponded) ...[
+              _buildDoctorResponseSection(
+                doctorNotes: doctorNotes,
+                doctorFileUrl: doctorFileUrl,
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            // ── Response form or already responded message ────────────────
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -850,6 +808,125 @@ class _PatientConsultationChatScreenState
               textAlign: TextAlign.center),
         ],
       );
+
+  Widget _buildDoctorResponseSection({
+    required String? doctorNotes,
+    required String? doctorFileUrl,
+  }) {
+    final hasNotes = doctorNotes != null && doctorNotes.isNotEmpty;
+    final hasFile = doctorFileUrl != null && doctorFileUrl.isNotEmpty;
+    
+    if (!hasNotes && !hasFile) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0C0B38),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kNormal.withOpacity(0.3), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: kNormal.withOpacity(0.1),
+            blurRadius: 22,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.medical_services_rounded, color: kNormal, size: 22),
+            const SizedBox(width: 12),
+            Text('Doctor\'s Response',
+                style: GoogleFonts.poppins(
+                    color: kNormal,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16)),
+          ]),
+          const SizedBox(height: 16),
+          
+          // Doctor notes
+          if (hasNotes) ...[
+            Text('Instructions',
+                style: GoogleFonts.poppins(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    letterSpacing: 0.5)),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black26,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kNormal.withOpacity(0.2)),
+              ),
+              child: Text(
+                doctorNotes,
+                style: GoogleFonts.manrope(
+                  color: Colors.white,
+                  fontSize: 14,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ],
+
+          // Prescription file
+          if (hasFile) ...[
+            if (hasNotes) const SizedBox(height: 16),
+            Text('Prescription',
+                style: GoogleFonts.poppins(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    letterSpacing: 0.5)),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: () async {
+                final uri = Uri.parse(doctorFileUrl);
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: kNormal.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kNormal.withOpacity(0.4)),
+                ),
+                child: Row(children: [
+                  Icon(Icons.description_rounded, color: kNormal, size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('View Prescription',
+                            style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13)),
+                        Text('Tap to open document',
+                            style: GoogleFonts.manrope(
+                                color: Colors.white54, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.open_in_new, color: Colors.white54, size: 18),
+                ]),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _miniBadge(IconData icon, String label) => Container(
         padding:

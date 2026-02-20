@@ -12,6 +12,9 @@ import 'package:dio/dio.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
+import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
+import 'package:frontend/start_page.dart';
+import 'dart:developer' as developer;
 
 
 class DoctorHome extends ConsumerStatefulWidget {
@@ -49,6 +52,22 @@ class _DoctorHomeState extends ConsumerState<DoctorHome> {
     });
     try {
       final token = await TokenStorage.getToken();
+      developer.log('🔵 DoctorHome: Token check - ${token == null ? "NULL" : "Present (length=${token.length})"}', name: 'DoctorHome');
+      
+      // Debug: Check if token exists
+      if (token == null || token.isEmpty) {
+        developer.log('❌ DoctorHome: No valid token found', name: 'DoctorHome');
+        if (mounted) {
+          setState(() {
+            _casesError = 'Authentication required. Please log in again.';
+            _casesLoading = false;
+          });
+        }
+        return;
+      }
+
+      developer.log('🟢 DoctorHome: Fetching cases with valid token', name: 'DoctorHome');
+      
       // Fetch both normal and emergency pending consultations in parallel
       final results = await Future.wait([
         _api.get('/doctor/cases/normal', token: token),
@@ -66,8 +85,10 @@ class _DoctorHomeState extends ConsumerState<DoctorHome> {
         final bTime = DateTime.tryParse(b['createdAt']?.toString() ?? '') ?? DateTime(2000);
         return bTime.compareTo(aTime);
       });
+      developer.log('✅ DoctorHome: Loaded ${merged.length} cases', name: 'DoctorHome');
       if (mounted) setState(() => _allCases = merged);
     } catch (e) {
+      developer.log('🔴 DoctorHome: Error loading cases - $e', name: 'DoctorHome');
       if (mounted) setState(() => _casesError = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _casesLoading = false);
@@ -671,16 +692,68 @@ Widget _buildHealthNewsCarousel() {
           case 'contact':
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact us (TODO)')));
             break;
-          case 'dashboard':
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Go to dashboard (TODO)')));
+          case 'logout':
+            _handleDoctorLogout();
             break;
         }
       },
       itemBuilder: (context) => [
         const PopupMenuItem(value: 'profile', child: Text('Profile')),
         const PopupMenuItem(value: 'contact', child: Text('Contact Us')),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'logout',
+          child: Text('Logout', style: TextStyle(color: Colors.red)),
+        ),
       ],
     );
+  }
+
+  Future<void> _handleDoctorLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Logout',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        developer.log('🗑️ Doctor logout: Starting logout process', name: 'Logout');
+        
+        // Call logout through provider
+        await ref.read(doctorAuthProvider.notifier).logout();
+        
+        developer.log('✅ Doctor logout: Tokens cleared, navigating to StartPage', name: 'Logout');
+        
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (context) => const StartPage()),
+            (Route<dynamic> route) => false,
+          );
+        }
+      } catch (e) {
+        developer.log('🔴 Doctor logout error: $e', name: 'Logout');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Logout error: $e')),
+          );
+        }
+      }
+    }
   }
 
   Widget _buildTabContent() {
@@ -695,13 +768,55 @@ Widget _buildHealthNewsCarousel() {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Text(_casesError!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: _loadCases,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-              style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.withOpacity(0.3)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.warning_rounded, color: Colors.redAccent, size: 32),
+                  const SizedBox(height: 12),
+                  Text(
+                    _casesError ?? 'Error loading cases',
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _loadCases,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                    style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+                  ),
+                ),
+                if (_casesError?.contains('Authentication') == true) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        TokenStorage.clearAll();
+                        Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+                      },
+                      icon: const Icon(Icons.login),
+                      label: const Text('Login Again'),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4C6A)),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),

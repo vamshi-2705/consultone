@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // ── Colour palette 
 const Color kBg = Color(0xFF03020F);          // very deep navy-black
@@ -20,7 +22,14 @@ extension _Resp on BuildContext {
 }
 
 class DocResponseScreen extends StatefulWidget {
-  const DocResponseScreen({super.key});
+  final bool isEmergency;
+  final String? consultationId;
+
+  const DocResponseScreen({
+    super.key,
+    this.isEmergency = false,
+    this.consultationId,
+  });
 
   @override
   State<DocResponseScreen> createState() => _DocResponseScreenState();
@@ -77,7 +86,8 @@ class _DocResponseScreenState extends State<DocResponseScreen> {
               _PatientCard(),
 
               SizedBox(height: context.sp(28)),
-
+              /// ── EMERGENCY CALL BUTTONS (Only show if emergency)
+              if (widget.isEmergency) ...[_buildEmergencyCallSection(context)],
               /// ── RESPONSE CARD
               _ResponseCard(controller: _controller),
             ],
@@ -85,6 +95,55 @@ class _DocResponseScreenState extends State<DocResponseScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _handleVoiceCall() async {
+    try {
+      if (widget.consultationId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Consultation ID not available')),
+        );
+        return;
+      }
+
+      final uri = Uri(scheme: 'tel', path: 'patient_number_here');
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not launch phone dialer')),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: ${e.toString()}')),
+      );
+    }
+  }
+
+  Future<void> _handleVideoCall() async {
+    try {
+      if (widget.consultationId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Consultation ID not available')),
+        );
+        return;
+      }
+
+      final uri = Uri.parse(
+          'https://meet.jit.si/consultone-${widget.consultationId}');
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open video call')),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: ${e.toString()}')),
+      );
+    }
   }
 }
 
@@ -178,6 +237,108 @@ class _PatientCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+  Widget _buildEmergencyCallSection(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          padding: EdgeInsets.all(context.sp(16)),
+          decoration: BoxDecoration(
+            color: kEmergency.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(context.sp(16)),
+            border: Border.all(color: kEmergency.withOpacity(0.3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.emergency_rounded,
+                      size: context.sp(18), color: kEmergency),
+                  SizedBox(width: context.sp(8)),
+                  Text(
+                    'Emergency Case - Connect with Patient',
+                    style: GoogleFonts.poppins(
+                      fontSize: context.sp(13),
+                      fontWeight: FontWeight.w600,
+                      color: kEmergency,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: context.sp(14)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _EmergencyCallButton(
+                    icon: Icons.phone_in_talk_rounded,
+                    label: 'Voice Call',
+                    onPressed:(){}
+                  ),
+                  _EmergencyCallButton(
+                    icon: Icons.videocam_rounded,
+                    label: 'Video Call',
+                    onPressed:(){}
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: context.sp(28)),
+      ],
+    );
+  }
+
+
+class _EmergencyCallButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  const _EmergencyCallButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: context.sp(16),
+          vertical: context.sp(10),
+        ),
+        decoration: BoxDecoration(
+          color: kEmergency.withOpacity(0.15),
+          borderRadius: BorderRadius.circular(context.sp(12)),
+          border: Border.all(color: kEmergency.withOpacity(0.4)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: context.sp(24),
+              color: kEmergency,
+            ),
+            SizedBox(height: context.sp(6)),
+            Text(
+              label,
+              style: GoogleFonts.manrope(
+                fontSize: context.sp(11),
+                fontWeight: FontWeight.w600,
+                color: kEmergency,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -71,6 +71,11 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> login(String email, String password, bool isDoctor) async {
     state = state.copyWith(isLoading: true, error: null);
+    
+    // IMPORTANT: Clear any existing token before login to prevent role conflicts
+    await TokenStorage.clearAll();
+    developer.log('🗑️ AuthController.login: Cleared all stored tokens before fresh login (isDoctor=$isDoctor)', name: 'AuthController');
+    
     final error = await _authService.login(
       email: email, 
       password: password, 
@@ -86,7 +91,7 @@ class AuthController extends StateNotifier<AuthState> {
       final savedRole = isDoctor ? 'doctor' : 'patient';
       // persist role so startup check can read it
       await TokenStorage.saveUserRole(savedRole);
-      developer.log('AuthController.login: login success, role=$savedRole', name: 'AuthController');
+      developer.log('✅ AuthController.login: login success, role=$savedRole', name: 'AuthController');
       
       // Save FCM token to backend after successful login
       try {
@@ -96,7 +101,7 @@ class AuthController extends StateNotifier<AuthState> {
       }
     } else {
       state = state.copyWith(isLoading: false, error: error);
-      developer.log('AuthController.login failed: $error', name: 'AuthController');
+      developer.log('❌ AuthController.login failed: $error', name: 'AuthController');
     }
   }
   Future<bool> signUp(Map<String,dynamic> data, bool isDoctor) async {
@@ -140,10 +145,18 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    developer.log('AuthController.logout', name: 'AuthController');
+    developer.log('🗑️ AuthController.logout: Clearing all tokens and user data', name: 'AuthController');
+    
+    // Clear auth service data
     await _authService.logout();
-    // clear persisted role as well
+    
+    // Clear persisted role
     await TokenStorage.saveUserRole(null);
+    
+    // IMPORTANT: Clear the token as well
+    await TokenStorage.deleteToken();
+    
+    developer.log('✅ AuthController.logout: All data cleared', name: 'AuthController');
     state = AuthState(isAuthenticated: false);
   }
 }
