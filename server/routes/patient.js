@@ -4,6 +4,8 @@ const Patient = require("../model/patientModel");
 const { createPatientToken, checkValidPatient } = require("../services/patientAuth.js")
 const { DoctorModel } = require("../model/doctorModel.js")
 const Consultation = require("../model/consultationModel")
+const patientIssue = require("../model/patientIssueModel");
+
 const multer = require('multer')
 
 const cloudinary = require("../configuration/cloudinary.js")
@@ -137,5 +139,71 @@ router.route("/showform/:id").get(checkValidPatient, async (req, res) => {
     return res.json({ full: fullform });
 
 })
+// route for calling a doctor ------------>
+router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, res) => {
 
+        const consultId = req.params.consultId;
+        const patient_id = req.patient.id;
+
+        const consultation = await Consultation.findOne({
+            _id: consultId,
+            patient_id: patient_id,
+            type: "emergency"
+        });
+
+        if (!consultation) {
+            return res.json({
+                error: "Emergency case not found for this patient"
+            });
+        }
+
+        const maskedNumber = "08045889186";
+
+        return res.json({
+            maskedNumber: maskedNumber,
+            msg: "Use this number to call the doctor"
+        });
+    });
+
+ // route to get the full profile info of patient--------->
+router.route("/profile").get(checkValidPatient,async(req,res)=>{
+    try {
+        const patient_id = req.patient.id;
+        const fullPatientInfo = await Patient.findById(patient_id).select("-password -fcmToken");
+        if (!fullPatientInfo) {
+            return res.status(404).json({ error: "Patient not found" });
+        }
+        return res.json({ fullPatientInfo });
+    } catch (error) {
+        console.error('Error fetching patient profile:', error);
+        return res.status(500).json({ error: "Failed to fetch profile" });
+    }
+})
+// route to edit the profile --------->
+router.route("/edit").post(checkValidPatient,async (req,res)=>{
+    const patient_id=req.patient.id;
+    const {name,email,phoneNo}=req.body;
+    const updated = await Patient.findByIdAndUpdate(patient_id,{name,email,phoneNo},{new:true}).select("-password -fcmToken");
+    return res.status(200).json({ patient: updated });
+})
+// route to get doctors by speciality -------->
+
+// route to get the patient issue
+router.route("/problem").post(checkValidPatient,async(req,res)=>{
+    const {name,registrationID,problem}=req.body;
+    const issue= await patientIssue.create({
+        name,registrationID,problem,
+    })
+    return res.json({issue});
+})
+router.route("/:speciality").get(checkValidPatient, async (req, res) => {
+    try {
+        const speciality = req.params.speciality;
+        const docs = await DoctorModel.find({ speciality });
+        return res.json({ Doclist: docs });
+    } catch (e) {
+        console.error('Error fetching doctors by speciality:', e);
+        return res.status(500).json({ error: 'Server error' });
+    }
+});
  module.exports=router;
