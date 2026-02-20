@@ -2,6 +2,7 @@ require("dotenv").config()
 const  express =require("express")
 const app=express()
 const handlehome=require("./routes/home.js")
+const adminRoutes=require("./routes/admin.js")
 const bcrypt = require("bcryptjs");
 app.use(express.json()); 
 const handlePatientRoute = require("./routes/patient.js")
