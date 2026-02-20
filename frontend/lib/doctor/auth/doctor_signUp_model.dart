@@ -3,22 +3,20 @@ class DoctorSignupModel {
   final String email;
   final String password;
   final String phone;
-  final String licenseNumber;
+  final String licenceId;  // Changed from licenseNumber
   final String speciality;
-  final String fees;
-  final String startTime;
-  final String endTime;
+  final double fees;  // Changed to double (number)
+  final String availTime;  // Combined availability time
 
   DoctorSignupModel({
     required this.name,
     required this.email,
     required this.password,
     required this.phone,
-    required this.licenseNumber,
+    required this.licenceId,
     required this.speciality,
     required this.fees,
-    required this.startTime,
-    required this.endTime,
+    required this.availTime,
   });
 
   Map<String, dynamic> toJson() {
@@ -27,12 +25,10 @@ class DoctorSignupModel {
       "email": email,
       "password": password,
       "phone": phone,
-      "licenseNumber": licenseNumber,
+      "licenceId": licenceId,
       "speciality": speciality,
-      "fees": fees,
-      "startTime": startTime,
-      "endTime": endTime,
-      "role": "doctor"
+      "fees": fees,  // Now a number
+      "availTime": availTime,  // Combined time
     };
   }
 }
