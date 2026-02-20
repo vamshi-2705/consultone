@@ -9,6 +9,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/doctor/doctorProfile/profile.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:dio/dio.dart';
+import 'package:frontend/patient/services/apiservice.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
+import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
 
 
 class DoctorHome extends ConsumerStatefulWidget {
@@ -26,69 +29,50 @@ class _DoctorHomeState extends ConsumerState<DoctorHome> {
   int _selectedTabIndex = 0;
   int _currentCarouselIndex = 0;
 
+  // ── Real consultation data ───────────────────────────────────────────────
+  final ApiService _api = ApiService();
+  List<Map<String, dynamic>> _allCases = [];
+  bool _casesLoading = false;
+  String? _casesError;
 
   @override
   void initState() {
     super.initState();
+    _loadCases();
   }
 
-  // Sample patient data
-  final List<Map<String, dynamic>> _allPatients = [
-    {
-      'id': 'P-0041',
-      'patientName': 'Aria Fernandez',
-      'age': 45,
-      'diagnosis': 'Acute Myocardial Infarction',
-      'type': 'Emergency',
-      'status': 'Active',
-      'lastVisit': '18 Feb 2026',
-    },
-    {
-      'id': 'P-0040',
-      'patientName': 'Marcus Lee',
-      'age': 52,
-      'diagnosis': 'Type-2 Diabetes Follow-up',
-      'type': 'Normal',
-      'status': 'Stable',
-      'lastVisit': '17 Feb 2026',
-    },
-    {
-      'id': 'P-0039',
-      'patientName': 'Sophie Blanc',
-      'age': 28,
-      'diagnosis': 'Severe Allergic Reaction',
-      'type': 'Emergency',
-      'status': 'Recovering',
-      'lastVisit': '16 Feb 2026',
-    },
-    {
-      'id': 'P-0038',
-      'patientName': 'Rayan Okonkwo',
-      'age': 38,
-      'diagnosis': 'Hypertension Review',
-      'type': 'Normal',
-      'status': 'Stable',
-      'lastVisit': '15 Feb 2026',
-    },
-    {
-      'id': 'P-0037',
-      'patientName': 'Emma Thompson',
-      'age': 34,
-      'diagnosis': 'Pneumonia Treatment',
-      'type': 'Emergency',
-      'status': 'Recovering',
-      'lastVisit': '14 Feb 2026',
-    },
-    {
-      'id': 'P-0036',
-      'patientName': 'David Chen',
-      'age': 41,
-      'diagnosis': 'Routine Check-up',
-      'type': 'Normal',
-      'status': 'Healthy',
-      'lastVisit': '13 Feb 2026',
-    },
-  ];
+  Future<void> _loadCases() async {
+    if (!mounted) return;
+    setState(() {
+      _casesLoading = true;
+      _casesError = null;
+    });
+    try {
+      final token = await TokenStorage.getToken();
+      // Fetch both normal and emergency pending consultations in parallel
+      final results = await Future.wait([
+        _api.get('/doctor/cases/normal', token: token),
+        _api.get('/doctor/cases/emergency', token: token),
+      ]);
+      final List<dynamic> normalRaw = results[0] is List ? results[0] as List<dynamic> : [];
+      final List<dynamic> emergRaw = results[1] is List ? results[1] as List<dynamic> : [];
+      final merged = [
+        ...normalRaw.whereType<Map<String, dynamic>>(),
+        ...emergRaw.whereType<Map<String, dynamic>>(),
+      ];
+      // Sort newest first
+      merged.sort((a, b) {
+        final aTime = DateTime.tryParse(a['createdAt']?.toString() ?? '') ?? DateTime(2000);
+        final bTime = DateTime.tryParse(b['createdAt']?.toString() ?? '') ?? DateTime(2000);
+        return bTime.compareTo(aTime);
+      });
+      if (mounted) setState(() => _allCases = merged);
+    } catch (e) {
+      if (mounted) setState(() => _casesError = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _casesLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -700,39 +684,65 @@ Widget _buildHealthNewsCarousel() {
   }
 
   Widget _buildTabContent() {
-    List<Map<String, dynamic>> filteredPatients = [];
-    
-    if (_selectedTabIndex == 0) {
-      // All Cases
-      filteredPatients = _allPatients;
-    } else if (_selectedTabIndex == 1) {
-      // Emergency
-      filteredPatients = _allPatients.where((p) => p['type'] == 'Emergency').toList();
-    } else {
-      // Normal
-      filteredPatients = _allPatients.where((p) => p['type'] == 'Normal').toList();
+    if (_casesLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator(color: primaryColor)),
+      );
+    }
+    if (_casesError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Text(_casesError!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _loadCases,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+            ),
+          ],
+        ),
+      );
     }
 
-    if (filteredPatients.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Text(
-            'No patients found',
-            style: TextStyle(
-              color: Colors.grey[400],
-              fontSize: 16,
-            ),
+    List<Map<String, dynamic>> filtered;
+    if (_selectedTabIndex == 1) {
+      filtered = _allCases.where((p) => p['type'] == 'emergency').toList();
+    } else if (_selectedTabIndex == 2) {
+      filtered = _allCases.where((p) => p['type'] == 'normal').toList();
+    } else {
+      filtered = _allCases;
+    }
+
+    if (filtered.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Center(
+          child: Column(
+            children: [
+              const Icon(Icons.inbox_outlined, color: Colors.white24, size: 48),
+              const SizedBox(height: 12),
+              Text('No pending consultations',
+                  style: TextStyle(color: Colors.grey[400], fontSize: 15)),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _loadCases,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Refresh'),
+              ),
+            ],
           ),
         ),
       );
     }
 
     return Column(
-      children: filteredPatients.map((patient) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: _buildPatientCard(patient),
-      )).toList(),
+      children: filtered
+          .map((c) => _buildPatientCard(c))
+          .toList(),
     );
   }
 
@@ -740,13 +750,32 @@ Widget _buildHealthNewsCarousel() {
     final sw = MediaQuery.of(context).size.width;
     double sp(double base) => base * (sw / 390).clamp(0.82, 1.22);
 
-    final isEmergency = patient['type'] == 'Emergency';
+    // Backend returns 'emergency' / 'normal' (lowercase)
+    final isEmergency = (patient['type'] as String? ?? '').toLowerCase() == 'emergency';
     final typeColor = isEmergency
-        ? const Color(0xFFFF4C6A) // matches doc history emergency
-        : const Color(0xFF00D4AA); // matches doc history normal
+        ? const Color(0xFFFF4C6A)
+        : const Color(0xFF00D4AA);
     final typeIcon =
         isEmergency ? Icons.local_hospital_rounded : Icons.healing_rounded;
     final typeLabel = isEmergency ? 'Emergency' : 'Normal';
+
+    // Map backend fields
+    final consultId = patient['_id'] as String? ?? '';
+    final patientName = patient['full_name'] as String? ?? 'Patient';
+    final problem = patient['Problem'] as String? ?? 'Consultation';
+    final doctorName = (patient['doctor_id'] is Map)
+        ? (patient['doctor_id'] as Map)['name'] as String? ?? ''
+        : '';
+    final doctorSpec = (patient['doctor_id'] is Map)
+        ? (patient['doctor_id'] as Map)['speciality'] as String? ?? ''
+        : '';
+    // Format date from createdAt
+    String dateStr = '';
+    try {
+      final dt = DateTime.parse(patient['createdAt']?.toString() ?? '').toLocal();
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      dateStr = '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    } catch (_) {}
 
     Widget typeBadge() {
       return Container(
@@ -775,100 +804,115 @@ Widget _buildHealthNewsCarousel() {
       );
     }
 
-    return Container(
-      margin: EdgeInsets.only(bottom: sp(13)),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0C0B38), // matches doc history card face
-        borderRadius: BorderRadius.circular(sp(18)),
-        border: Border.all(color: const Color(0x331D1F8C), width: 1.1),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withOpacity(0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(sp(18)),
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              child: Container(
-                width: 4,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [typeColor, typeColor.withOpacity(0.2)],
+    return GestureDetector(
+      onTap: consultId.isEmpty
+          ? null
+          : () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PatientConsultationChatScreen(
+                  consultationId: consultId,
+                  doctorName: doctorName,
+                  doctorSpeciality: doctorSpec,
+                  isEmergency: isEmergency,
+                  isDoctor: true,
+                ),
+              )),
+      child: Container(
+        margin: EdgeInsets.only(bottom: sp(13)),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0C0B38),
+          borderRadius: BorderRadius.circular(sp(18)),
+          border: Border.all(color: const Color(0x331D1F8C), width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: primaryColor.withOpacity(0.22),
+              blurRadius: 22,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(sp(18)),
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  width: 4,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [typeColor, typeColor.withOpacity(0.2)],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(sp(20), sp(14), sp(14), sp(14)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        (patient['id'] ?? '').toString(),
-                        style: GoogleFonts.oswald(
-                          fontSize: sp(11.5),
-                          letterSpacing: 1.5,
-                          color: Colors.white.withOpacity(0.38),
-                          fontWeight: FontWeight.w400,
+              Padding(
+                padding: EdgeInsets.fromLTRB(sp(20), sp(14), sp(14), sp(14)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          dateStr,
+                          style: GoogleFonts.oswald(
+                            fontSize: sp(11.5),
+                            letterSpacing: 1.5,
+                            color: Colors.white.withOpacity(0.38),
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
-                      ),
-                      typeBadge(),
-                    ],
-                  ),
-                  SizedBox(height: sp(7)),
-                  Text(
-                    (patient['patientName'] ?? '').toString(),
-                    style: GoogleFonts.poppins(
-                      fontSize: sp(16.5),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                        typeBadge(),
+                      ],
                     ),
-                  ),
-                  SizedBox(height: sp(3)),
-                  Text(
-                    (patient['diagnosis'] ?? '').toString(),
-                    style: GoogleFonts.manrope(
-                      fontSize: sp(12.5),
-                      color: Colors.white.withOpacity(0.58),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                  SizedBox(height: sp(13)),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_rounded,
-                        size: sp(12),
-                        color: Colors.white.withOpacity(0.35),
+                    SizedBox(height: sp(7)),
+                    Text(
+                      patientName,
+                      style: GoogleFonts.poppins(
+                        fontSize: sp(16.5),
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
-                      SizedBox(width: sp(5)),
-                      Text(
-                        (patient['lastVisit'] ?? '').toString(),
-                        style: GoogleFonts.inter(
-                          fontSize: sp(11.5),
-                          color: Colors.white.withOpacity(0.45),
-                          fontWeight: FontWeight.w500,
+                    ),
+                    SizedBox(height: sp(3)),
+                    Text(
+                      problem,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.manrope(
+                        fontSize: sp(12.5),
+                        color: Colors.white.withOpacity(0.58),
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    SizedBox(height: sp(13)),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: sp(12),
+                          color: Colors.white.withOpacity(0.35),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        SizedBox(width: sp(5)),
+                        Text(
+                          dateStr,
+                          style: GoogleFonts.inter(
+                            fontSize: sp(11.5),
+                            color: Colors.white.withOpacity(0.45),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
