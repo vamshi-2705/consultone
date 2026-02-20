@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/app_route_observer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -40,8 +41,9 @@ class PatientConsultationChatScreen extends ConsumerStatefulWidget {
 }
 
 class _PatientConsultationChatScreenState
-    extends ConsumerState<PatientConsultationChatScreen> {
-  // ── Colours ──────────────────────────────────────────────────────────────
+    extends ConsumerState<PatientConsultationChatScreen>
+    with RouteAware, WidgetsBindingObserver {
+  // ── Colours
   static const Color primaryColor = Color(0xFF1D1F8C);
   static const Color darkBg = Color(0xFF0F0024);
   static const Color surface = Color(0xFF1A0F32);
@@ -51,36 +53,61 @@ class _PatientConsultationChatScreenState
 
   final ApiService _api = ApiService();
 
-  // ── Shared state ─────────────────────────────────────────────────────────
+  // ── Shared state
   bool _loading = true;
   Map<String, dynamic>? _consultation;
 
-  // ── Patient-side state ───────────────────────────────────────────────────
+  // ── Patient-side state 
   bool _callLoading = false;
   bool _videoLoading = false;
 
-  // ── Doctor-side state ────────────────────────────────────────────────────
+  // ── Doctor-side state
   bool _formExpanded = false;
   final _notesCtrl = TextEditingController();
   String? _prescriptionFileName;
   List<int>? _prescriptionBytes;
   bool _isSubmitting = false;
 
-  // ─────────────────────────────────────────────────────────────────────────
+  // ──────────
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchConsultation();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
     _notesCtrl.dispose();
     super.dispose();
   }
 
-  // ── Data fetch ────────────────────────────────────────────────────────────
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.unsubscribe(this);
+    final route = ModalRoute.of(context);
+    if (route != null && route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _fetchConsultation();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _fetchConsultation();
+    }
+  }
+
+  // ── Data fetch 
 
   Future<void> _fetchConsultation() async {
     try {
@@ -104,7 +131,7 @@ class _PatientConsultationChatScreenState
     }
   }
 
-  // ── Doctor actions ────────────────────────────────────────────────────────
+  // ── Doctor actions 
 
   Future<void> _pickPrescription() async {
     final result = await FilePicker.platform.pickFiles(
@@ -148,7 +175,7 @@ class _PatientConsultationChatScreenState
     }
   }
 
-  // ── Patient actions ───────────────────────────────────────────────────────
+  // ── Patient actions 
 
   Future<void> _handleCall() async {
     setState(() => _callLoading = true);
@@ -289,11 +316,84 @@ class _PatientConsultationChatScreenState
         return;
       }
 
-      // Notify the doctor via FCM and get the link
+      // Show loading indicator with message
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text('Preparing video call...'),
+                ),
+              ],
+            ),
+            duration: const Duration(seconds: 5),
+            backgroundColor: Colors.grey.shade700,
+          ),
+        );
+      }
+
+      // Request video call (with FCM notification + direct Jitsi link)
       await VideoCallApi.requestVideoCall(doctorId, widget.consultationId);
 
+      if (mounted) {
+        _showSnack('Video call launched! Check your browser.');
+      }
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''), error: true);
+      final errorMsg = e.toString().replaceFirst('Exception: ', '');
+      
+      if (mounted) {
+        // Show detailed error with suggestions
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            backgroundColor: const Color(0xFF1A0F32),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              'Video Call Error',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            content: Text(
+              errorMsg,
+              style: GoogleFonts.manrope(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  'OK',
+                  style: GoogleFonts.poppins(color: const Color(0xFF1D1F8C)),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _handleVideoCall(); // Retry
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1D1F8C),
+                ),
+                child: Text(
+                  'Retry',
+                  style: GoogleFonts.poppins(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _videoLoading = false);
     }
@@ -307,7 +407,7 @@ class _PatientConsultationChatScreenState
     ));
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
+  // ── Build 
 
   @override
   Widget build(BuildContext context) {
@@ -362,9 +462,9 @@ class _PatientConsultationChatScreenState
         ],
       );
 
-  // ══════════════════════════════════════════════════════════════════════════
+  // ══════════════════════
   // LOGOUT HANDLER
-  // ══════════════════════════════════════════════════════════════════════════
+  // ═══════════════════════
 
   Future<void> _handleLogout() async {
     final confirmed = await showDialog<bool>(
@@ -408,9 +508,9 @@ class _PatientConsultationChatScreenState
     }
   }
 
-  // ══════════════════════════════════════════════════════════════════════════
+  // ══════════════════════
   // PATIENT VIEW
-  // ══════════════════════════════════════════════════════════════════════════
+  // ═════════════════════
 
   Widget _buildPatientView() {
     final c = _consultation;
@@ -425,15 +525,15 @@ class _PatientConsultationChatScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Doctor header card ──────────────────────────────────────
+            // ── Doctor header card
             _doctorHeaderCard(),
             const SizedBox(height: 16),
 
-            // ── Status banner ───────────────────────────────────────────
+            // ── Status banner 
             _statusBanner(responded),
             const SizedBox(height: 20),
 
-            // ── Emergency actions (patient only, emergency only) ─────────
+            // ── Emergency actions (patient only, emergency only) 
             if (widget.isEmergency) ...[
               Text('Emergency Actions',
                   style: GoogleFonts.poppins(
@@ -458,7 +558,7 @@ class _PatientConsultationChatScreenState
               const SizedBox(height: 20),
             ],
 
-            // ── Doctor response section ─────────────────────────────────
+            // ── Doctor response section 
             if (responded)
               _buildDoctorResponseSection(
                 doctorNotes: doctorNotes,
@@ -618,9 +718,9 @@ class _PatientConsultationChatScreenState
         ),
       );
 
-  // ══════════════════════════════════════════════════════════════════════════
+  // ════════════════════════════
   // DOCTOR VIEW
-  // ══════════════════════════════════════════════════════════════════════════
+  // ════════════════════════════
 
   Widget _buildDoctorView() {
     final c = _consultation;
@@ -644,7 +744,7 @@ class _PatientConsultationChatScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Page header ─────────────────────────────────────────────
+            // ── Page header 
             Text('Response',
                 style: GoogleFonts.poppins(
                     fontSize: 28,
@@ -656,7 +756,7 @@ class _PatientConsultationChatScreenState
                     GoogleFonts.manrope(fontSize: 13, color: Colors.white54)),
             const SizedBox(height: 24),
 
-            // ── Patient form card (expandable) ──────────────────────────
+            // ── Patient form card (expandable)
             GestureDetector(
               onTap: () => setState(() => _formExpanded = !_formExpanded),
               child: AnimatedContainer(
@@ -763,7 +863,7 @@ class _PatientConsultationChatScreenState
 
             const SizedBox(height: 24),
 
-            // ── Doctor's Response Section ────────────────────────────────
+            // ── Doctor's Response Section
             if (alreadyResponded) ...[
               _buildDoctorResponseSection(
                 doctorNotes: doctorNotes,
@@ -772,7 +872,7 @@ class _PatientConsultationChatScreenState
               const SizedBox(height: 24),
             ],
 
-            // ── Response form or already responded message ────────────────
+            // ── Response form or already responded message
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
