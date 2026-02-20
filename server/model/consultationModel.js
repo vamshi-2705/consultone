@@ -42,6 +42,16 @@ const consultSchema = new mongoose.Schema(
       type: String,
     },
 
+    // ✅ ADD encryption key for patient file
+    patientFileKey: {
+      type: String,
+    },
+
+    // ✅ ADD IV for patient file encryption
+    patientFileIv: {
+      type: String,
+    },
+
     // doctor reference
     doctor_id: {
       type: Schema.Types.ObjectId,
@@ -50,6 +60,16 @@ const consultSchema = new mongoose.Schema(
 
     // doctor uploaded prescription file
     doctorFileUrl: {
+      type: String,
+    },
+
+    // ✅ ADD encryption key for doctor file
+    doctorFileKey: {
+      type: String,
+    },
+
+    // ✅ ADD IV for doctor file encryption
+    doctorFileIv: {
       type: String,
     },
 
