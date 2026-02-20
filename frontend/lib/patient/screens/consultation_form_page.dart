@@ -339,7 +339,16 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                         icon: Icons.emergency_rounded,
                         isSelected: _isEmergency,
                         color: kEmergency,
-                        onTap: () => setState(() => _isEmergency = true),
+                        enabled: widget.fee > 0,
+                        onTap: () {
+                          if (widget.fee == 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Emergency option is disabled for doctors offering free consultations')),
+                            );
+                            return;
+                          }
+                          setState(() => _isEmergency = true);
+                        },
                       ),
                     ),
                   ],
@@ -554,6 +563,7 @@ class _TypeChip extends StatelessWidget {
   final IconData icon;
   final bool isSelected;
   final Color color;
+  final bool enabled;
   final VoidCallback onTap;
 
   const _TypeChip({
@@ -561,35 +571,43 @@ class _TypeChip extends StatelessWidget {
     required this.icon,
     required this.isSelected,
     required this.color,
+    this.enabled = true,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = !enabled
+        ? Colors.white10
+        : (isSelected ? color.withOpacity(0.2) : const Color(0xFF1A0F32));
+    final borderColor = !enabled ? Colors.white10 : (isSelected ? color : Colors.white12);
+    final iconColor = !enabled ? Colors.white30 : (isSelected ? color : Colors.white54);
+    final textColor = !enabled ? Colors.white30 : (isSelected ? color : Colors.white70);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            color: isSelected ? color.withOpacity(0.2) : const Color(0xFF1A0F32),
+            color: bgColor,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? color : Colors.white12,
+              color: borderColor,
               width: isSelected ? 2 : 1,
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: isSelected ? color : Colors.white54),
+              Icon(icon, size: 20, color: iconColor),
               const SizedBox(width: 8),
               Text(
                 label,
                 style: GoogleFonts.poppins(
-                  color: isSelected ? color : Colors.white70,
+                  color: textColor,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
