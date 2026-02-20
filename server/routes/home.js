@@ -60,14 +60,24 @@ Always add disclaimer: "This does not replace professional medical advice.Give a
 })
 
 //route to tell how many doctors and patients have login yet--------->
-router.route("/").get(checkValidPatient,async(req,res)=>{
-    const totalPatient =await Patient.estimatedDocumentCount();
-    const totalDoctor=await DoctorModel.estimatedDocumentCount();
-    // sending the notification ----->
-    const latest=await Notification.findOne.sort({createdAt:-1});
+router.route("/").get(checkValidPatient, async (req, res) => {
+    try {
+        const totalPatient = await Patient.estimatedDocumentCount();
+        const totalDoctor = await DoctorModel.estimatedDocumentCount();
 
-    return res.json({totalPatient,totalDoctor,latest});
-})
+        // get latest notification
+        const latest = await Notification
+            .findOne()
+            .sort({ createdAt: -1 })
+            .lean();
+
+        return res.json({ totalPatient, totalDoctor, latest });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Server error" });
+    }
+});
 // route to analyze the report ------->
 router.route("/analyze-Report").post(upload.single("report"),async(req,res)=>{
   if (req.file) {
