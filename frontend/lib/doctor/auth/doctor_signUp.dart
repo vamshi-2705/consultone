@@ -23,6 +23,17 @@ class _DoctorSignupScreenState
   final licenseCtrl = TextEditingController();
   final specialityCtrl = TextEditingController();
   final feesCtrl = TextEditingController();
+  bool _isSocialHelp = false;
+  bool _acceptedTnC = false;
+
+  final List<String> _specialities = [
+    'Cardiologist',
+    'Dermatologist',
+    'General Physician',
+    'Neurologist',
+    'Orthopedist',
+  ];
+  String? _selectedSpeciality;
 
   TimeOfDay? startTime;
   TimeOfDay? endTime;
@@ -91,8 +102,9 @@ class _DoctorSignupScreenState
       _showErrorDialog('Please enter your license number');
       return false;
     }
-    if (specialityCtrl.text.trim().isEmpty) {
-      _showErrorDialog('Please enter your speciality');
+    final selSpeciality = _selectedSpeciality ?? specialityCtrl.text.trim();
+    if (selSpeciality.isEmpty) {
+      _showErrorDialog('Please select your speciality');
       return false;
     }
     if (feesCtrl.text.trim().isEmpty) {
@@ -125,7 +137,7 @@ class _DoctorSignupScreenState
       password: passCtrl.text.trim(),
       phone: phoneCtrl.text.trim(),
       licenceId: licenseCtrl.text.trim(),
-      speciality: specialityCtrl.text.trim(),
+      speciality: (_selectedSpeciality ?? specialityCtrl.text.trim()),
       fees: fees,
       availTime: availTime,
     );
@@ -279,15 +291,114 @@ class _DoctorSignupScreenState
                         "License Number",
                         icon: Icons.badge_outlined,
                       ),
-                      buildField(
-                        specialityCtrl,
-                        "Speciality",
-                        icon: Icons.medical_information_outlined,
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 15),
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedSpeciality,
+                          items: _specialities
+                              .map((s) => DropdownMenuItem(
+                                    value: s,
+                                    child: Text(
+                                      s,
+                                      style: GoogleFonts.manrope(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (v) => setState(() => _selectedSpeciality = v),
+                          dropdownColor: const Color(0xFF1A0F32),
+                          decoration: InputDecoration(
+                            prefixIcon: Icon(
+                              Icons.medical_information_outlined,
+                              color: Colors.white.withOpacity(0.7),
+                            ),
+                            hintText: 'Speciality',
+                            hintStyle: GoogleFonts.manrope(
+                              color: Colors.white.withOpacity(0.45),
+                              fontSize: 13,
+                            ),
+                            filled: true,
+                            fillColor: const Color(0xFF1A0F32),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: Colors.white.withOpacity(0.18),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: Colors.white.withOpacity(0.18),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF3D40CC),
+                                width: 1.2,
+                              ),
+                            ),
+                          ),
+                          style: GoogleFonts.manrope(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
                       buildField(
                         feesCtrl,
                         "Consultation Fees",
                         icon: Icons.currency_rupee_outlined,
+                        enabled: !_isSocialHelp,
+                      ),
+
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          children: [
+                            Checkbox(
+                              value: _isSocialHelp,
+                              onChanged: (v) {
+                                setState(() {
+                                  _isSocialHelp = v ?? false;
+                                  if (_isSocialHelp) {
+                                    feesCtrl.text = '0';
+                                  }
+                                });
+                                if (_isSocialHelp) {
+                                  showDialog(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: const Text('Social Help'),
+                                      content: const Text(
+                                          'Thank you for contributing to community health. Setting fees to 0 marks this consultation as social help.'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(context),
+                                          child: const Text('OK'),
+                                        )
+                                      ],
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() {
+                                  _isSocialHelp = !_isSocialHelp;
+                                  if (_isSocialHelp) feesCtrl.text = '0';
+                                }),
+                                child: const Text(
+                                  'Offer free consultation as social help (set fees to 0)',
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
 
                       const SizedBox(height: 8),
@@ -366,6 +477,63 @@ class _DoctorSignupScreenState
 
                       const SizedBox(height: 22),
 
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          children: [
+                            Checkbox(
+                              value: _acceptedTnC,
+                              onChanged: (v) => setState(() => _acceptedTnC = v ?? false),
+                            ),
+                            Expanded(
+                              child: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    'I agree to the ',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          title: const Text('Terms & Conditions'),
+                                          content: SingleChildScrollView(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: const [
+                                                Text('Dummy Terms and Conditions'),
+                                                SizedBox(height: 8),
+                                                Text('1. You agree to provide accurate information.'),
+                                                Text('2. This is a dummy T&C for demonstration purposes.'),
+                                                Text('3. Replace this with real legal text before release.'),
+                                              ],
+                                            ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.pop(context),
+                                              child: const Text('Close'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                    child: const Text(
+                                      'Terms & Conditions',
+                                      style: TextStyle(
+                                        color: Color(0xFF3D40CC),
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
@@ -381,7 +549,7 @@ class _DoctorSignupScreenState
                             ),
                             elevation: 8,
                           ),
-                          onPressed: isLoading ? null : _handleSignup,
+                          onPressed: (isLoading || !_acceptedTnC) ? null : _handleSignup,
                           child: isLoading
                               ? const SizedBox(
                                   height: 18,
@@ -475,10 +643,12 @@ class _DoctorSignupScreenState
     String hint, {
     bool isPassword = false,
     IconData? icon,
+    bool enabled = true,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
       child: TextField(
+        enabled: enabled,
         controller: controller,
         obscureText: isPassword,
         decoration: InputDecoration(
