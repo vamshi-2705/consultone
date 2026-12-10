@@ -40,7 +40,7 @@ class _BMICalculatorState extends State<BMICalculator> {
               children: [
                 InkWell(
                   onTap: () => Navigator.pop(context),
-                  child: const Icon(FontAwesomeIcons.arrowLeft, color: Colors.white),
+                  child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
                 ),
                 const SizedBox(height: 12.0),
                 Text(
@@ -189,7 +189,7 @@ class _BMICalculatorState extends State<BMICalculator> {
 
     Color bmiColor;
     String bmiCategory;
-    IconData bmiIcon;
+    FaIconData bmiIcon;
 
     if (bmiValue < 18.5) {
       bmiColor = Colors.blue;
@@ -235,7 +235,7 @@ class _BMICalculatorState extends State<BMICalculator> {
               color: bmiColor.withOpacity(0.2),
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: FaIcon(
               bmiIcon,
               size: 40,
               color: bmiColor,

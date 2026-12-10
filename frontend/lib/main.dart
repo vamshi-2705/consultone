@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:frontend/nurse/nurse_home.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/patient/patienthome.dart';
 import 'package:frontend/patient/services/authgate.dart';
@@ -157,6 +158,8 @@ class _RoleRouterState extends State<_RoleRouter> {
     }
     if (_role == 'doctor') {
       return const DoctorHome();
+    } else if (_role == 'nurse') {
+      return const NurseHome();
     } else {
       return PatientHome();
     }

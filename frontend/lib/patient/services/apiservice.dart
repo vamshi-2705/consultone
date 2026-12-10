@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:frontend/config/app_config.dart';
 
 class ApiService {
-  static const String baseUrl = "https://team-orbital.onrender.com";
+  static String get baseUrl => AppConfig.baseUrl;
   static const Duration timeout = Duration(seconds: 30);
 
   /// Submit consultation form with optional file (multipart). [fileBytes] and [fileName] can be null if no file.
@@ -46,7 +47,10 @@ class ApiService {
         try {
           final errorData = jsonDecode(response.body) as Map<String, dynamic>;
           throw Exception(
-            errorData["error"] ?? 'Error: ${response.statusCode}',
+            errorData["error"] ??
+                errorData["msg"] ??
+                errorData["message"] ??
+                'Error: ${response.statusCode}',
           );
         } catch (e) {
           if (e is Exception) rethrow;
@@ -89,9 +93,13 @@ class ApiService {
         try {
           final errorData = jsonDecode(response.body) as Map<String, dynamic>;
           throw Exception(
-            errorData["error"] ?? 'Error: ${response.statusCode}',
+            errorData["error"] ??
+                errorData["msg"] ??
+                errorData["message"] ??
+                'Error: ${response.statusCode}',
           );
         } catch (e) {
+          if (e is Exception) rethrow;
           throw Exception('Error: ${response.statusCode} - ${response.body}');
         }
       }
@@ -126,9 +134,13 @@ class ApiService {
         try {
           final errorData = jsonDecode(response.body) as Map<String, dynamic>;
           throw Exception(
-            errorData["error"] ?? 'Error: ${response.statusCode}',
+            errorData["error"] ??
+                errorData["msg"] ??
+                errorData["message"] ??
+                'Error: ${response.statusCode}',
           );
         } catch (e) {
+          if (e is Exception) rethrow;
           throw Exception('Error: ${response.statusCode} - ${response.body}');
         }
       }
@@ -168,15 +180,63 @@ class ApiService {
         try {
           final errorData = jsonDecode(response.body) as Map<String, dynamic>;
           throw Exception(
-            errorData["error"] ?? 'Error: ${response.statusCode}',
+            errorData["error"] ??
+                errorData["msg"] ??
+                errorData["message"] ??
+                'Error: ${response.statusCode}',
           );
         } catch (e) {
+          if (e is Exception) rethrow;
           throw Exception('Error: ${response.statusCode} - ${response.body}');
         }
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       return data;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> delete(
+    String endpoint, {
+    String? token,
+  }) async {
+    try {
+      final response = await http
+          .delete(
+            Uri.parse("$baseUrl$endpoint"),
+            headers: {
+              "Content-Type": "application/json",
+              if (token != null) "Authorization": "Bearer $token",
+            },
+          )
+          .timeout(
+            timeout,
+            onTimeout: () {
+              throw Exception(
+                'Request timeout - backend may be starting up, please try again',
+              );
+            },
+          );
+
+      if (response.statusCode >= 400) {
+        try {
+          final errorData = jsonDecode(response.body) as Map<String, dynamic>;
+          throw Exception(
+            errorData["error"] ??
+                errorData["msg"] ??
+                errorData["message"] ??
+                'Error: ${response.statusCode}',
+          );
+        } catch (e) {
+          if (e is Exception) rethrow;
+          throw Exception('Error: ${response.statusCode} - ${response.body}');
+        }
+      }
+
+      if (response.body.isEmpty) return {'ok': true};
+      return jsonDecode(response.body) as Map<String, dynamic>;
     } catch (e) {
       rethrow;
     }

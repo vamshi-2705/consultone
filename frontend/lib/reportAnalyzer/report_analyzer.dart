@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:frontend/config/app_config.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ReportAnalyzer extends StatefulWidget {
@@ -31,15 +32,15 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
 
   Future<void> _pickAndUpload() async {
     if (_loading) return;
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['jpg', 'png', 'pdf'],
     );
-    if (result == null || result.files.isEmpty) return;
+    if (file == null) return;
 
-    final file = result.files.single;
-    final filePath = file.path!;
+    final fileBytes = await file.readAsBytes();
     final fileName = file.name;
+    if (!mounted) return;
 
     setState(() {
       _messages.add(_Msg(isBot: false, text: '📎 $fileName'));
@@ -50,10 +51,10 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
 
     try {
       final formData = FormData.fromMap({
-        'report': await MultipartFile.fromFile(filePath),
+        'report': MultipartFile.fromBytes(fileBytes, filename: fileName),
       });
       final res = await _dio.post(
-        'https://team-orbital.onrender.com/home/analyze-Report',
+        '${AppConfig.baseUrl}/home/analyze-Report',
         data: formData,
       );
       final resultText =

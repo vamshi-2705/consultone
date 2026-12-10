@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:frontend/config/app_config.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 
 class FcmApi {
-  // Use the production URL; this avoids emulator connection issues
-  static const String baseUrl = 'https://team-orbital.onrender.com/doctor';
+  static String get baseUrl => '${AppConfig.baseUrl}/doctor';
 
   /// Registers the FCM token for the currently logged-in doctor
   static Future<void> registerToken(String fcmToken) async {

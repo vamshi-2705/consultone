@@ -16,6 +16,9 @@ const upload = multer({
 // route for the google gemini chatbot -------->
 router.route("/gemini").post(async(req,res)=>{
     try{
+        if (!ai) {
+            return res.status(503).json({ error: "Gemini AI is not configured on the server" });
+        }
         const { prompt } = req.body;
 
          if (!prompt) {// agar prompt hi nhi diya 
@@ -79,8 +82,14 @@ router.route("/").get(checkValidPatient, async (req, res) => {
     }
 });
 // route to analyze the report ------->
-router.route("/analyze-Report").post(upload.single("report"),async(req,res)=>{
-  if (req.file) {
+router.route("/analyze-Report").post(upload.single("report"), async (req, res) => {
+  try {
+    if (!ai) {
+      return res.status(503).json({ error: "Gemini AI is not configured on the server" });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: "Report file is required" });
+    }
     const base64Image = req.file.buffer.toString("base64");
     const customMessage=`You are a professional medical report analysis assistant AI.
 
@@ -155,9 +164,10 @@ On a new line after summary, add:
     temperature: 0.2,
   },
 });
-   return res.json({result:response.text})
-       
-    }
-
+   return res.json({result:response.text});
+  } catch (err) {
+    console.error("Report analysis error:", err);
+    return res.status(500).json({ error: "Unable to analyze report right now" });
+  }
 })
 module.exports=router;

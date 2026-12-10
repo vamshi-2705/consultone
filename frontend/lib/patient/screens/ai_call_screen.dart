@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:http/http.dart' as http;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:frontend/config/app_config.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AICallScreen extends StatefulWidget {
@@ -114,7 +115,7 @@ class _AICallScreenState extends State<AICallScreen> {
       }
 
       final response = await http.post(
-        Uri.parse("https://team-orbital.onrender.com/home/gemini"),
+        Uri.parse("${AppConfig.baseUrl}/home/gemini"),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({"prompt": message}),
       ).timeout(const Duration(seconds: 30));
@@ -164,7 +165,7 @@ class _AICallScreenState extends State<AICallScreen> {
                 // Back Button
                 InkWell(
                   onTap: () => Navigator.pop(context),
-                  child: const Icon(FontAwesomeIcons.arrowLeft, color: Colors.white),
+                  child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
                 ),
                 const SizedBox(height: 20),
 

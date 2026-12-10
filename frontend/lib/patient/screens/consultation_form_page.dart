@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/config/app_config.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
@@ -56,11 +57,6 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
   int _walletBalance = 0;
   bool _walletLoading = true;
 
-  // Your Razorpay Key ID (publishable — safe in client code).
-  // Must match the RAZORPAY_KEY_ID set on your server (Render env vars).
-  // Get it from https://dashboard.razorpay.com → Settings → API Keys
-  static const String _razorpayKeyId = 'rzp_test_SIHjzOo44uZZjs'; // ← paste your key here
-
   @override
   void initState() {
     super.initState();
@@ -91,7 +87,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
       if (p != null) {
         if (mounted) setState(() {
           _patientProfile = p;
-          _walletBalance = (p['balance'] ?? 0) as int;
+          _walletBalance = ((p['balance'] ?? 0) as num).toInt();
           _walletLoading = false;
         });
       }
@@ -106,7 +102,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
       final token = await TokenStorage.getToken();
       final res = await _api.post('/payment/pay-with-wallet', {'patientId': _patientProfile!['_id'], 'fee': widget.fee}, token: token);
       if (res['success'] == true) {
-        final newBal = res['balance'] as int? ?? _walletBalance - widget.fee;
+        final newBal = (res['balance'] as num?)?.toInt() ?? _walletBalance - widget.fee;
         if (mounted) setState(() {
           _walletBalance = newBal;
           _paymentDone = true;
@@ -124,6 +120,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
     if (!mounted) return;
     // Verify payment on backend
     try {
+      final token = await TokenStorage.getToken();
       final verifyRes = await _api.post(
         '/payment/verify',
         {
@@ -131,6 +128,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
           'rzP_ID': response.paymentId ?? '',
           'rzSign': response.signature ?? '',
         },
+        token: token,
       );
       final success = verifyRes['success'] == true;
       if (mounted) {
@@ -176,14 +174,11 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
 
   Future<void> _initiatePayment() async {
     if (_isPaymentProcessing) return;
-    if (_razorpayKeyId.contains('XXXX')) {
-      _showError('Paste your Razorpay Key ID into _razorpayKeyId in consultation_form_page.dart');
-      return;
-    }
     if (mounted) setState(() => _isPaymentProcessing = true);
     try {
+      final token = await TokenStorage.getToken();
       // Step 1: Create order on backend
-      final orderRes = await _api.post('/payment', {'fees': widget.fee});
+      final orderRes = await _api.post('/payment', {'fees': widget.fee}, token: token);
       if (orderRes['success'] != true) {
         _showError(orderRes['error']?.toString() ?? 'Could not create payment order. Try again.');
         return;
@@ -195,11 +190,19 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
         _showError('No order ID from server. Raw: ${orderRes.toString()}');
         return;
       }
+      final serverKey = (orderRes['key_id'] as String?)?.trim();
+      final resolvedKey = (serverKey != null && serverKey.isNotEmpty)
+          ? serverKey
+          : AppConfig.razorpayKeyId;
+      if (resolvedKey.isEmpty) {
+        _showError('Razorpay Key ID is not configured on the server.');
+        return;
+      }
       _orderId = orderId;
 
       // Step 2: Open Razorpay checkout
       final options = <String, dynamic>{
-        'key': _razorpayKeyId,
+        'key': resolvedKey,
         'order_id': orderId,
         'name': 'BitByBit Health',
         'description': 'Consultation with ${widget.doctorName} (${widget.doctorSpeciality})',
@@ -219,17 +222,16 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
-    if (file.bytes == null) return;
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
     setState(() {
       _pickedFileName = file.name;
-      _pickedFileBytes = file.bytes;
+      _pickedFileBytes = bytes;
     });
   }
 

@@ -113,30 +113,67 @@ class _DochistoryState extends State<Dochistory>
     setState(() => _loading = true);
     try {
       final token = await TokenStorage.getToken();
-      final res = await ApiService().get('/doctor/history', token: token);
-
-      List<dynamic> raw;
-      if (res is List) {
-        raw = res;
-      } else if (res is Map && res['cases'] is List) {
-        raw = res['cases'];
-      } else if (res is Map) {
-        // Some backends return { doctor: {...}, cases: [...] }
-        raw = res.values.where((v) => v is List).cast<List>().fold<List<dynamic>>([], (p, e) => p..addAll(e));
-      } else {
-        raw = [];
+      if (token == null || token.isEmpty) {
+        if (mounted) setState(() => _loading = false);
+        return;
       }
+
+      final results = await Future.wait([
+        ApiService().get('/doctor/history', token: token),
+        ApiService().get('/doctor/cases/normal', token: token),
+        ApiService().get('/doctor/cases/emergency', token: token),
+      ]);
+
+      final List<dynamic> raw = [];
+      for (final res in results) {
+        if (res is List) {
+          raw.addAll(res);
+        } else if (res is Map && res['cases'] is List) {
+          raw.addAll(res['cases'] as List<dynamic>);
+        }
+      }
+
+      if (!mounted) return;
 
       final parsed = raw.map<CaseModel>((c) {
         final id = c['_id']?.toString() ?? c['id']?.toString() ?? 'unknown';
-        final patient = (c['patient_id'] is Map) ? (c['patient_id']['name'] ?? 'Patient') : (c['patient_id']?.toString() ?? 'Patient');
-        final diagnosis = (c['doctorNotes'] ?? c['Problem'] ?? c['diagnosis'] ?? '').toString();
-        final created = c['createdAt']?.toString() ?? c['created_at']?.toString() ?? DateTime.now().toIso8601String();
-        DateTime dt = DateTime.tryParse(created) ?? DateTime.now();
-        final date = '${dt.day.toString().padLeft(2,'0')} ${_monthName(dt.month)} ${dt.year}';
+        final fullName = (c['full_name'] ?? '').toString().trim();
+        final patient = fullName.isNotEmpty
+            ? fullName
+            : ((c['patient_id'] is Map)
+                ? (c['patient_id']['name'] ?? 'Patient').toString()
+                : 'Patient');
+
+        final textResp = (c['doctorTextResponse'] ?? '').toString().trim();
+        final notes = (c['doctorNotes'] ?? '').toString().trim();
+        final prob = (c['Problem'] ?? '').toString().trim();
+        final diag = (c['diagnosis'] ?? '').toString().trim();
+        final diagnosis = textResp.isNotEmpty
+            ? textResp
+            : (notes.isNotEmpty
+                ? notes
+                : (prob.isNotEmpty ? prob : diag));
+
+        final created = c['updatedAt']?.toString() ??
+            c['createdAt']?.toString() ??
+            DateTime.now().toIso8601String();
+        final dt = (DateTime.tryParse(created) ?? DateTime.now()).toLocal();
+        final date =
+            '${dt.day.toString().padLeft(2, '0')} ${_monthName(dt.month)} ${dt.year}';
         final time = TimeOfDay.fromDateTime(dt).format(context);
-        final type = (c['type']?.toString() ?? '').toLowerCase() == 'emergency' ? CaseType.emergency : CaseType.normal;
-        final status = (c['status']?.toString() ?? 'Unresolved');
+        final type = (c['type']?.toString() ?? '').toLowerCase() == 'emergency'
+            ? CaseType.emergency
+            : CaseType.normal;
+
+        final rawStatus = (c['status']?.toString() ?? '').toLowerCase();
+        String status;
+        if (rawStatus == 'responded' || rawStatus == 'resolved') {
+          status = 'Resolved';
+        } else if (rawStatus == 'cancelled') {
+          status = 'Cancelled';
+        } else {
+          status = 'Unresolved';
+        }
 
         return CaseModel(
           consultationId: id,

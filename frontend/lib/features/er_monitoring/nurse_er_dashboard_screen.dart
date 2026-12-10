@@ -1,0 +1,707 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:frontend/features/er_monitoring/er_api_service.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class NurseErDashboardScreen extends StatefulWidget {
+  final bool isDoctor;
+  const NurseErDashboardScreen({super.key, this.isDoctor = false});
+
+  @override
+  State<NurseErDashboardScreen> createState() => _NurseErDashboardScreenState();
+}
+
+class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
+  static const Color _bg = Color(0xFF0F0024);
+  static const Color _primary = Color(0xFF1D1F8C);
+  static const Color _card = Color(0xFF1A0F32);
+
+  final ErApiService _api = ErApiService();
+  List<Map<String, dynamic>> _patients = [];
+  List<Map<String, dynamic>> _alerts = [];
+  Map<String, dynamic> _stats = {};
+  bool _loading = true;
+  String? _error;
+  Timer? _pollTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboard();
+    _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) _loadDashboard(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadDashboard({bool silent = false}) async {
+    if (!silent && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final data = await _api.getDashboard();
+      if (!mounted) return;
+      setState(() {
+        _patients = (data['patients'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _alerts = (data['alerts'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _stats = Map<String, dynamic>.from(data['stats'] as Map? ?? {});
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    }
+  }
+
+  Color _sevColor(String sev) {
+    switch (sev.toLowerCase()) {
+      case 'critical':
+        return const Color(0xFFFF4C6A);
+      case 'high':
+        return Colors.orange;
+      case 'medium':
+        return const Color(0xFF3D40CC);
+      case 'low':
+        return const Color(0xFF00D4AA);
+      default:
+        return Colors.grey;
+    }
+  }
+
+  Future<void> _showHandover() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final summary = await _api.getShiftHandover();
+      if (!mounted) return;
+      Navigator.pop(context);
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: _card,
+          title: Text('Shift Handover Summary',
+              style: GoogleFonts.poppins(color: Colors.white, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: Text(summary,
+                style:
+                    GoogleFonts.manrope(color: Colors.white70, fontSize: 13)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Handover failed: $e')));
+    }
+  }
+
+  Future<void> _showQr() async {
+    try {
+      final res = await _api.getHospitalQr();
+      final dataUrl = (res['qrDataUrl'] ?? '').toString();
+      final portalUrl = (res['portalUrl'] ?? '').toString();
+      final base64Str = dataUrl.contains(',') ? dataUrl.split(',').last : '';
+      final bytes = base64Str.isNotEmpty ? base64Decode(base64Str) : null;
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: _card,
+          title: Text('ER Check-In QR',
+              style: GoogleFonts.poppins(color: Colors.white, fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (bytes != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(bytes, width: 220, height: 220),
+                ),
+              const SizedBox(height: 10),
+              SelectableText(
+                portalUrl,
+                style: GoogleFonts.manrope(
+                    color: const Color(0xFF00D4AA), fontSize: 11),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('QR error: $e')));
+    }
+  }
+
+  Future<void> _openReviewDialog(Map<String, dynamic> alert) async {
+    final alertId = alert['_id'].toString();
+    final notesCtrl = TextEditingController();
+    String selectedAction = 'acknowledge';
+    String? selectedDoctorId;
+    List<Map<String, dynamic>> doctors = [];
+    try {
+      doctors = await _api.getVerifiedDoctors();
+      if (doctors.isNotEmpty) {
+        selectedDoctorId = doctors.first['_id'].toString();
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          backgroundColor: _card,
+          title: Text(
+            'Clinician Review Alert',
+            style: GoogleFonts.poppins(color: Colors.white, fontSize: 16),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (alert['message'] ?? '').toString(),
+                  style: GoogleFonts.manrope(
+                      color: const Color(0xFFFF4C6A), fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedAction,
+                  dropdownColor: _card,
+                  style: GoogleFonts.manrope(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Action',
+                    filled: true,
+                    fillColor: Color(0xFF0C0B16),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'acknowledge', child: Text('Acknowledge')),
+                    DropdownMenuItem(
+                        value: 'escalate_to_doctor',
+                        child: Text('Escalate to Doctor')),
+                    DropdownMenuItem(value: 'resolve', child: Text('Resolve')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setS(() => selectedAction = v);
+                  },
+                ),
+                if (selectedAction == 'escalate_to_doctor' &&
+                    doctors.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedDoctorId,
+                    dropdownColor: _card,
+                    style: GoogleFonts.manrope(color: Colors.white),
+                    decoration: const InputDecoration(
+                      labelText: 'Assign Doctor',
+                      filled: true,
+                      fillColor: Color(0xFF0C0B16),
+                    ),
+                    items: doctors
+                        .map((d) => DropdownMenuItem<String>(
+                              value: d['_id'].toString(),
+                              child: Text(
+                                '${d['name']} (${d['speciality']})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setS(() => selectedDoctorId = v),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: notesCtrl,
+                  maxLines: 2,
+                  style: GoogleFonts.manrope(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Clinician Review Notes',
+                    filled: true,
+                    fillColor: Color(0xFF0C0B16),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _primary),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                try {
+                  await _api.reviewAlert(
+                    alertId: alertId,
+                    action: selectedAction,
+                    reviewNotes: notesCtrl.text.trim(),
+                    doctorId: selectedAction == 'escalate_to_doctor'
+                        ? selectedDoctorId
+                        : null,
+                  );
+                  await _loadDashboard();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Alert review saved')),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Review failed: $e')),
+                  );
+                }
+              },
+              child:
+                  const Text('Submit', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPatientDetail(Map<String, dynamic> session) async {
+    final sessionId = session['_id'].toString();
+    final notesCtrl =
+        TextEditingController(text: (session['nurse_notes'] ?? '').toString());
+    List<Map<String, dynamic>> messages = [];
+    try {
+      messages = await _api.getPatientMessages(sessionId);
+    } catch (_) {}
+
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.78,
+        maxChildSize: 0.95,
+        builder: (_, scrollCtrl) => ListView(
+          controller: scrollCtrl,
+          padding: const EdgeInsets.all(18),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${session['patient_name'] ?? 'Guest'} (${session['checkInCode'] ?? ''})',
+                    style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Chip(
+                  backgroundColor: _sevColor(
+                          (session['severity'] ?? 'pending').toString())
+                      .withValues(alpha: 0.25),
+                  label: Text(
+                    (session['severity'] ?? 'pending')
+                        .toString()
+                        .toUpperCase(),
+                    style: TextStyle(
+                      color: _sevColor(
+                          (session['severity'] ?? 'pending').toString()),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (session['triage'] is Map) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Complaint: ${session['triage']['main_complaint'] ?? 'N/A'} | Pain: ${session['triage']['pain_level'] ?? 'N/A'}/10',
+                style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    await _api.triggerWatcherCheckin(sessionId);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadDashboard();
+                  },
+                  icon: const Icon(Icons.health_and_safety, size: 16),
+                  label: const Text('Send Check-In'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    await _api.callPatientToDesk(sessionId);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadDashboard();
+                  },
+                  icon: const Icon(Icons.campaign, size: 16),
+                  label: const Text('Call to Desk'),
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00D4AA)),
+                  onPressed: () async {
+                    await _api.markSeen(sessionId);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadDashboard();
+                  },
+                  icon: const Icon(Icons.check, size: 16, color: Colors.black),
+                  label: const Text('Mark Seen',
+                      style: TextStyle(color: Colors.black)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await _api.dischargePatient(sessionId);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadDashboard();
+                  },
+                  icon: const Icon(Icons.exit_to_app, size: 16),
+                  label: const Text('Discharge'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: notesCtrl,
+              maxLines: 2,
+              style: GoogleFonts.manrope(color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'Clinician / Nurse Notes',
+                labelStyle: GoogleFonts.manrope(color: Colors.white60),
+                filled: true,
+                fillColor: const Color(0xFF0C0B16),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.save, color: Color(0xFF00D4AA)),
+                  onPressed: () async {
+                    await _api.saveNurseNotes(sessionId, notesCtrl.text.trim());
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Notes saved')));
+                    _loadDashboard(silent: true);
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Triage & Monitoring Chat (${messages.length})',
+              style: GoogleFonts.poppins(
+                  color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            ...messages.map((m) {
+              final isUser = m['role'] == 'user';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isUser
+                      ? const Color(0xFF1D1F8C).withValues(alpha: 0.45)
+                      : const Color(0xFF0C0B16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${(m['role'] ?? '').toString().toUpperCase()} • ${(m['agent'] ?? '').toString()}',
+                          style: GoogleFonts.oswald(
+                              color: Colors.white54, fontSize: 10),
+                        ),
+                        if (isUser)
+                          InkWell(
+                            onTap: () async {
+                              final tr = await _api.translateText(
+                                  (m['content'] ?? '').toString(), 'en');
+                              if (!mounted) return;
+                              showDialog(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  backgroundColor: _card,
+                                  title: const Text('English Translation',
+                                      style: TextStyle(color: Colors.white)),
+                                  content: Text(tr,
+                                      style: const TextStyle(
+                                          color: Colors.white70)),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () => Navigator.pop(c),
+                                        child: const Text('OK'))
+                                  ],
+                                ),
+                              );
+                            },
+                            child: Text('Translate EN',
+                                style: GoogleFonts.manrope(
+                                    color: const Color(0xFF00D4AA),
+                                    fontSize: 11)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text((m['content'] ?? '').toString(),
+                        style: GoogleFonts.manrope(
+                            color: Colors.white, fontSize: 13)),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _primary,
+        title: Text(
+          widget.isDoctor ? 'ER Escalations & Queue' : 'ER Nurse Dashboard',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 17),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Shift Handover Summary',
+            onPressed: _showHandover,
+            icon: const Icon(Icons.summarize_outlined),
+          ),
+          IconButton(
+            tooltip: 'Hospital QR Portal',
+            onPressed: _showQr,
+            icon: const Icon(Icons.qr_code_2),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _loadDashboard,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Text(_error!,
+                      style: GoogleFonts.manrope(color: Colors.redAccent)),
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadDashboard,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Row(
+                        children: [
+                          _statBox('Waiting',
+                              (_stats['waiting'] ?? 0).toString(), Colors.blue),
+                          const SizedBox(width: 8),
+                          _statBox(
+                              'Critical',
+                              (_stats['critical'] ?? 0).toString(),
+                              const Color(0xFFFF4C6A)),
+                          const SizedBox(width: 8),
+                          _statBox('Seen Today',
+                              (_stats['seenToday'] ?? 0).toString(),
+                              const Color(0xFF00D4AA)),
+                        ],
+                      ),
+                      if (_alerts.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          'Clinician-Reviewed Escalation Alerts (${_alerts.length})',
+                          style: GoogleFonts.poppins(
+                            color: const Color(0xFFFF4C6A),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ..._alerts.map((a) => Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF4C6A)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                    color: const Color(0xFFFF4C6A)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${(a['alert_type'] ?? 'ALERT').toString().toUpperCase()} • ${(a['review_status'] ?? 'pending_review').toString().toUpperCase()}',
+                                    style: GoogleFonts.oswald(
+                                      color: const Color(0xFFFF4C6A),
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    (a['message'] ?? '').toString(),
+                                    style: GoogleFonts.manrope(
+                                        color: Colors.white, fontSize: 13),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFFF4C6A),
+                                      ),
+                                      onPressed: () => _openReviewDialog(a),
+                                      child: const Text('Review / Escalate',
+                                          style:
+                                              TextStyle(color: Colors.white)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )),
+                      ],
+                      const SizedBox(height: 16),
+                      Text(
+                        'Waiting Queue (${_patients.length})',
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_patients.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: _card,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'No patients waiting in ER queue',
+                              style: GoogleFonts.manrope(color: Colors.white54),
+                            ),
+                          ),
+                        )
+                      else
+                        ..._patients.map((p) {
+                          final sev = (p['severity'] ?? 'pending').toString();
+                          final color = _sevColor(sev);
+                          final triage = p['triage'] as Map<String, dynamic>?;
+                          return Card(
+                            color: _card,
+                            margin: const EdgeInsets.only(bottom: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(color: color.withValues(alpha: 0.5)),
+                            ),
+                            child: ListTile(
+                              onTap: () => _openPatientDetail(p),
+                              leading: CircleAvatar(
+                                backgroundColor: color.withValues(alpha: 0.2),
+                                child: Text(
+                                  '#${p['queue_position'] ?? '-'}',
+                                  style: GoogleFonts.poppins(
+                                      color: color,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              title: Text(
+                                '${p['patient_name'] ?? 'Guest'} • ${p['checkInCode'] ?? ''}',
+                                style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                '${sev.toUpperCase()} (${p['severity_score'] ?? 0}/100) • ${triage?['main_complaint'] ?? 'Triage in progress'}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.manrope(
+                                    color: Colors.white70, fontSize: 12),
+                              ),
+                              trailing: const Icon(Icons.chevron_right,
+                                  color: Colors.white54),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+    );
+  }
+
+  Widget _statBox(String label, String val, Color c) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        decoration: BoxDecoration(
+          color: _card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          children: [
+            Text(val,
+                style: GoogleFonts.poppins(
+                    color: c, fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(label,
+                style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+}

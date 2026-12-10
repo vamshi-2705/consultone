@@ -1,12 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
+import 'package:frontend/config/app_config.dart';
 
 final newsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   final dio = Dio();
 
   try {
     final response = await dio.get(
-      'https://team-orbital.onrender.com/news',
+      '${AppConfig.baseUrl}/news',
       options: Options(receiveTimeout: const Duration(seconds: 15)),
     );
 

@@ -6,6 +6,29 @@ const { DoctorModel } = require("../model/doctorModel");
 const Patient = require("../model/patientModel");
 const patientIssue=require("../model/patientIssueModel");
 const Notification=require("../model/notificationModel.js")
+const AuditLog = require("../model/auditLogModel.js");
+
+// Protect admin routes with HTTP Basic Auth whenever ADMIN_PASSWORD is configured
+router.use((req, res, next) => {
+    const expectedPass = process.env.ADMIN_PASSWORD;
+    if (!expectedPass) {
+        return next();
+    }
+    const expectedUser = process.env.ADMIN_USERNAME || "admin";
+    const authHeader = req.headers.authorization || "";
+    if (authHeader.startsWith("Basic ")) {
+        const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
+        const sepIdx = decoded.indexOf(":");
+        const user = sepIdx >= 0 ? decoded.slice(0, sepIdx) : "";
+        const pass = sepIdx >= 0 ? decoded.slice(sepIdx + 1) : "";
+        if (user === expectedUser && pass === expectedPass) {
+            return next();
+        }
+    }
+    res.setHeader("WWW-Authenticate", 'Basic realm="ConsultOne Admin"');
+    return res.status(401).send("Admin authentication required");
+});
+
 router.route("/").get(async(req,res)=>{
     const totalDoctors = await DoctorModel.countDocuments();
   const totalPatients = await Patient.countDocuments();
@@ -93,6 +116,18 @@ router.get("/notification", async (req, res) => {
 
     res.render("adminNotification");
 
+});
+
+// Audit logs JSON endpoint for administrative oversight
+router.get("/audit-logs", async (req, res) => {
+    try {
+        const limit = Math.min(Number(req.query.limit) || 50, 200);
+        const logs = await AuditLog.find().sort({ createdAt: -1 }).limit(limit).lean();
+        res.json({ logs });
+    } catch (error) {
+        console.error("Audit logs fetch error:", error);
+        res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
 });
 
 

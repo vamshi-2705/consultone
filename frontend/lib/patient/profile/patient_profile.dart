@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/config/app_config.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -24,7 +25,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
   String? _error;
   late final Razorpay _razorpay;
   String? _currentOrderId;
-  static const String _razorpayKeyId = 'rzp_test_SIHjzOo44uZZjs';
+  String? _activeRazorpayKeyId;
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
   void _handlePaymentSuccess(PaymentSuccessResponse response) async {
     try {
       if (_currentOrderId == null) return;
+      final token = await TokenStorage.getToken();
       // Verify and credit wallet
       final verifyRes = await _api.post('/payment/verify', {
         'rzO_ID': _currentOrderId ?? '',
@@ -52,7 +54,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
         'rzSign': response.signature ?? '',
         'patientId': _profile?['_id'],
         'amount': int.tryParse(_topUpAmount?.toString() ?? '0') ?? 0,
-      });
+      }, token: token);
       if (verifyRes['success'] == true) {
         // refresh profile to reflect new balance
         await _loadProfile();
@@ -149,10 +151,18 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
       final order = orderRes['order'] as Map<String, dynamic>?;
       final orderId = order?['id'] as String?;
       if (orderId == null) throw Exception('No order id');
+      final keyId = (orderRes['key_id'] as String?)?.trim();
+      final resolvedKey = (keyId != null && keyId.isNotEmpty)
+          ? keyId
+          : AppConfig.razorpayKeyId;
+      if (resolvedKey.isEmpty) {
+        throw Exception('Razorpay Key ID is not configured on server');
+      }
       _currentOrderId = orderId;
+      _activeRazorpayKeyId = resolvedKey;
       _topUpAmount = amount;
       final options = {
-        'key': _razorpayKeyId,
+        'key': _activeRazorpayKeyId,
         'order_id': orderId,
         'name': 'BitByBit Health',
         'description': 'Wallet Top-up',

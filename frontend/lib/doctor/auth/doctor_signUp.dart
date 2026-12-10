@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_model.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
-import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:frontend/patient/screens/login_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class DoctorSignupScreen extends ConsumerStatefulWidget {
@@ -22,6 +22,7 @@ class _DoctorSignupScreenState
   final phoneCtrl = TextEditingController();
   final licenseCtrl = TextEditingController();
   final specialityCtrl = TextEditingController();
+  final experienceCtrl = TextEditingController();
   final feesCtrl = TextEditingController();
   bool _isSocialHelp = false;
   bool _acceptedTnC = false;
@@ -90,8 +91,13 @@ class _DoctorSignupScreenState
       _showErrorDialog('Please enter a valid email address');
       return false;
     }
-    if (passCtrl.text.length < 6) {
-      _showErrorDialog('Password must be at least 6 characters');
+    final pass = passCtrl.text;
+    if (pass.length < 8 ||
+        !RegExp(r'[A-Z]').hasMatch(pass) ||
+        !RegExp(r'[0-9]').hasMatch(pass) ||
+        !RegExp(r'[^A-Za-z0-9]').hasMatch(pass)) {
+      _showErrorDialog(
+          'Password must be at least 8 characters with 1 uppercase letter, 1 number, and 1 special character');
       return false;
     }
     if (phoneCtrl.text.trim().isEmpty) {
@@ -100,6 +106,10 @@ class _DoctorSignupScreenState
     }
     if (licenseCtrl.text.trim().isEmpty) {
       _showErrorDialog('Please enter your license number');
+      return false;
+    }
+    if (experienceCtrl.text.trim().isEmpty) {
+      _showErrorDialog('Please enter your years of experience');
       return false;
     }
     final selSpeciality = _selectedSpeciality ?? specialityCtrl.text.trim();
@@ -138,6 +148,7 @@ class _DoctorSignupScreenState
       phone: phoneCtrl.text.trim(),
       licenceId: licenseCtrl.text.trim(),
       speciality: (_selectedSpeciality ?? specialityCtrl.text.trim()),
+      experience: experienceCtrl.text.trim(),
       fees: fees,
       availTime: availTime,
     );
@@ -148,9 +159,30 @@ class _DoctorSignupScreenState
 
     if (mounted) {
       if (result['success'] == true) {
+        await showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF1A0F32),
+            title: Text(
+              'Signup Successful',
+              style: GoogleFonts.poppins(color: Colors.white),
+            ),
+            content: Text(
+              'Your doctor account has been created and is pending admin verification. Please sign in after verification.',
+              style: GoogleFonts.manrope(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const DoctorHome()),
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
         );
       } else {
         _showErrorDialog(result['message'] ?? 'Signup failed');
@@ -346,6 +378,11 @@ class _DoctorSignupScreenState
                             fontSize: 13,
                           ),
                         ),
+                      ),
+                      buildField(
+                        experienceCtrl,
+                        "Experience (e.g. 5 years)",
+                        icon: Icons.work_history_outlined,
                       ),
                       buildField(
                         feesCtrl,
@@ -590,15 +627,9 @@ class _DoctorSignupScreenState
                       ),
                       TextButton(
                         onPressed: () {
-                          // TODO: Navigate to login screen when available
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Login screen will be available soon',
-                                style: GoogleFonts.manrope(),
-                              ),
-                              backgroundColor: const Color(0xFF3D40CC),
-                            ),
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(builder: (_) => const LoginScreen()),
                           );
                         },
                         style: TextButton.styleFrom(
@@ -634,6 +665,7 @@ class _DoctorSignupScreenState
     phoneCtrl.dispose();
     licenseCtrl.dispose();
     specialityCtrl.dispose();
+    experienceCtrl.dispose();
     feesCtrl.dispose();
     super.dispose();
   }

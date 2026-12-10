@@ -2,11 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
-
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:frontend/patient/providers/auth_provider.dart';
 import 'package:frontend/patient/services/authgate.dart';
 import 'package:frontend/patient/patienthome.dart';
 
@@ -55,9 +50,10 @@ class _SignupFormState extends ConsumerState<_SignupForm> {
 
     final auth = ref.read(authProvider.notifier);
     final success = await auth.signUp(data, false);
+    if (!mounted) return;
 
-    final state = ref.read(authProvider);
     if (!success) {
+      final state = ref.read(authProvider);
       final error = state.error ?? 'Signup failed';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     }

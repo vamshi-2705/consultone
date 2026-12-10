@@ -78,7 +78,7 @@ class _PatientCase {
       doctorName: doctorName ?? '',
       doctorSpeciality: doctorSpeciality ?? '',
       problem: (m['Problem'] ?? '').toString(),
-      doctorNotes: (m['doctorNotes'] ?? '').toString(),
+      doctorNotes: (m['doctorTextResponse'] ?? m['doctorNotes'] ?? '').toString(),
       patientFileUrl: (m['patientFileUrl'] ?? '').toString(),
       doctorFileUrl: (m['doctorFileUrl'] ?? '').toString(),
       email: (m['email'] ?? '').toString(),

@@ -18,6 +18,21 @@ const EXOTEL_CONFIG = {
  * @returns {Promise<Object>} { maskedNumber, sessionId }
  */
 const generateMaskedNumber = async (agentPhone, customerPhone, callerId = null) => {
+    const virtualNumber = callerId || process.env.EXOTEL_VIRTUAL_NUMBER || '08045889186';
+    const isConfigured =
+        process.env.EXOTEL_API_KEY &&
+        process.env.EXOTEL_API_TOKEN &&
+        process.env.EXOTEL_ACCOUNT_SID;
+
+    if (!isConfigured) {
+        return {
+            maskedNumber: virtualNumber,
+            sessionId: null,
+            success: false,
+            error: 'Exotel credentials not configured; using fallback virtual number',
+        };
+    }
+
     try {
         const endpoint = `${EXOTEL_CONFIG.BASE_URL}/accounts/${EXOTEL_CONFIG.ACCOUNT_SID}/virtual_numbers/map`;
 

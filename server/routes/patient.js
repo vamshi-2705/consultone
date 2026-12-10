@@ -1,7 +1,8 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const Patient = require("../model/patientModel");
-const { createPatientToken, checkValidPatient } = require("../services/patientAuth.js")
+const Notification = require("../model/notificationModel");
+const { createPatientToken, checkValidPatient } = require("../services/patientAuth.js");
 const { DoctorModel } = require("../model/doctorModel.js")
 const Consultation = require("../model/consultationModel")
 const patientIssue = require("../model/patientIssueModel");
@@ -49,76 +50,92 @@ const uploadToCloudinary = (buffer, folder) => {
 
 // signup of patient ---------->
 router.route("/signup").post(async (req, res) => {
-    const { name, email, password, phoneNo } = req.body;
+    try {
+        const { name, email, password, phoneNo } = req.body;
 
-    if (!name || !email || !password || !phoneNo) {
-        return res.status(400).json({ error: "fill all the fields" })
+        if (!name || !email || !password || !phoneNo) {
+            return res.status(400).json({ error: "fill all the fields" });
+        }
+        const user = await Patient.findOne({ email });
+        if (user) {
+            return res.status(400).json({ error: "user already exist" });
+        }
+        const hashedpassword = await bcrypt.hash(password, 10);
+
+        const newPatient = await Patient.create({
+            name,
+            email,
+            password: hashedpassword,
+            phoneNo,
+        });
+        const token = createPatientToken(newPatient);
+        return res.status(201).json({ token, role: "patient" });
+    } catch (error) {
+        console.error("Patient signup error:", error);
+        return res.status(500).json({ error: "Signup failed" });
     }
-    const user = await Patient.findOne({ email });
-    if (user) {
-        return res.status(400).json({ error: "user already exist" })
-    }
-    /// password hashing
-    const hashedpassword = await bcrypt.hash(password, 10);
-    /// new patient create
-
-    const newPatient = await Patient.create({
-        name,
-        email,
-        password: hashedpassword,
-        phoneNo,
-
-    })
-    const token = createPatientToken(newPatient);
-    return res.status(201).json({ token: token });
-})
+});
 // patient login -------->
 router.route("/login").post(async (req, res) => {
-    const { email, password } = req.body;
-    const patient = await Patient.findOne({ email });
-    if (!patient) {
-        return res.json({ error: "enter correct email" })
+    try {
+        const { email, password } = req.body;
+        if (!email || !password) {
+            return res.status(400).json({ error: "Email and password are required" });
+        }
+        const patient = await Patient.findOne({ email });
+        if (!patient) {
+            return res.status(401).json({ error: "Invalid email or password" });
+        }
+        const match = await bcrypt.compare(password, patient.password);
+        if (!match) {
+            return res.status(401).json({ error: "Invalid email or password" });
+        }
+        const token = createPatientToken(patient);
+        return res.status(200).json({ token, role: "patient" });
+    } catch (error) {
+        console.error("Patient login error:", error);
+        return res.status(500).json({ error: "Login failed" });
     }
-    const match = await bcrypt.compare(password, patient.password);
-    if (!match) {
-        return res.json({ error: "invalid password" });
-    }
-    const token = createPatientToken(patient);
-    return res.status(200).json({ token: token });
-
-})
+});
 // route for the consulation form -------->
 //formsubmit by patient---------->
 router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm"), async (req, res) => {
-    const { full_name, email, age, gender, contactNo, Problem, life_style, type } = req.body;
-    const doctor_id = req.params.doc_id;
-    if (!doctor_id) {
-        return res.json({ error: "doctor id not given" })
-    }
-    const patient_id = req.patient.id;
+    try {
+        const { full_name, age, gender, contactNo, Problem, life_style, type } = req.body;
+        const doctor_id = req.params.doc_id;
+        if (!doctor_id) {
+            return res.status(400).json({ error: "doctor id not given" });
+        }
+        const patient_id = req.patient.id;
 
-    //------cloudinary code below ------------//
-    let patientFileUrl;
-    if (req.file) {// cloudResult is js object contain many key value 
-        const cloudResult = await uploadToCloudinary(req.file.buffer, "patient_uploads");
-        patientFileUrl = cloudResult.secure_url;
+        //------cloudinary code below ------------//
+        let patientFileUrl;
+        if (req.file) {
+            if (!cloudinary.isCloudinaryConfigured) {
+                return res.status(503).json({ error: "File upload service (Cloudinary) is not configured" });
+            }
+            const cloudResult = await uploadToCloudinary(req.file.buffer, "patient_uploads");
+            patientFileUrl = cloudResult.secure_url;
+        }
+        //---------------------------------------//
+        const con = await Consultation.create({
+            full_name,
+            age,
+            gender,
+            contactNo,
+            type,
+            Problem,
+            life_style,
+            patient_id,
+            doctor_id,
+            patientFileUrl,
+        });
+        return res.status(200).json({ consultation: con });
+    } catch (error) {
+        console.error("Form submission error:", error);
+        return res.status(500).json({ error: "Failed to submit consultation form" });
     }
-    //---------------------------------------//
-    const con = await Consultation.create({
-        full_name,
-        email: email || "",
-        age,
-        gender,
-        contactNo,
-        type,
-        Problem,
-        life_style,
-        patient_id,
-        doctor_id,
-        patientFileUrl,
-    })
-    return res.status(200).json({ consultation: con })
-})
+});
 // route for the user to see unresolved form ----------->
 router.route("/unresolved").get(checkValidPatient, async (req, res) => {
 
@@ -160,9 +177,10 @@ router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, 
             });
         }
 
-        // Get doctor's phone number
+        // Get doctor's and patient's phone numbers
         const doctorPhone = consultation.doctor_id?.phone;
-        const patientPhone = req.patient?.phoneNo;
+        const patientRecord = await Patient.findById(patient_id).select("phoneNo");
+        const patientPhone = patientRecord?.phoneNo;
 
         if (!doctorPhone) {
             return res.json({
@@ -213,6 +231,35 @@ router.route("/edit").post(checkValidPatient, async (req, res) => {
 })
 // route to get doctors by speciality -------->
 
+// route to fetch admin notifications for patients -------->
+router.route("/notifications").get(checkValidPatient, async (req, res) => {
+    try {
+        const notifications = await Notification.find().sort({ createdAt: -1 }).lean();
+        return res.json({ notifications });
+    } catch (error) {
+        console.error("Error fetching notifications:", error);
+        return res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+});
+
+// Save FCM token for patient
+router.post("/fcm", checkValidPatient, async (req, res) => {
+    try {
+        const { fcmToken } = req.body;
+        const patientId = req.patient.id;
+
+        if (!fcmToken) {
+            return res.status(400).json({ error: "fcmToken is required" });
+        }
+
+        await Patient.findByIdAndUpdate(patientId, { fcmToken });
+        return res.json({ success: true, msg: "FCM token saved successfully" });
+    } catch (error) {
+        console.error("Error saving patient FCM token:", error);
+        return res.status(500).json({ error: "Failed to save FCM token" });
+    }
+});
+
 // route to get the patient issue
 router.route("/problem").post(checkValidPatient, async (req, res) => {
     const { name, registrationID, problem } = req.body;
@@ -224,7 +271,7 @@ router.route("/problem").post(checkValidPatient, async (req, res) => {
 router.route("/:speciality").get(checkValidPatient, async (req, res) => {
     try {
         const speciality = req.params.speciality;
-        const docs = await DoctorModel.find({ speciality });
+        const docs = await DoctorModel.find({ speciality }).select("-password -fcmToken");
         return res.json({ Doclist: docs });
     } catch (e) {
         console.error('Error fetching doctors by speciality:', e);
@@ -236,10 +283,15 @@ router.route("/:speciality").get(checkValidPatient, async (req, res) => {
 router.route("/request-video-call").post(checkValidPatient, async (req, res) => {
     try {
         const { doctorId, consultationId } = req.body;
-        const patientName = req.patient.name || "A Patient"; // Using info from token/db
+        const patientDoc = await Patient.findById(req.patient.id).select("name");
+        const patientName = patientDoc?.name || "A Patient";
 
         if (!doctorId || !consultationId) {
             return res.status(400).json({ error: "Doctor ID and Consultation ID are required" });
+        }
+
+        if (!admin.apps || admin.apps.length === 0) {
+            return res.status(503).json({ error: "Push notification service (Firebase) is not configured on the server." });
         }
 
         const doctor = await DoctorModel.findById(doctorId);

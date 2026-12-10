@@ -3,10 +3,11 @@ class DoctorSignupModel {
   final String email;
   final String password;
   final String phone;
-  final String licenceId;  // Changed from licenseNumber
+  final String licenceId;
   final String speciality;
-  final double fees;  // Changed to double (number)
-  final String availTime;  // Combined availability time
+  final String experience;
+  final double fees;
+  final String availTime;
 
   DoctorSignupModel({
     required this.name,
@@ -15,6 +16,7 @@ class DoctorSignupModel {
     required this.phone,
     required this.licenceId,
     required this.speciality,
+    required this.experience,
     required this.fees,
     required this.availTime,
   });
@@ -27,8 +29,9 @@ class DoctorSignupModel {
       "phone": phone,
       "licenceId": licenceId,
       "speciality": speciality,
-      "fees": fees,  // Now a number
-      "availTime": availTime,  // Combined time
+      "experience": experience,
+      "fees": fees,
+      "availTime": availTime,
     };
   }
 }

@@ -65,13 +65,15 @@ doctorRouter
             const _id = req.params.consultId;
             const doctorId = req.doctorId;
 
-            // get text response
-            const textResponse = req.body.textResponse;
+            // Accept either doctorNotes (Flutter) or textResponse (legacy)
+            const textResponse = req.body.doctorNotes ?? req.body.textResponse;
 
             let doctorFileUrl;
 
             if (req.file) {
-
+                if (!cloudinary.isCloudinaryConfigured) {
+                    return res.status(503).json({ error: "File upload service (Cloudinary) is not configured" });
+                }
                 const cloudResult = await uploadToCloudinary(
                     req.file.buffer,
                     "doctor_uploads"
@@ -80,22 +82,28 @@ doctorRouter
                 doctorFileUrl = cloudResult.secure_url;
             }
 
-            const response = await Consultation.findByIdAndUpdate(
+            const updatePayload = {
+                status: "responded",
+                doctorTextResponse: textResponse,
+            };
+            if (doctorFileUrl) {
+                updatePayload.doctorFileUrl = doctorFileUrl;
+            }
+
+            const response = await Consultation.findOneAndUpdate(
                 {
                     _id,
                     doctor_id: doctorId
                 },
-                {
-                    status: "responded",
-
-                    doctorFileUrl: doctorFileUrl,
-
-                    doctorTextResponse: textResponse
-                },
+                { $set: updatePayload },
                 {
                     new: true
                 }
             );
+
+            if (!response) {
+                return res.status(404).json({ error: "Consultation not found or unauthorized" });
+            }
 
             return res.status(200).json({
                 message: "Response submitted successfully",
@@ -157,19 +165,23 @@ doctorRouter.post("/signup", async function (req, res) {
             .nonnegative("Fees must be 0 or a positive number"),
 
         speciality: z
+            .string(),
+
+        experience: z
             .string()
+            .optional()
+            .default("0 years")
     });
 
     const parsedDataWithSuccess = requireBody.safeParse(req.body)
 
     if (!parsedDataWithSuccess.success) {
-        res.json({
+        return res.status(400).json({
             msg: "Incorrect Format",
             error: parsedDataWithSuccess.error
-        })
-        return
+        });
     }
-    const { email, password, name, phone, licenceId, availTime, fees, speciality,experience } = req.body;
+    const { email, password, name, phone, licenceId, availTime, fees, speciality, experience } = parsedDataWithSuccess.data;
 
     try {
         const hashedPassword = await bcrypt.hash(password, 5);
@@ -328,9 +340,10 @@ doctorRouter.get("/emergency/masked/:consultId", doctorMiddleware, async functio
             });
         }
 
-        // Get patient phone number
+        // Get patient and doctor phone numbers
         const patientPhone = consultation.patient_id?.phoneNo;
-        const doctorPhone = req.doctorPhone; // From middleware (if available)
+        const doctorRecord = await DoctorModel.findById(doctorId).select("phone");
+        const doctorPhone = doctorRecord?.phone;
 
         // Generate masked number using Exotel
         const result = await generateMaskedNumber(
@@ -363,7 +376,8 @@ doctorRouter.get("/history", doctorMiddleware, async function (req, res) {
             doctor_id: doctorId,
             status: "responded"
         })
-            .sort({ createdAt: -1 });
+            .populate("patient_id", "name")
+            .sort({ updatedAt: -1, createdAt: -1 });
 
         res.json(cases);
     }

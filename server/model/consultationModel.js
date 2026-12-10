@@ -70,6 +70,18 @@ const consultSchema = new mongoose.Schema(
       enum: ["pending", "responded"],
       default: "pending",
     },
+
+    // Module 2: AI-assisted structured consultation summary
+    ai_summary: {
+      chief_complaint: { type: String, default: "" },
+      clinical_findings: { type: String, default: "" },
+      treatment_plan: { type: String, default: "" },
+      patient_takeaways: { type: String, default: "" },
+      follow_up_notes: { type: String, default: "" },
+      language: { type: String, default: "en" },
+      generated_at: { type: Date, default: null },
+      generated_by_role: { type: String, default: "" },
+    },
   },
   {
     timestamps: true,

@@ -10,6 +10,7 @@ import 'package:frontend/doctor/doctorHome/consultation_form_popup.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
 import 'package:frontend/start_page.dart';
 import 'package:frontend/patient/services/video_call_api.dart';
+import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
 
 /// Unified consultation response screen for BOTH patient and doctor.
 ///
@@ -67,6 +68,7 @@ class _PatientConsultationChatScreenState
   String? _prescriptionFileName;
   List<int>? _prescriptionBytes;
   bool _isSubmitting = false;
+  bool _generatingSummary = false;
 
   // ──────────
 
@@ -134,17 +136,16 @@ class _PatientConsultationChatScreenState
   // ── Doctor actions 
 
   Future<void> _pickPrescription() async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
-    if (file.bytes == null) return;
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
     setState(() {
       _prescriptionFileName = file.name;
-      _prescriptionBytes = file.bytes;
+      _prescriptionBytes = bytes;
     });
   }
 
@@ -517,7 +518,7 @@ class _PatientConsultationChatScreenState
     final status = c?['status'] as String? ?? 'pending';
     final responded = status == 'responded';
     final doctorFileUrl = c?['doctorFileUrl'] as String?;
-    final doctorNotes = c?['doctorNotes'] as String?;
+    final doctorNotes = (c?['doctorTextResponse'] ?? c?['doctorNotes']) as String?;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -564,6 +565,8 @@ class _PatientConsultationChatScreenState
                 doctorNotes: doctorNotes,
                 doctorFileUrl: doctorFileUrl,
               ),
+            const SizedBox(height: 16),
+            _buildAiSummaryCard(),
             const SizedBox(height: 20),
           ],
         ),
@@ -735,7 +738,7 @@ class _PatientConsultationChatScreenState
     final alreadyResponded = status == 'responded';
     
     // Doctor response fields
-    final doctorNotes = c?['doctorNotes'] as String?;
+    final doctorNotes = (c?['doctorTextResponse'] ?? c?['doctorNotes']) as String?;
     final doctorFileUrl = c?['doctorFileUrl'] as String?;
 
     return SafeArea(
@@ -892,9 +895,120 @@ class _PatientConsultationChatScreenState
                   : _responseFormWidget(),
             ),
 
+            const SizedBox(height: 24),
+            _buildAiSummaryCard(),
             const SizedBox(height: 32),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _generateConsultationSummary() async {
+    setState(() => _generatingSummary = true);
+    try {
+      final res = await IntelligenceApiService().generateConsultationSummary(
+        widget.consultationId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _consultation = {
+          ...?_consultation,
+          'ai_summary': res['summary'],
+        };
+      });
+      _showSnack('AI consultation summary updated');
+    } catch (e) {
+      if (mounted) {
+        _showSnack(
+          e.toString().replaceFirst('Exception: ', ''),
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _generatingSummary = false);
+    }
+  }
+
+  Widget _buildAiSummaryCard() {
+    final raw = _consultation?['ai_summary'];
+    final summary = raw is Map<String, dynamic> ? raw : null;
+    final hasSummary = summary != null && summary['generated_at'] != null;
+
+    Widget row(String title, dynamic val) {
+      final text = (val ?? '').toString().trim();
+      if (text.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.poppins(
+                color: kNormal,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              text,
+              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12.5),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kNormal.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome, color: kNormal, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'AI Consultation Summary',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed:
+                    _generatingSummary ? null : _generateConsultationSummary,
+                child: Text(
+                  _generatingSummary
+                      ? 'Generating...'
+                      : (hasSummary ? 'Refresh' : 'Generate'),
+                  style: TextStyle(color: kNormal),
+                ),
+              ),
+            ],
+          ),
+          if (hasSummary) ...[
+            const SizedBox(height: 8),
+            row('Chief Complaint', summary['chief_complaint']),
+            row('Clinical Findings', summary['clinical_findings']),
+            row('Treatment Plan', summary['treatment_plan']),
+            row('Patient Takeaways', summary['patient_takeaways']),
+            row('Follow-up Notes', summary['follow_up_notes']),
+          ] else
+            Text(
+              'Tap Generate for a structured clinical summary & action plan from this consultation.',
+              style: GoogleFonts.manrope(color: Colors.white54, fontSize: 12),
+            ),
+        ],
       ),
     );
   }

@@ -1,0 +1,164 @@
+const ErSession = require("../../model/erSessionModel");
+const ErMessage = require("../../model/erMessageModel");
+const ErConditionCheck = require("../../model/erConditionCheckModel");
+const { generateText, getLanguageInstruction, extractJson } = require("../aiService");
+const { updateQueue, fireNurseAlert } = require("./commanderAgent");
+
+const WATCHER_SYSTEM_PROMPT = `You are WATCHER, the ER waiting room monitoring AI.
+The patient/family is responding to a check-in asking if their condition is Better, Same, or Worse.
+
+CRITICAL RULES:
+- Reply in 1-2 short reassuring sentences in the requested language.
+- If they report feeling WORSE or new severe symptoms, set escalate=true.
+- Append valid JSON on a new line at the end:
+{"escalate": true|false, "reported_status": "better|same|worse", "new_severity": "low|medium|high|critical"}`;
+
+function stripTrailingJson(text) {
+  return String(text || "")
+    .replace(/```json[\s\S]*?```/gi, "")
+    .replace(/\{[\s\S]*"escalate"[\s\S]*\}/g, "")
+    .trim();
+}
+
+async function sendWatcherCheckin(sessionId, language = "te") {
+  const message =
+    language === "hi"
+      ? "मरीज़ अभी कैसे हैं? कृपया बताएं — बेहतर हैं, वैसे ही हैं, या हालत बिगड़ी है?"
+      : language === "en"
+      ? "Check-in: How is the patient feeling right now — Better, Same as before, or Getting worse?"
+      : "పరిశీలన: రోగి ఇప్పుడు ఎలా ఉన్నారు? దయచేసి చెప్పండి — మెరుగుపడ్డారా, అదే విధంగా ఉన్నారా, లేదా తీవ్రమయ్యారా?";
+
+  await ErMessage.create({
+    session_id: sessionId,
+    role: "assistant",
+    content: message,
+    agent: "watcher",
+  });
+
+  await ErSession.findByIdAndUpdate(sessionId, { last_check_in: new Date() });
+  return message;
+}
+
+async function handleWatcherResponse(sessionId, userMessage, language = "te") {
+  const historyDocs = await ErMessage.find({ session_id: sessionId })
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .lean();
+  const history = historyDocs.reverse().map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
+
+  await ErMessage.create({
+    session_id: sessionId,
+    role: "user",
+    content: userMessage,
+    agent: "watcher",
+  });
+
+  const systemPrompt = `${WATCHER_SYSTEM_PROMPT}\n\n${getLanguageInstruction(language)}`;
+  const rawReply = await generateText(systemPrompt, userMessage, history, {
+    temperature: 0.25,
+  });
+
+  const watcherData = extractJson(rawReply);
+  const lower = userMessage.toLowerCase();
+
+  let reportedStatus = watcherData?.reported_status;
+  if (!["better", "same", "worse"].includes(reportedStatus)) {
+    if (
+      lower.includes("worse") ||
+      lower.includes("తీవ్ర") ||
+      lower.includes("బిగడ") ||
+      lower.includes("बिगड़")
+    ) {
+      reportedStatus = "worse";
+    } else if (
+      lower.includes("better") ||
+      lower.includes("మెరుగ") ||
+      lower.includes("बेहतर")
+    ) {
+      reportedStatus = "better";
+    } else {
+      reportedStatus = "same";
+    }
+  }
+
+  const escalated = watcherData?.escalate === true || reportedStatus === "worse";
+  const session = await ErSession.findById(sessionId);
+  const previousSeverity = session?.severity || "medium";
+  const newSeverity = escalated ? "critical" : previousSeverity;
+
+  await ErConditionCheck.create({
+    session_id: sessionId,
+    reported_status: reportedStatus,
+    previous_severity: previousSeverity,
+    new_severity: newSeverity,
+    escalated,
+    nurse_alerted: escalated,
+    clinician_reviewed: false,
+  });
+
+  if (escalated && session?.hospital_id) {
+    await ErSession.findByIdAndUpdate(sessionId, {
+      severity: "critical",
+      severity_score: Math.max(session.severity_score || 0, 90),
+      last_check_in: new Date(),
+    });
+    await updateQueue(session.hospital_id);
+    await fireNurseAlert(
+      sessionId,
+      "critical",
+      `Condition WORSENED for ${session.patient_name || "Guest"} (${previousSeverity} -> CRITICAL). Clinician review required.`,
+      session.hospital_id
+    );
+  } else {
+    await ErSession.findByIdAndUpdate(sessionId, { last_check_in: new Date() });
+  }
+
+  const cleanReply =
+    stripTrailingJson(rawReply) ||
+    (escalated
+      ? language === "hi"
+        ? "हमने नर्स और डॉक्टर को तुरंत अलर्ट भेज दिया है। कृपया नर्स डेस्क को भी सूचित करें।"
+        : language === "te"
+        ? "మేము నర్సు మరియు డాక్టర్‌కు వెంటనే అలర్ట్ పంపాము. దయచేసి నర్సు డెస్క్‌కు కూడా తెలియజేయండి."
+        : "We have alerted the nurse and clinician for immediate review. Please notify the nurse desk right away."
+      : language === "hi"
+      ? "जानकारी देने के लिए धन्यवाद। हम आपकी निगरानी जारी रखेंगे।"
+      : language === "te"
+      ? "తెలియజేసినందుకు ధన్యవాదాలు. మేము రోగి పరిస్థితిని గమనిస్తూ ఉంటాము."
+      : "Thank you for the update. We will continue monitoring your status.");
+
+  await ErMessage.create({
+    session_id: sessionId,
+    role: "assistant",
+    content: cleanReply,
+    agent: "watcher",
+  });
+
+  return { reply: cleanReply, escalated };
+}
+
+async function runWatcherCheckins() {
+  const fourteenMinutesAgo = new Date(Date.now() - 14 * 60 * 1000);
+  const sessions = await ErSession.find({
+    status: "waiting",
+    triage_complete: true,
+    last_check_in: { $lt: fourteenMinutesAgo },
+  }).select("_id language");
+
+  for (const s of sessions) {
+    try {
+      await sendWatcherCheckin(s._id, s.language);
+    } catch (err) {
+      console.error(`[WATCHER CRON] Failed for ${s._id}:`, err.message);
+    }
+  }
+}
+
+module.exports = {
+  sendWatcherCheckin,
+  handleWatcherResponse,
+  runWatcherCheckins,
+};

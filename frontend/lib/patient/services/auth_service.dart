@@ -5,13 +5,24 @@ import 'dart:developer' as developer;
 class AuthService {
   final ApiService _api = ApiService();
 
-  /// Returns null on success, or error message string on failure
-  Future<String?> login({required String email, required String password, required bool isDoctor}) async {
+  /// Returns null on success, or error message string on failure.
+  Future<String?> login({
+    required String email,
+    required String password,
+    required bool isDoctor,
+    String? roleOverride,
+  }) async {
     try {
-      final endpoint = isDoctor ? '/doctor/signin' : '/patient/login';
+      final effectiveRole = roleOverride ?? (isDoctor ? 'doctor' : 'patient');
+      final endpoint = effectiveRole == 'doctor'
+          ? '/doctor/signin'
+          : (effectiveRole == 'nurse' ? '/nurse/login' : '/patient/login');
       final res = await _api.post(endpoint, {'email': email, 'password': password});
       final token = res['token'] as String?;
       developer.log('🔵 AuthService.login: endpoint=$endpoint, tokenPresent=${token != null}, resKeys=${res.keys.toList()}', name: 'AuthService');
+      if (token == null || token.isEmpty) {
+        return res['error']?.toString() ?? res['msg']?.toString() ?? 'Invalid credentials';
+      }
       // save role if provided
       if (res.containsKey('role')) {
         await TokenStorage.saveUserRole(res['role'] as String?);
@@ -20,10 +31,8 @@ class AuthService {
         await TokenStorage.saveUserRole((res['user'] as Map)['role'] as String?);
         developer.log('AuthService.login: saved role from res.user.role', name: 'AuthService');
       }
-      if (token != null && token.isNotEmpty) {
-        await TokenStorage.saveToken(token);
-        developer.log('✅ AuthService.login: token saved (length=${token.length})', name: 'AuthService');
-      }
+      await TokenStorage.saveToken(token);
+      developer.log('✅ AuthService.login: token saved (length=${token.length})', name: 'AuthService');
       return null;
     } catch (e) {
       developer.log('❌ AuthService.login error: $e', name: 'AuthService');
@@ -31,14 +40,20 @@ class AuthService {
     }
   }
 
-  /// signUp returns null on success, or error message on failure
-  Future<String?> signUp({required Map<String, dynamic> data, required bool isDoctor}) async {
+  /// signUp returns null on success, or error message on failure.
+  Future<String?> signUp({
+    required Map<String, dynamic> data,
+    required bool isDoctor,
+    String? roleOverride,
+  }) async {
     try {
-      final endpoint = isDoctor ? '/doctor/signup' : '/patient/signup';
+      final effectiveRole = roleOverride ?? (isDoctor ? 'doctor' : 'patient');
+      final endpoint = effectiveRole == 'doctor'
+          ? '/doctor/signup'
+          : (effectiveRole == 'nurse' ? '/nurse/signup' : '/patient/signup');
       final res = await _api.post(endpoint, data);
       developer.log('AuthService.signUp: endpoint=$endpoint, resKeys=${res.keys.toList()}', name: 'AuthService');
-      // For patient signup backend returns token
-      if (!isDoctor) {
+      if (effectiveRole != 'doctor') {
         // save role if provided
         if (res.containsKey('role')) {
           await TokenStorage.saveUserRole(res['role'] as String?);

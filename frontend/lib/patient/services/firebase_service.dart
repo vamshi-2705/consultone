@@ -1,7 +1,22 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:frontend/patient/services/apiservice.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
+
 class FirebaseService {
-  // Stub for saving FCM token to backend. Implement when FCM is integrated.
+  static final ApiService _api = ApiService();
+
+  /// Registers the patient's FCM token with the backend when Firebase is available.
   static Future<void> saveFCMTokentobackend() async {
-    // no-op for now
-    return;
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null || token.isEmpty) return;
+
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+      if (fcmToken == null || fcmToken.isEmpty) return;
+
+      await _api.post('/patient/fcm', {'fcmToken': fcmToken}, token: token);
+    } catch (_) {
+      // Fail silently if Firebase is not configured on this device/project yet.
+    }
   }
 }

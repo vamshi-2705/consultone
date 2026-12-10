@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/config/app_config.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ConsultAi extends StatefulWidget {
@@ -42,7 +43,7 @@ class _ConsultAiState extends State<ConsultAi> {
 
     try {
       final res = await _dio.post(
-        'https://team-orbital.onrender.com/home/gemini',
+        '${AppConfig.baseUrl}/home/gemini',
         data: {'prompt': text},
         options: Options(contentType: Headers.jsonContentType),
       );

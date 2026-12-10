@@ -1,0 +1,966 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/features/family_care/family_care_api_service.dart';
+
+class FamilyCareHubScreen extends StatefulWidget {
+  const FamilyCareHubScreen({super.key});
+
+  @override
+  State<FamilyCareHubScreen> createState() => _FamilyCareHubScreenState();
+}
+
+class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
+    with SingleTickerProviderStateMixin {
+  static const Color kPrimary = Color(0xFF1D1F8C);
+  static const Color kBg = Color(0xFF0F0024);
+  static const Color kSurface = Color(0xFF1A0F32);
+  static const Color kSurfaceLight = Color(0xFF231742);
+  static const Color kTeal = Color(0xFF00D4AA);
+  static const Color kAmber = Color(0xFFFFB020);
+  static const Color kRed = Color(0xFFFF4C6A);
+
+  final FamilyCareApiService _api = FamilyCareApiService();
+  late TabController _tabCtrl;
+
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  String? _selfId;
+  String? _activePatientId;
+  List<Map<String, dynamic>> _myCaregivers = [];
+  List<Map<String, dynamic>> _caringFor = [];
+
+  Map<String, dynamic>? _statusData;
+  List<Map<String, dynamic>> _messages = [];
+  List<Map<String, dynamic>> _reminders = [];
+  List<Map<String, dynamic>> _notifications = [];
+
+  final TextEditingController _msgCtrl = TextEditingController();
+  bool _urgentMsg = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 4, vsync: this);
+    _loadAccessAndActivePatient();
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    _msgCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAccessAndActivePatient() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final access = await _api.getAccessOverview();
+      if (!mounted) return;
+      _selfId = access['selfId']?.toString();
+      _myCaregivers = List<Map<String, dynamic>>.from(
+        access['myCaregivers'] ?? [],
+      );
+      _caringFor = List<Map<String, dynamic>>.from(access['caringFor'] ?? []);
+
+      _activePatientId ??= _selfId;
+      await _loadActivePatientDetails();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadActivePatientDetails() async {
+    final pid = _activePatientId;
+    if (pid == null || pid.isEmpty) return;
+
+    final notifsFuture = _api.getNotifications();
+    Map<String, dynamic>? status;
+    List<Map<String, dynamic>> msgs = [];
+    List<Map<String, dynamic>> rems = [];
+
+    try {
+      status = await _api.getPatientStatus(pid);
+    } catch (_) {}
+    try {
+      msgs = await _api.getMessages(pid);
+    } catch (_) {}
+    try {
+      rems = await _api.getReminders(pid);
+    } catch (_) {}
+
+    final allNotifs = await notifsFuture;
+    if (!mounted) return;
+    setState(() {
+      _statusData = status;
+      _messages = msgs;
+      _reminders = rems;
+      _notifications = allNotifs;
+    });
+  }
+
+  Future<void> _createInviteDialog() async {
+    final nameCtrl = TextEditingController();
+    final relCtrl = TextEditingController(text: 'Family');
+    final phoneCtrl = TextEditingController();
+    bool viewStatus = true;
+    bool msgNurse = true;
+    bool manageRem = true;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: kSurface,
+          title: Text(
+            'Authorize Family Member',
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Caregiver Name'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: relCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Relation (Spouse, Parent, Child)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Phone Number (optional)'),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  value: viewStatus,
+                  activeThumbColor: kTeal,
+                  title: const Text('View Live Status & Alerts',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  onChanged: (v) => setDlg(() => viewStatus = v),
+                ),
+                SwitchListTile(
+                  value: msgNurse,
+                  activeThumbColor: kTeal,
+                  title: const Text('Message Nursing Desk',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  onChanged: (v) => setDlg(() => msgNurse = v),
+                ),
+                SwitchListTile(
+                  value: manageRem,
+                  activeThumbColor: kTeal,
+                  title: const Text('Manage Follow-up Reminders',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  onChanged: (v) => setDlg(() => manageRem = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Generate Invite Code',
+                  style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true || nameCtrl.text.trim().isEmpty) return;
+
+    setState(() => _busy = true);
+    try {
+      final res = await _api.createInvite(
+        caregiverName: nameCtrl.text.trim(),
+        relation: relCtrl.text.trim(),
+        caregiverPhone: phoneCtrl.text.trim(),
+        permissions: {
+          'view_status': viewStatus,
+          'message_nurse': msgNurse,
+          'manage_reminders': manageRem,
+        },
+      );
+      if (!mounted) return;
+      final code = res['link']?['invite_code']?.toString() ?? '';
+      await _loadAccessAndActivePatient();
+      if (!mounted) return;
+      _showSnack('Invite Code Created: $code', kTeal);
+    } catch (e) {
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _acceptInviteDialog() async {
+    final codeCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kSurface,
+        title: const Text('Enter Family Invite Code',
+            style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: codeCtrl,
+          textCapitalization: TextCapitalization.characters,
+          style: const TextStyle(color: Colors.white),
+          decoration: _inputDeco('e.g. FAM-AB12CD'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Connect', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true || codeCtrl.text.trim().isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final res = await _api.acceptInvite(codeCtrl.text.trim());
+      if (!mounted) return;
+      final patId = res['link']?['patient_id']?['_id']?.toString();
+      if (patId != null) _activePatientId = patId;
+      await _loadAccessAndActivePatient();
+      if (!mounted) return;
+      _showSnack('Connected to family member care!', kTeal);
+    } catch (e) {
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _revokeLink(String linkId) async {
+    setState(() => _busy = true);
+    try {
+      await _api.updateLink(linkId, status: 'revoked');
+      if (!mounted) return;
+      _showSnack('Family access revoked', kAmber);
+      await _loadAccessAndActivePatient();
+    } catch (e) {
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendNurseMessage() async {
+    final pid = _activePatientId;
+    final text = _msgCtrl.text.trim();
+    if (pid == null || text.isEmpty || _busy) return;
+    _msgCtrl.clear();
+
+    setState(() => _busy = true);
+    try {
+      await _api.sendMessage(patientId: pid, message: text, urgent: _urgentMsg);
+      setState(() => _urgentMsg = false);
+      await _loadActivePatientDetails();
+    } catch (e) {
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addReminderDialog() async {
+    final pid = _activePatientId;
+    if (pid == null) return;
+    final titleCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    String type = 'follow_up';
+    int daysAhead = 1;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: kSurface,
+          title: const Text('Add Follow-Up Reminder',
+              style: TextStyle(color: Colors.white)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Reminder Title'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  dropdownColor: kSurfaceLight,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Type'),
+                  items: const [
+                    DropdownMenuItem(value: 'follow_up', child: Text('Follow-Up Visit')),
+                    DropdownMenuItem(value: 'appointment', child: Text('Appointment')),
+                    DropdownMenuItem(value: 'lab_test', child: Text('Lab Test')),
+                    DropdownMenuItem(value: 'medication', child: Text('Medication Check')),
+                    DropdownMenuItem(value: 'other', child: Text('Other')),
+                  ],
+                  onChanged: (v) => setDlg(() => type = v ?? 'follow_up'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  initialValue: daysAhead,
+                  dropdownColor: kSurfaceLight,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Schedule'),
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('Today (in 2 hours)')),
+                    DropdownMenuItem(value: 1, child: Text('Tomorrow')),
+                    DropdownMenuItem(value: 3, child: Text('In 3 Days')),
+                    DropdownMenuItem(value: 7, child: Text('In 1 Week')),
+                  ],
+                  onChanged: (v) => setDlg(() => daysAhead = v ?? 1),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: notesCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: _inputDeco('Notes (optional)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true || titleCtrl.text.trim().isEmpty) return;
+    final due = daysAhead == 0
+        ? DateTime.now().add(const Duration(hours: 2))
+        : DateTime.now().add(Duration(days: daysAhead));
+
+    setState(() => _busy = true);
+    try {
+      await _api.createReminder(
+        patientId: pid,
+        title: titleCtrl.text.trim(),
+        notes: notesCtrl.text.trim(),
+        reminderType: type,
+        dueAtIso: due.toIso8601String(),
+      );
+      await _loadActivePatientDetails();
+    } catch (e) {
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unreadCount =
+        _notifications.where((n) => n['read'] != true).length;
+
+    return Scaffold(
+      backgroundColor: kBg,
+      appBar: AppBar(
+        backgroundColor: kBg,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Family Care Circle',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              _activePatientId == _selfId
+                  ? 'Viewing: My Care'
+                  : 'Caring for: ${_statusData?['patient']?['name'] ?? 'Family Member'}',
+              style: GoogleFonts.manrope(color: kTeal, fontSize: 11.5),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Accept Invite Code',
+            icon: const Icon(Icons.qr_code_2, color: kTeal),
+            onPressed: _acceptInviteDialog,
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            onPressed: _loadAccessAndActivePatient,
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabCtrl,
+          indicatorColor: kTeal,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white54,
+          isScrollable: true,
+          tabs: [
+            Tab(text: unreadCount > 0 ? 'Status ($unreadCount)' : 'Status'),
+            const Tab(text: 'Nurse Chat'),
+            const Tab(text: 'Reminders'),
+            const Tab(text: 'Family Access'),
+          ],
+        ),
+      ),
+      body: Stack(
+        children: [
+          _loading
+              ? const Center(child: CircularProgressIndicator(color: kTeal))
+              : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _error!,
+                          style: GoogleFonts.manrope(color: kRed),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        if (_caringFor.isNotEmpty) _buildPatientSwitcher(),
+                        Expanded(
+                          child: TabBarView(
+                            controller: _tabCtrl,
+                            children: [
+                              _buildStatusTab(),
+                              _buildNurseChatTab(),
+                              _buildRemindersTab(),
+                              _buildAccessTab(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+          if (_busy)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPatientSwitcher() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      color: kSurface,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            ChoiceChip(
+              label: const Text('My Care'),
+              selected: _activePatientId == _selfId,
+              selectedColor: kPrimary,
+              backgroundColor: kSurfaceLight,
+              labelStyle: const TextStyle(color: Colors.white, fontSize: 12),
+              onSelected: (_) {
+                setState(() => _activePatientId = _selfId);
+                _loadActivePatientDetails();
+              },
+            ),
+            const SizedBox(width: 8),
+            ..._caringFor.map((link) {
+              final pat = link['patient_id'] as Map<String, dynamic>? ?? {};
+              final pid = pat['_id']?.toString() ?? '';
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('${pat['name'] ?? 'Family'} (${link['relation']})'),
+                  selected: _activePatientId == pid,
+                  selectedColor: kTeal,
+                  backgroundColor: kSurfaceLight,
+                  labelStyle: TextStyle(
+                    color: _activePatientId == pid ? Colors.black : Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) {
+                    setState(() => _activePatientId = pid);
+                    _loadActivePatientDetails();
+                  },
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusTab() {
+    final activeEr = _statusData?['activeEr'] as Map<String, dynamic>?;
+    final consults = List<Map<String, dynamic>>.from(
+      _statusData?['recentConsultations'] ?? [],
+    );
+
+    return RefreshIndicator(
+      onRefresh: _loadActivePatientDetails,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (activeEr != null)
+            Container(
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: kSurfaceLight,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: kRed.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Active ER Check-in: ${activeEr['checkInCode']}',
+                    style: GoogleFonts.poppins(
+                      color: kRed,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${activeEr['hospitalName']} • Status: ${activeEr['status']}'
+                    ' • Severity: ${activeEr['severity']}'
+                    '${activeEr['queue_position'] != null ? " • Queue #${activeEr['queue_position']}" : ""}',
+                    style: GoogleFonts.manrope(color: Colors.white, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          if (consults.isNotEmpty) ...[
+            Text(
+              'Recent Consultations',
+              style: GoogleFonts.poppins(
+                color: kTeal,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...consults.map(
+              (c) => Card(
+                color: kSurface,
+                child: ListTile(
+                  leading: const Icon(Icons.medical_services, color: kTeal),
+                  title: Text(
+                    'Dr. ${c['doctorName']}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  subtitle: Text(
+                    '${c['type']} • Status: ${c['status']}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Text(
+            'Status Notifications',
+            style: GoogleFonts.poppins(
+              color: kTeal,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_notifications.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: kSurface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                'No status notifications yet.',
+                style: GoogleFonts.manrope(color: Colors.white54),
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            ..._notifications.map((n) {
+              final read = n['read'] == true;
+              return Card(
+                color: read ? kSurface : kSurfaceLight,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.notifications_active,
+                    color: read ? Colors.white38 : kAmber,
+                  ),
+                  title: Text(
+                    n['title']?.toString() ?? '',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontWeight: read ? FontWeight.w500 : FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  subtitle: Text(
+                    n['body']?.toString() ?? '',
+                    style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12),
+                  ),
+                  trailing: read
+                      ? null
+                      : TextButton(
+                          onPressed: () async {
+                            await _api.markNotificationRead(
+                              n['_id'].toString(),
+                            );
+                            await _loadActivePatientDetails();
+                          },
+                          child: const Text('Read',
+                              style: TextStyle(color: kTeal)),
+                        ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNurseChatTab() {
+    return Column(
+      children: [
+        Expanded(
+          child: _messages.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Send a direct question or update to the on-duty nursing station.',
+                      style: GoogleFonts.manrope(color: Colors.white54),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _messages.length,
+                  itemBuilder: (_, i) {
+                    final m = _messages[i];
+                    final isStaff =
+                        m['sender_role'] == 'nurse' ||
+                        m['sender_role'] == 'doctor';
+                    return Align(
+                      alignment:
+                          isStaff ? Alignment.centerLeft : Alignment.centerRight,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.78,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isStaff ? kSurfaceLight : kPrimary,
+                          borderRadius: BorderRadius.circular(14),
+                          border: m['urgent'] == true
+                              ? Border.all(color: kRed)
+                              : null,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${m['sender_name'] ?? ''}${m['urgent'] == true ? ' • URGENT' : ''}',
+                              style: GoogleFonts.poppins(
+                                color: m['urgent'] == true ? kRed : kTeal,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              m['message']?.toString() ?? '',
+                              style: GoogleFonts.manrope(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        SafeArea(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            color: kSurface,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Mark Urgent',
+                  icon: Icon(
+                    Icons.priority_high,
+                    color: _urgentMsg ? kRed : Colors.white38,
+                  ),
+                  onPressed: () => setState(() => _urgentMsg = !_urgentMsg),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: _msgCtrl,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(
+                      hintText: 'Message nursing station...',
+                      hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
+                      border: InputBorder.none,
+                    ),
+                    onSubmitted: (_) => _sendNurseMessage(),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.send, color: kTeal),
+                  onPressed: _sendNurseMessage,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRemindersTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: kPrimary,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+          icon: const Icon(Icons.add_alarm, color: Colors.white),
+          label: const Text(
+            'Add Follow-Up Reminder',
+            style: TextStyle(color: Colors.white),
+          ),
+          onPressed: _addReminderDialog,
+        ),
+        const SizedBox(height: 14),
+        if (_reminders.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: kSurface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'No follow-up reminders scheduled yet.',
+              style: GoogleFonts.manrope(color: Colors.white54),
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          ..._reminders.map((r) {
+            final done = r['status'] == 'completed';
+            final dueStr = (r['due_at'] ?? '').toString().split('T').first;
+            return Card(
+              color: kSurface,
+              child: ListTile(
+                leading: Checkbox(
+                  value: done,
+                  activeColor: kTeal,
+                  side: const BorderSide(color: Colors.white54),
+                  onChanged: (v) async {
+                    await _api.updateReminderStatus(
+                      r['_id'].toString(),
+                      v == true ? 'completed' : 'pending',
+                    );
+                    await _loadActivePatientDetails();
+                  },
+                ),
+                title: Text(
+                  r['title']?.toString() ?? '',
+                  style: GoogleFonts.poppins(
+                    color: done ? Colors.white38 : Colors.white,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                subtitle: Text(
+                  '${r['reminder_type']} • Due: $dueStr${(r['notes'] ?? '').toString().isNotEmpty ? "\n${r['notes']}" : ""}',
+                  style: GoogleFonts.manrope(color: Colors.white60, fontSize: 12),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.white38),
+                  onPressed: () async {
+                    await _api.deleteReminder(r['_id'].toString());
+                    await _loadActivePatientDetails();
+                  },
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildAccessTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.person_add, color: Colors.white),
+                label: const Text('Invite Caregiver',
+                    style: TextStyle(color: Colors.white)),
+                onPressed: _createInviteDialog,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: kTeal),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.qr_code, color: kTeal),
+                label: const Text('Enter Code', style: TextStyle(color: kTeal)),
+                onPressed: _acceptInviteDialog,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Authorized Caregivers For My Account',
+          style: GoogleFonts.poppins(
+            color: kTeal,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_myCaregivers.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: kSurface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'No family caregivers invited yet. Generate a code to share status updates securely.',
+              style: GoogleFonts.manrope(color: Colors.white54),
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          ..._myCaregivers.map((l) {
+            final code = l['invite_code']?.toString() ?? '';
+            final status = l['status']?.toString() ?? 'pending';
+            return Card(
+              color: kSurface,
+              child: ListTile(
+                title: Text(
+                  '${l['caregiver_name']} (${l['relation']})',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                subtitle: Text(
+                  'Code: $code • Status: ${status.toUpperCase()}',
+                  style: TextStyle(
+                    color: status == 'active' ? kTeal : kAmber,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Copy Invite Code',
+                      icon: const Icon(Icons.copy, color: kTeal, size: 18),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: code));
+                        _showSnack('Copied $code', kTeal);
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Revoke Access',
+                      icon: const Icon(Icons.block, color: kRed, size: 18),
+                      onPressed: () => _revokeLink(l['_id'].toString()),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  InputDecoration _inputDeco(String label) => InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Colors.white60, fontSize: 13),
+        filled: true,
+        fillColor: kSurface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      );
+
+  void _showSnack(String msg, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: color),
+    );
+  }
+}

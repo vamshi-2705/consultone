@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/patient/screens/login_screen.dart';
 import 'package:frontend/patient/screens/patient_signup.dart';
 import 'package:frontend/doctor/auth/doctor_signUp.dart';
+import 'package:frontend/nurse/nurse_signup.dart';
 
 class StartPage extends StatelessWidget {
   const StartPage({super.key});
@@ -139,6 +140,19 @@ class StartPage extends StatelessWidget {
                                               );
                                             },
                                             child: const Text('Doctor'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: ElevatedButton(
+                                            onPressed: () {
+                                              Navigator.pop(context);
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(builder: (_) => const NurseSignupScreen()),
+                                              );
+                                            },
+                                            child: const Text('Nurse'),
                                           ),
                                         ),
                                       ],

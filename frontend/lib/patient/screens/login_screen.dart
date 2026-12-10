@@ -4,7 +4,8 @@ import 'package:frontend/patient/screens/patient_signup.dart';
 import 'package:frontend/start_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
-import 'package:frontend/doctor/doctorhome/doctorhome.dart';
+import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:frontend/nurse/nurse_home.dart';
 import 'package:frontend/patient/patienthome.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -18,7 +19,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  bool _isDoctor = false;
+  String _selectedRole = 'patient';
 
   @override
   void dispose() {
@@ -31,16 +32,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final notifier = ref.read(authProvider.notifier);
-    await notifier.login(_emailCtrl.text.trim(), _passwordCtrl.text, _isDoctor);
+    await notifier.loginWithRole(
+      email: _emailCtrl.text.trim(),
+      password: _passwordCtrl.text,
+      role: _selectedRole,
+    );
 
     final state = ref.read(authProvider);
     if (state.isAuthenticated) {
       if (state.role == 'doctor') {
         if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DoctorHome()));
+      } else if (state.role == 'nurse') {
+        if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const NurseHome()));
       } else {
         if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Scaffold(body: PatientHome())));
       }
     } else {
+      if (!mounted) return;
       final message = state.error ?? 'Login failed';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
@@ -70,13 +78,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Text('Sign in', style: GoogleFonts.poppins(textStyle: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold))),
                       const SizedBox(height: 8),
                       ToggleButtons(
-                        isSelected: [_isDoctor, !_isDoctor],
-                        onPressed: (i) => setState(() => _isDoctor = i == 0),
+                        isSelected: [
+                          _selectedRole == 'doctor',
+                          _selectedRole == 'patient',
+                          _selectedRole == 'nurse',
+                        ],
+                        onPressed: (i) {
+                          setState(() {
+                            _selectedRole = i == 0
+                                ? 'doctor'
+                                : (i == 1 ? 'patient' : 'nurse');
+                          });
+                        },
                         borderRadius: BorderRadius.circular(8),
                         fillColor: const Color(0xFF1D1F8C),
                         children: [
                           Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Text('Doctor', style: GoogleFonts.manrope(color: Colors.white))),
                           Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Text('Patient', style: GoogleFonts.manrope(color: Colors.white))),
+                          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Text('Nurse', style: GoogleFonts.manrope(color: Colors.white))),
                         ],
                       ),
                       const SizedBox(height: 16),
