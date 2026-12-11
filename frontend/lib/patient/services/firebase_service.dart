@@ -11,10 +11,14 @@ class FirebaseService {
       final token = await TokenStorage.getToken();
       if (token == null || token.isEmpty) return;
 
-      final fcmToken = await FirebaseMessaging.instance.getToken();
+      final fcmToken = await FirebaseMessaging.instance
+          .getToken()
+          .timeout(const Duration(seconds: 5), onTimeout: () => null);
       if (fcmToken == null || fcmToken.isEmpty) return;
 
-      await _api.post('/patient/fcm', {'fcmToken': fcmToken}, token: token);
+      await _api
+          .post('/patient/fcm', {'fcmToken': fcmToken}, token: token)
+          .timeout(const Duration(seconds: 8));
     } catch (_) {
       // Fail silently if Firebase is not configured on this device/project yet.
     }

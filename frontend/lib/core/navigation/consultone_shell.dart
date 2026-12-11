@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -155,7 +156,13 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                       isDesktop: isDesktop,
                       isCompact: isCompactHeader,
                     ),
-                    Expanded(child: widget.child),
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeTop: true,
+                        child: widget.child,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -174,23 +181,45 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
         ? widget.userName!.trim()
         : widget.role[0].toUpperCase() + widget.role.substring(1);
 
-    return Container(
-      height: 60,
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 20),
-      decoration: const BoxDecoration(
-        color: AppColors.bgSecondary,
-        border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
       ),
-      child: Row(
-        children: [
-          if (!isDesktop) ...[
-            IconButton(
-              tooltip: 'Open navigation',
-              icon: const Icon(LucideIcons.menu, color: AppColors.textPrimary),
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-            const SizedBox(width: 4),
-          ],
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.bgSecondary,
+          border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+        ),
+        child: SafeArea(
+          left: !isDesktop,
+          top: true,
+          right: true,
+          bottom: false,
+          child: Container(
+            height: 60,
+            padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (!isDesktop) ...[
+                  IconButton(
+                    tooltip: 'Open navigation',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(
+                      LucideIcons.menu,
+                      size: 22,
+                      color: AppColors.textPrimary,
+                    ),
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                  ),
+                  const SizedBox(width: 4),
+                ],
           Expanded(
             child: Row(
               children: [
@@ -431,6 +460,9 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
             ),
           ),
         ],
+      ),
+      ),
+      ),
       ),
     );
   }

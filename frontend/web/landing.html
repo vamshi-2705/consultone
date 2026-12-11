@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ConsultOne AI — Hospital Care Coordination Platform</title>
+  <meta name="description" content="ConsultOne AI connects patient registration, QR ER check-ins, continuous monitoring, CareLoop alerts, nurse tasks, doctor handoffs, and hospital analytics.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <script>
+    // Preserve direct Flutter hash deep links (e.g. /#/login or /#/dashboard)
+    if (window.location.hash && window.location.hash.startsWith('#/')) {
+      window.location.replace('/app' + window.location.hash);
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body>
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="ConsultOne AI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <circle cx="14" cy="14" r="10.5" stroke="currentColor" stroke-width="2.2" stroke-dasharray="46 14"/>
+            <path d="M14 9v10M9 14h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>ConsultOne AI</strong>
+          <span>Care Coordination</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#problem">Challenge</a>
+        <a href="#solution">Workflow</a>
+        <a href="#roles">Portals</a>
+        <a href="#ai">AI Agents</a>
+        <a href="#security">Governance</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="login-menu">
+          <button type="button" class="btn btn-ghost btn-sm" id="navLoginBtn" aria-expanded="false" aria-controls="navLoginDropdown">
+            Portal Login
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="login-dropdown" id="navLoginDropdown" role="menu">
+            <a role="menuitem" href="/app#/login?role=patient">Patient Login</a>
+            <a role="menuitem" href="/app#/login?role=doctor">Doctor Login</a>
+            <a role="menuitem" href="/app#/login?role=nurse">Nurse Login</a>
+            <a role="menuitem" href="/app#/login?role=admin">Admin Login</a>
+          </div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/app#/start">Get Started</a>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+    <div class="mobile-drawer" id="mobileDrawer" hidden>
+      <a href="#problem">Challenge</a>
+      <a href="#solution">Workflow</a>
+      <a href="#roles">Portals</a>
+      <a href="#ai">AI Agents</a>
+      <a href="#security">Governance</a>
+      <div class="mobile-drawer-divider"></div>
+      <div class="mobile-role-grid">
+        <a href="/app#/login?role=patient">Patient Login</a>
+        <a href="/app#/login?role=doctor">Doctor Login</a>
+        <a href="/app#/login?role=nurse">Nurse Login</a>
+        <a href="/app#/login?role=admin">Admin Login</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- A. HERO SECTION -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <div class="eyebrow-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            AI-Powered Hospital Care Coordination Platform
+          </div>
+          <h1>Every patient journey connected. Every clinical action coordinated.</h1>
+          <p class="hero-lead">
+            ConsultOne AI unifies patient registration, QR emergency check-ins, continuous Watcher monitoring, nurse escalation SLAs, doctor clinical handoffs, and hospital operations inside one synchronized clinical workspace.
+          </p>
+
+          <div class="hero-ctas">
+            <a href="#solution" class="btn btn-primary btn-lg">Explore ConsultOne</a>
+            <a href="/app#/start" class="btn btn-secondary btn-lg">Get Started</a>
+          </div>
+
+          <div class="role-access-box" aria-label="Role-based portal logins">
+            <span class="role-access-label">Direct workspace access</span>
+            <div class="role-login-grid">
+              <a class="role-pill" href="/app#/login?role=patient">
+                <span class="role-dot role-patient"></span>
+                <span>Patient Login</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="role-pill" href="/app#/login?role=doctor">
+                <span class="role-dot role-doctor"></span>
+                <span>Doctor Login</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="role-pill" href="/app#/login?role=nurse">
+                <span class="role-dot role-nurse"></span>
+                <span>Nurse Login</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="role-pill" href="/app#/login?role=admin">
+                <span class="role-dot role-admin"></span>
+                <span>Admin Login</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual reveal">
+          <div class="sculpture-stage" id="sculptureStage">
+            <canvas id="hero3dCanvas" aria-hidden="true"></canvas>
+            <!-- Studio-lit SVG Equilibrium Fallback (also renders immediately pre-3D, on mobile, & reduced-motion) -->
+            <div class="sculpture-fallback" id="sculptureFallback" aria-label="3D clinical equilibrium sculpture">
+              <svg viewBox="0 0 460 440" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="stageGlow" cx="50%" cy="46%" r="52%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+                    <stop offset="62%" stop-color="#ECE7FA" stop-opacity="0.72"/>
+                    <stop offset="100%" stop-color="#E4DEF7" stop-opacity="0"/>
+                  </radialGradient>
+                  <radialGradient id="sphereWhite" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stop-color="#FFFFFF"/>
+                    <stop offset="55%" stop-color="#ECEBF6"/>
+                    <stop offset="100%" stop-color="#C8C6DE"/>
+                  </radialGradient>
+                  <radialGradient id="sphereBlue" cx="34%" cy="28%" r="70%">
+                    <stop offset="0%" stop-color="#A6B4FC"/>
+                    <stop offset="52%" stop-color="#586CE0"/>
+                    <stop offset="100%" stop-color="#2D3B8E"/>
+                  </radialGradient>
+                  <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#3E4473" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#3E4473" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="230" cy="215" r="195" fill="url(#stageGlow)"/>
+                <ellipse cx="230" cy="360" rx="145" ry="22" fill="url(#floorShadow)"/>
+
+                <!-- Architectural CareLoop Ring -->
+                <ellipse cx="230" cy="222" rx="164" ry="44" transform="rotate(-14 230 222)" stroke="#B7BBE6" stroke-width="1.6"/>
+                <ellipse cx="230" cy="222" rx="140" ry="34" transform="rotate(11 230 222)" stroke="#C9CEF0" stroke-width="1.2" stroke-dasharray="6 6"/>
+
+                <!-- Minimal Studio Frame Bar -->
+                <rect x="115" y="76" width="230" height="5" rx="2.5" fill="#D5D2E8"/>
+
+                <!-- Pendulum Filaments + Equilibrium Spheres -->
+                <g class="pendulum-left">
+                  <line x1="154" y1="81" x2="132" y2="230" stroke="#9B9EBA" stroke-width="1.5"/>
+                  <circle cx="132" cy="238" r="27" fill="url(#sphereBlue)"/>
+                </g>
+                <line x1="192" y1="81" x2="192" y2="246" stroke="#A6A9C3" stroke-width="1.5"/>
+                <circle cx="192" cy="252" r="27" fill="url(#sphereWhite)"/>
+                <line x1="230" y1="81" x2="230" y2="246" stroke="#A6A9C3" stroke-width="1.5"/>
+                <circle cx="230" cy="252" r="27" fill="url(#sphereWhite)"/>
+                <line x1="268" y1="81" x2="268" y2="246" stroke="#A6A9C3" stroke-width="1.5"/>
+                <circle cx="268" cy="252" r="27" fill="url(#sphereWhite)"/>
+                <g class="pendulum-right">
+                  <line x1="306" y1="81" x2="328" y2="230" stroke="#9B9EBA" stroke-width="1.5"/>
+                  <circle cx="328" cy="238" r="27" fill="url(#sphereBlue)"/>
+                </g>
+
+                <!-- Precision Orbital Nodes -->
+                <circle cx="80" cy="182" r="6" fill="#4E62D0"/>
+                <circle cx="382" cy="264" r="5" fill="#0D9488"/>
+              </svg>
+            </div>
+            <div class="stage-caption">
+              <span class="caption-badge">CareLoop Sync</span>
+              <span>Balanced flow across Patient, Nurse, Doctor &amp; Admin</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- B. THE PROBLEM -->
+    <section id="problem" class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">The Clinical Challenge</span>
+          <h2>Hospitals run in real time, but their software tools stay fragmented.</h2>
+          <p>Point-solution telehealth apps stop at booking. Critical arrival details, ward checks, and handoff notes remain scattered across separate systems.</p>
+        </div>
+
+        <div class="problem-grid">
+          <article class="clinical-card reveal">
+            <span class="step-num">01</span>
+            <h3>Disconnected Hospital Workflows</h3>
+            <p>OPD consultations, emergency arrivals, nursing triage, and discharge check-ins operate in silos without a shared operational thread.</p>
+          </article>
+          <article class="clinical-card reveal">
+            <span class="step-num">02</span>
+            <h3>Delayed Team Communication</h3>
+            <p>Changes in patient symptoms or family updates wait on manual phone calls instead of structured, priority-routed nursing alerts.</p>
+          </article>
+          <article class="clinical-card reveal">
+            <span class="step-num">03</span>
+            <h3>Fragmented Patient Information</h3>
+            <p>Doctors and nurses lose precious minutes hunting through past prescriptions, lab PDFs, and scattered arrival notes.</p>
+          </article>
+          <article class="clinical-card reveal">
+            <span class="step-num">04</span>
+            <h3>Untracked Clinical Tasks</h3>
+            <p>Without live acknowledgement deadlines and escalation rules, overdue assessments risk slipping between shift changes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- C. OUR SOLUTION -->
+    <section id="solution" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">The ConsultOne Architecture</span>
+          <h2>One connected timeline from hospital gate to post-discharge recovery.</h2>
+          <p>Every interaction normalizes into a CareLoop event that updates the patient timeline, assigns owned staff tasks, and enforces clinician-approved SLAs.</p>
+        </div>
+
+        <div class="journey-rail">
+          <div class="journey-step reveal">
+            <div class="journey-tag">Stage 01</div>
+            <h3>Arrival &amp; QR Check-In</h3>
+            <p>Patients scan a hospital QR code or book online. The Greeter collects structured symptoms in Telugu, Hindi, or English.</p>
+          </div>
+          <div class="journey-step reveal">
+            <div class="journey-tag">Stage 02</div>
+            <h3>CareLoop Rule Routing</h3>
+            <p>CareLoop creates the encounter timeline entry and opens an assigned nursing assessment task with a live SLA clock.</p>
+          </div>
+          <div class="journey-step reveal">
+            <div class="journey-tag">Stage 03</div>
+            <h3>Monitoring &amp; Escalation</h3>
+            <p>Watcher check-ins and nurse vitals trigger clinician-reviewed alerts; unacknowledged tasks escalate automatically.</p>
+          </div>
+          <div class="journey-step reveal">
+            <div class="journey-tag">Stage 04</div>
+            <h3>Doctor Handoff &amp; Follow-Up</h3>
+            <p>Doctors verify AI clinical handoffs, respond to consultations, and transition patients cleanly to post-discharge reminders.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. FOUR ROLE-BASED EXPERIENCES -->
+    <section id="roles" class="section section-lavender">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Four Dedicated Workspaces</span>
+          <h2>Tailored views backed by one live clinical database.</h2>
+          <p>Inspect how each role experiences ConsultOne AI using real screenshots from our live production platform.</p>
+        </div>
+
+        <div class="role-tabs reveal" role="tablist" aria-label="Role Workspaces">
+          <button class="role-tab is-active" role="tab" aria-selected="true" data-role="patient">Patient Companion</button>
+          <button class="role-tab" role="tab" aria-selected="false" data-role="nurse">Nurse Operations</button>
+          <button class="role-tab" role="tab" aria-selected="false" data-role="doctor">Doctor Workspace</button>
+          <button class="role-tab" role="tab" aria-selected="false" data-role="admin">Admin Command</button>
+        </div>
+
+        <div class="role-panel-card reveal" id="roleShowcasePanel">
+          <div class="role-panel-copy">
+            <span class="role-badge" id="panelBadge">Patient Portal</span>
+            <h3 id="panelTitle">Calm health companion from booking to recovery</h3>
+            <p id="panelDesc">Manage appointments, QR ER check-ins, multilingual voice guidance, unified health timelines, medical report extraction, and consented family updates.</p>
+            <ul class="role-points" id="panelPoints">
+              <li>Free &amp; paid specialist directory with Razorpay/wallet checkout</li>
+              <li>Unified chronological timeline of consults, lab reports, and ER visits</li>
+              <li>Granular family access sharing with instant consent revocation</li>
+            </ul>
+            <div class="panel-actions">
+              <a id="panelLoginLink" href="/app#/login?role=patient" class="btn btn-primary">Open Patient Login →</a>
+              <a href="/app#/start" class="btn btn-ghost">Create Account</a>
+            </div>
+          </div>
+
+          <div class="role-panel-media">
+            <div class="browser-frame">
+              <div class="browser-chrome">
+                <span class="dots"><i></i><i></i><i></i></span>
+                <span class="url-pill">https://add-android-app-d7a3f.web.app</span>
+              </div>
+              <img id="panelImage" src="landing-assets/screens/patient-dashboard.png" alt="ConsultOne AI Patient Dashboard screenshot" loading="lazy" decoding="async">
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- E. AI-POWERED COORDINATION -->
+    <section id="ai" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Responsible Clinical AI</span>
+          <h2>Four specialized coordination agents with human clinicians in control.</h2>
+          <p>Our agents structure workflows, surface red flags, and remove clerical friction—never diagnosing autonomously or delaying emergency care.</p>
+        </div>
+
+        <div class="agents-grid">
+          <article class="agent-card reveal">
+            <div class="agent-header">
+              <span class="agent-pill">Arrival</span>
+              <h3>Greeter Agent</h3>
+            </div>
+            <p>Guides QR check-ins, captures initial symptoms across Telugu, Hindi, and English, and enters structured triage context directly into CareLoop.</p>
+          </article>
+          <article class="agent-card reveal">
+            <div class="agent-header">
+              <span class="agent-pill">Monitoring</span>
+              <h3>Watcher Agent</h3>
+            </div>
+            <p>Runs repeated symptom check-ins during waiting-room stays and post-discharge recovery, flagging deterioration rules for staff review.</p>
+          </article>
+          <article class="agent-card reveal">
+            <div class="agent-header">
+              <span class="agent-pill">Communication</span>
+              <h3>Comforter Agent</h3>
+            </div>
+            <p>Explains medical reports in clear patient-friendly language and relays authorized care status to consented family caregivers.</p>
+          </article>
+          <article class="agent-card reveal">
+            <div class="agent-header">
+              <span class="agent-pill">Coordination</span>
+              <h3>Commander Agent</h3>
+            </div>
+            <p>Monitors CareLoop task deadlines, coordinates waiting-room queues, notifies nurses, and escalates overdue alerts to physicians.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- F. PRODUCT SHOWCASE GALLERY -->
+    <section id="showcase" class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Live Production Screens</span>
+          <h2>Built for daily clinical clarity across web and Android.</h2>
+          <p>Real screenshots from our deployed Flutter Web interface running on Firebase Hosting and Render.</p>
+        </div>
+
+        <div class="showcase-grid">
+          <figure class="showcase-item reveal">
+            <img src="landing-assets/screens/nurse-dashboard.png" alt="ConsultOne Nurse Operations Dashboard showing ER queue and CareLoop tasks" loading="lazy" decoding="async">
+            <figcaption>
+              <strong>Nurse Operations &amp; SLA Queue</strong>
+              <span>Live ER patient waiting queue, observation recording, and single-tap task acknowledgements.</span>
+            </figcaption>
+          </figure>
+          <figure class="showcase-item reveal">
+            <img src="landing-assets/screens/doctor-dashboard.png" alt="ConsultOne Doctor Clinical Workspace showing active case queue and handoffs" loading="lazy" decoding="async">
+            <figcaption>
+              <strong>Doctor Clinical Workspace</strong>
+              <span>Consultation review queue, AI handoff verification, prescriptions, and clinical copilot tools.</span>
+            </figcaption>
+          </figure>
+          <figure class="showcase-item reveal">
+            <img src="landing-assets/screens/admin-dashboard.png" alt="ConsultOne Hospital Command Center showing operational metrics" loading="lazy" decoding="async">
+            <figcaption>
+              <strong>Hospital Command Center</strong>
+              <span>Check-in-to-review metrics, SLA breach visibility, staff workload, and verifiable audit trails.</span>
+            </figcaption>
+          </figure>
+          <figure class="showcase-item reveal">
+            <img src="landing-assets/screens/patient-dashboard.png" alt="ConsultOne Patient Health Companion with timeline and doctor directory" loading="lazy" decoding="async">
+            <figcaption>
+              <strong>Unified Patient Companion</strong>
+              <span>QR check-in launcher, doctor booking directory, health timeline, and family circle controls.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- G. PRIVACY & ACCOUNTABILITY -->
+    <section id="security" class="section">
+      <div class="container">
+        <div class="governance-layout reveal">
+          <div class="governance-copy">
+            <span class="section-kicker">Privacy, Safety &amp; Auditability</span>
+            <h2>Clinical trust enforced at the API and database layer.</h2>
+            <p>Healthcare coordination demands more than clean screens. ConsultOne AI verifies every request with scoped JWT credentials, clinician verification gates, and traceable event logs.</p>
+          </div>
+
+          <div class="governance-list">
+            <div class="gov-item">
+              <h4>Role-Scoped Backend Authorization</h4>
+              <p>Separate Patient, Nurse, Doctor, and Admin JWT secrets ensure patients and staff can only reach authorized endpoints and patient-scoped records.</p>
+            </div>
+            <div class="gov-item">
+              <h4>Consent-First Family Access</h4>
+              <p>Patients generate invite codes with granular permission toggles and can revoke family access immediately from their consent hub.</p>
+            </div>
+            <div class="gov-item">
+              <h4>Clinician Verification &amp; Oversight</h4>
+              <p>Newly registered doctors remain unverified until approved by Hospital Admin. AI summaries and escalations stay clearly labeled for human review.</p>
+            </div>
+            <div class="gov-item">
+              <h4>Immutable Operational Audit Trails</h4>
+              <p>Sign-ins, alert acknowledgements, escalations, doctor approvals, and consent changes write persistent timestamps to MongoDB audit logs.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- H. FINAL CTA & FOOTER -->
+    <section class="section final-cta-section">
+      <div class="container">
+        <div class="final-cta-card reveal">
+          <span class="section-kicker">Launch Workspace</span>
+          <h2>Ready to coordinate every stage of hospital care?</h2>
+          <p>Select your role portal to sign in with existing credentials, create an account, or explore Isolated Demo Mode.</p>
+          <div class="final-login-row">
+            <a class="btn btn-primary" href="/app#/login?role=patient">Patient Login</a>
+            <a class="btn btn-secondary" href="/app#/login?role=doctor">Doctor Login</a>
+            <a class="btn btn-secondary" href="/app#/login?role=nurse">Nurse Login</a>
+            <a class="btn btn-secondary" href="/app#/login?role=admin">Admin Login</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand">ConsultOne AI</div>
+        <p class="footer-note">Every patient journey connected. Every clinical action coordinated.</p>
+      </div>
+      <div class="footer-col">
+        <h5>Portals</h5>
+        <a href="/app#/login?role=patient">Patient Portal</a>
+        <a href="/app#/login?role=doctor">Doctor Workspace</a>
+        <a href="/app#/login?role=nurse">Nurse Station</a>
+        <a href="/app#/login?role=admin">Hospital Admin</a>
+      </div>
+      <div class="footer-col">
+        <h5>Platform</h5>
+        <a href="#solution">CareLoop Engine</a>
+        <a href="#roles">Role Workspaces</a>
+        <a href="#ai">Clinical AI Agents</a>
+        <a href="#security">Privacy &amp; Audit</a>
+      </div>
+      <div class="footer-col">
+        <h5>Architecture</h5>
+        <span>Flutter Web &amp; Android</span>
+        <span>Node.js &amp; Express API</span>
+        <span>MongoDB Atlas &amp; Firebase</span>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>ConsultOne AI — Hospital Care Coordination Platform</span>
+      <span>AI tools assist clinicians and never replace medical judgment.</span>
+    </div>
+  </footer>
+
+  <script src="landing.js" defer></script>
+</body>
+</html>

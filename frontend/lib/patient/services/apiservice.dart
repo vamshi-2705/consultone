@@ -4,7 +4,44 @@ import 'package:frontend/config/app_config.dart';
 
 class ApiService {
   static String get baseUrl => AppConfig.baseUrl;
-  static const Duration timeout = Duration(seconds: 30);
+  static const Duration timeout = Duration(seconds: 65);
+
+  /// Extracts a human-readable error message from JSON responses (including Zod objects).
+  Exception _extractErrorException(String body, int statusCode) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final err = decoded['error'];
+        if (err is String && err.trim().isNotEmpty) {
+          return Exception(err.trim());
+        }
+        if (err is Map) {
+          final issues = err['issues'] ?? err['errors'];
+          if (issues is List && issues.isNotEmpty) {
+            final first = issues.first;
+            if (first is Map && first['message'] != null) {
+              return Exception(first['message'].toString());
+            }
+          }
+          final rawMsg = err['message'];
+          if (rawMsg is String && rawMsg.trim().isNotEmpty) {
+            try {
+              final nested = jsonDecode(rawMsg);
+              if (nested is List && nested.isNotEmpty && nested.first is Map) {
+                final m = nested.first['message'];
+                if (m != null) return Exception(m.toString());
+              }
+            } catch (_) {}
+          }
+        }
+        final fallback = decoded['msg'] ?? decoded['message'];
+        if (fallback != null && fallback.toString().trim().isNotEmpty) {
+          return Exception(fallback.toString().trim());
+        }
+      }
+    } catch (_) {}
+    return Exception('Error: $statusCode${body.isNotEmpty ? ' - $body' : ''}');
+  }
 
   /// Submit consultation form with optional file (multipart). [fileBytes] and [fileName] can be null if no file.
   Future<Map<String, dynamic>> postForm(
@@ -44,18 +81,7 @@ class ApiService {
       final response = await http.Response.fromStream(streamed);
 
       if (response.statusCode >= 400) {
-        try {
-          final errorData = jsonDecode(response.body) as Map<String, dynamic>;
-          throw Exception(
-            errorData["error"] ??
-                errorData["msg"] ??
-                errorData["message"] ??
-                'Error: ${response.statusCode}',
-          );
-        } catch (e) {
-          if (e is Exception) rethrow;
-          throw Exception('Error: ${response.statusCode} - ${response.body}');
-        }
+        throw _extractErrorException(response.body, response.statusCode);
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -90,18 +116,7 @@ class ApiService {
           );
 
       if (response.statusCode >= 400) {
-        try {
-          final errorData = jsonDecode(response.body) as Map<String, dynamic>;
-          throw Exception(
-            errorData["error"] ??
-                errorData["msg"] ??
-                errorData["message"] ??
-                'Error: ${response.statusCode}',
-          );
-        } catch (e) {
-          if (e is Exception) rethrow;
-          throw Exception('Error: ${response.statusCode} - ${response.body}');
-        }
+        throw _extractErrorException(response.body, response.statusCode);
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -131,18 +146,7 @@ class ApiService {
           );
 
       if (response.statusCode >= 400) {
-        try {
-          final errorData = jsonDecode(response.body) as Map<String, dynamic>;
-          throw Exception(
-            errorData["error"] ??
-                errorData["msg"] ??
-                errorData["message"] ??
-                'Error: ${response.statusCode}',
-          );
-        } catch (e) {
-          if (e is Exception) rethrow;
-          throw Exception('Error: ${response.statusCode} - ${response.body}');
-        }
+        throw _extractErrorException(response.body, response.statusCode);
       }
 
       final data = jsonDecode(response.body);
@@ -177,18 +181,7 @@ class ApiService {
           );
 
       if (response.statusCode >= 400) {
-        try {
-          final errorData = jsonDecode(response.body) as Map<String, dynamic>;
-          throw Exception(
-            errorData["error"] ??
-                errorData["msg"] ??
-                errorData["message"] ??
-                'Error: ${response.statusCode}',
-          );
-        } catch (e) {
-          if (e is Exception) rethrow;
-          throw Exception('Error: ${response.statusCode} - ${response.body}');
-        }
+        throw _extractErrorException(response.body, response.statusCode);
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -221,18 +214,7 @@ class ApiService {
           );
 
       if (response.statusCode >= 400) {
-        try {
-          final errorData = jsonDecode(response.body) as Map<String, dynamic>;
-          throw Exception(
-            errorData["error"] ??
-                errorData["msg"] ??
-                errorData["message"] ??
-                'Error: ${response.statusCode}',
-          );
-        } catch (e) {
-          if (e is Exception) rethrow;
-          throw Exception('Error: ${response.statusCode} - ${response.body}');
-        }
+        throw _extractErrorException(response.body, response.statusCode);
       }
 
       if (response.body.isEmpty) return {'ok': true};

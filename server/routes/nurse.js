@@ -11,7 +11,7 @@ const router = express.Router();
 // Nurse signup (under default hospital or specified hospitalId)
 router.post("/signup", async (req, res) => {
   try {
-    const { name, email, password, phone, hospitalId } = req.body;
+    const { name, email, password, phone, hospitalId } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ error: "Name, email, and password are required" });
     }

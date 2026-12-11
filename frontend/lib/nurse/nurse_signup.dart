@@ -135,6 +135,14 @@ class _NurseSignupScreenState extends ConsumerState<NurseSignupScreen> {
                         labelText: 'Phone Number (optional)',
                         prefixIcon: Icon(LucideIcons.phone, size: 17),
                       ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        final clean = v.replaceAll(RegExp(r'[\s\-()]'), '');
+                        if (!RegExp(r'^\+?\d{10,15}$').hasMatch(clean)) {
+                          return 'Enter valid phone (10–15 digits)';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 20),
                     state.isLoading

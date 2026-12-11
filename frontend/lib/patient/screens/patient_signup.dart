@@ -1,30 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
-import 'package:frontend/patient/services/authgate.dart';
-import 'package:frontend/patient/patienthome.dart';
 
-class PatientSignupScreen extends StatelessWidget {
+class PatientSignupScreen extends ConsumerStatefulWidget {
   const PatientSignupScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return AuthGate(
-      child: PatientHome(),
-      fallback: _SignupForm(),
-    );
-  }
+  ConsumerState<PatientSignupScreen> createState() =>
+      _PatientSignupScreenState();
 }
 
-class _SignupForm extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<_SignupForm> createState() => _SignupFormState();
-}
-
-class _SignupFormState extends ConsumerState<_SignupForm> {
+class _PatientSignupScreenState extends ConsumerState<PatientSignupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
@@ -45,7 +35,7 @@ class _SignupFormState extends ConsumerState<_SignupForm> {
 
     final data = {
       'name': _nameCtrl.text.trim(),
-      'email': _emailCtrl.text.trim(),
+      'email': _emailCtrl.text.trim().toLowerCase(),
       'password': _passwordCtrl.text,
       'phoneNo': _phoneCtrl.text.trim(),
     };
@@ -54,10 +44,15 @@ class _SignupFormState extends ConsumerState<_SignupForm> {
     final success = await auth.signUp(data, false);
     if (!mounted) return;
 
-    if (!success) {
+    if (success) {
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.dashboard,
+        (_) => false,
+      );
+    } else {
       final state = ref.read(authProvider);
       final error = state.error ?? 'Signup failed';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      ConsultToast.show(context, error, isError: true);
     }
   }
 

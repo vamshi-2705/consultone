@@ -32,7 +32,10 @@ jobs:
 
       - name: Build Flutter Web (Production Render Backend)
         working-directory: frontend
-        run: flutter build web --release --no-tree-shake-icons --dart-define=API_BASE_URL=https://consultone-backend.onrender.com
+        run: |
+          flutter build web --release --no-tree-shake-icons --dart-define=API_BASE_URL=https://consultone-backend.onrender.com
+          cp build/web/index.html build/web/app.html
+          cp build/web/landing.html build/web/index.html
 
       - name: Deploy to Firebase Hosting (add-android-app-d7a3f)
         uses: FirebaseExtended/action-hosting-deploy@v0

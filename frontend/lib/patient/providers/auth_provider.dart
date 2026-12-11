@@ -1,9 +1,10 @@
+import 'dart:async';
+import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateNotifier, StateNotifierProvider;
 import 'package:frontend/patient/services/auth_service.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:frontend/patient/services/firebase_service.dart';
-import 'dart:developer' as developer;
 
 class AuthState {
   final bool isLoading;
@@ -105,13 +106,9 @@ class AuthController extends StateNotifier<AuthState> {
       await TokenStorage.saveUserRole(role);
       developer.log('✅ AuthController.login: login success, role=$role', name: 'AuthController');
       
-      // Save FCM token to backend after successful patient login
+      // Save FCM token asynchronously so browser/notification checks never block navigation
       if (role == 'patient') {
-        try {
-          await FirebaseService.saveFCMTokentobackend();
-        } catch (e) {
-          print('Error saving FCM token after login: $e');
-        }
+        unawaited(FirebaseService.saveFCMTokentobackend());
       }
     } else {
       state = state.copyWith(isLoading: false, error: error);
@@ -131,9 +128,7 @@ class AuthController extends StateNotifier<AuthState> {
     required String role,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
-    if (role == 'nurse') {
-      await TokenStorage.clearAll();
-    }
+    await TokenStorage.clearAll();
     final error = await _authService.signUp(
       data: data,
       isDoctor: role == 'doctor',
@@ -152,14 +147,10 @@ class AuthController extends StateNotifier<AuthState> {
           isLoading: false
         );
         
-        if (role == 'patient') {
-          try {
-            await FirebaseService.saveFCMTokentobackend();
-          } catch (e) {
-            print('Error saving FCM token after patient signup: $e');
-          }
-        }
         await TokenStorage.saveUserRole(role);
+        if (role == 'patient') {
+          unawaited(FirebaseService.saveFCMTokentobackend());
+        }
         developer.log('AuthController.signUp: signup success ($role)', name: 'AuthController');
         return true;
       }

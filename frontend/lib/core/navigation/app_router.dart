@@ -33,7 +33,10 @@ class AppRouter {
   AppRouter._();
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
-    final name = settings.name ?? AppRoutes.start;
+    final rawName = settings.name ?? AppRoutes.start;
+    final parsed = Uri.tryParse(rawName);
+    final name = (parsed?.path.isNotEmpty ?? false) ? parsed!.path : rawName;
+    final roleParam = parsed?.queryParameters['role'];
 
     if (name == AppRoutes.start) {
       return MaterialPageRoute(
@@ -44,7 +47,7 @@ class AppRouter {
     if (name == AppRoutes.login) {
       return MaterialPageRoute(
         settings: settings,
-        builder: (_) => const LoginScreen(),
+        builder: (_) => LoginScreen(initialRole: roleParam),
       );
     }
 

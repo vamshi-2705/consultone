@@ -21,7 +21,10 @@ class AuthService {
               : (effectiveRole == 'admin'
                   ? '/admin-api/login'
                   : '/patient/login');
-      final res = await _api.post(endpoint, {'email': email, 'password': password});
+      final res = await _api.post(endpoint, {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+      });
       final token = res['token'] as String?;
       developer.log('🔵 AuthService.login: endpoint=$endpoint, tokenPresent=${token != null}, resKeys=${res.keys.toList()}', name: 'AuthService');
       if (token == null || token.isEmpty) {
@@ -41,7 +44,7 @@ class AuthService {
       return null;
     } catch (e) {
       developer.log('❌ AuthService.login error: $e', name: 'AuthService');
-      return e.toString();
+      return e.toString().replaceFirst('Exception: ', '');
     }
   }
 
@@ -56,7 +59,11 @@ class AuthService {
       final endpoint = effectiveRole == 'doctor'
           ? '/doctor/signup'
           : (effectiveRole == 'nurse' ? '/nurse/signup' : '/patient/signup');
-      final res = await _api.post(endpoint, data);
+      final payload = Map<String, dynamic>.from(data);
+      if (payload['email'] is String) {
+        payload['email'] = (payload['email'] as String).trim().toLowerCase();
+      }
+      final res = await _api.post(endpoint, payload);
       developer.log('AuthService.signUp: endpoint=$endpoint, resKeys=${res.keys.toList()}', name: 'AuthService');
       if (effectiveRole != 'doctor') {
         // save role if provided
@@ -69,14 +76,16 @@ class AuthService {
         }
 
         final token = res['token'] as String?;
-        if (token != null && token.isNotEmpty) {
-          await TokenStorage.saveToken(token);
-          developer.log('AuthService.signUp: token saved (length=${token.length})', name: 'AuthService');
+        if (token == null || token.isEmpty) {
+          return res['error']?.toString() ?? res['msg']?.toString() ?? 'Signup failed';
         }
+        await TokenStorage.saveToken(token);
+        await TokenStorage.saveIsDemo(res['isDemo'] == true);
+        developer.log('AuthService.signUp: token saved (length=${token.length})', name: 'AuthService');
       }
       return null;
     } catch (e) {
-      return e.toString();
+      return e.toString().replaceFirst('Exception: ', '');
     }
   }
 

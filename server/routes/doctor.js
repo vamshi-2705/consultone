@@ -151,6 +151,8 @@ doctorRouter.post("/signup", async function (req, res) {
     const requireBody = z.object({
         email: z
             .string()
+            .trim()
+            .toLowerCase()
             .min(3, "Email must be at least 3 characters")
             .max(100, "Email too long")
             .email("Invalid email format"),
@@ -164,83 +166,97 @@ doctorRouter.post("/signup", async function (req, res) {
 
         name: z
             .string()
+            .trim()
             .min(3, "Name must be at least 3 characters")
             .max(100, "Name too long")
-            .regex(/^[A-Za-z ]+$/, "Name can only contain letters and spaces"),
+            .regex(/^[A-Za-z.\- ]+$/, "Name can only contain letters, spaces, dots, and hyphens"),
 
         phone: z
             .string()
-            .regex(/^[6-9]\d{9}$/, "Invalid Indian phone number (must be 10 digits starting 6–9)"),
+            .transform((val) => val.replace(/[\s\-()]/g, ""))
+            .refine(
+                (val) => /^\+?\d{10,15}$/.test(val),
+                "Phone number must contain 10 to 15 digits"
+            ),
 
         licenceId: z
             .string()
+            .trim()
             .min(5, "Licence ID should be at least 5 characters")
             .max(50, "Licence ID too long"),
 
         availTime: z
             .string()
+            .trim()
             .min(3, "Availability time is required")
             .max(50, "Too long for time field"),
 
-        fees: z
+        fees: z.coerce
             .number()
             .nonnegative("Fees must be 0 or a positive number"),
 
         speciality: z
-            .string(),
+            .string()
+            .trim()
+            .min(2, "Speciality is required"),
 
         experience: z
             .string()
+            .trim()
             .optional()
             .default("0 years")
     });
 
-    const parsedDataWithSuccess = requireBody.safeParse(req.body)
+    const parsedDataWithSuccess = requireBody.safeParse(req.body || {});
 
     if (!parsedDataWithSuccess.success) {
+        const issues = parsedDataWithSuccess.error.issues || [];
+        const firstMsg = issues[0]?.message || "Invalid doctor registration fields";
         return res.status(400).json({
-            msg: "Incorrect Format",
-            error: parsedDataWithSuccess.error
+            msg: firstMsg,
+            error: firstMsg,
+            issues,
         });
     }
     const { email, password, name, phone, licenceId, availTime, fees, speciality, experience } = parsedDataWithSuccess.data;
 
     try {
-        const hashedPassword = await bcrypt.hash(password, 5);
+        const hashedPassword = await bcrypt.hash(password, 10);
 
         await DoctorModel.create({
-            email, 
-        password: hashedPassword, 
-        name, 
-        phone, 
-        licenceId, 
-        availTime, 
-        fees, 
-        speciality,
-        experience
-
+            email,
+            password: hashedPassword,
+            name,
+            phone,
+            licenceId,
+            availTime,
+            fees,
+            speciality,
+            experience,
+            isVerified: false,
         });
 
     } catch (e) {
 
         if (e.code === 11000) {
             if (e.keyPattern?.email) {
-                return res.status(400).json({ msg: "Email already in use" });
+                return res.status(400).json({ msg: "Email already in use", error: "Email already in use" });
             }
             if (e.keyPattern?.licenceId) {
-                return res.status(400).json({ msg: "Licence ID already registered" });
+                return res.status(400).json({ msg: "Licence ID already registered", error: "Licence ID already registered" });
             }
+            return res.status(400).json({ msg: "Doctor account already exists", error: "Doctor account already exists" });
         }
 
         if (e.name === "ValidationError") {
             return res.status(400).json({
-                msg: "Schema validation failed",
-                error: e.message
+                msg: e.message || "Schema validation failed",
+                error: e.message || "Schema validation failed",
             });
         }
 
         console.log("Signup error:", e);
-        return res.status(500).json({ msg: "Internal server error" });
+        return res.status(500).json({ msg: "Internal server error", error: "Internal server error" });
     }
 
     return res.status(201).json({
@@ -253,42 +269,57 @@ doctorRouter.post("/signup", async function (req, res) {
 // signin route for doctor
 
 doctorRouter.post("/signin", async function (req, res) {
+    try {
+        const { email, password } = req.body || {};
+        if (!email || !password) {
+            return res.status(400).json({
+                msg: "Email and password are required",
+                error: "Email and password are required",
+            });
+        }
+        const normalizedEmail = String(email).toLowerCase().trim();
+        const doctor = await DoctorModel.findOne({
+            email: normalizedEmail
+        });
 
-    const { email, password } = req.body
-    const doctor = await DoctorModel.findOne({
-        email: email
-    })
-
-    if (!doctor) {
-        return res.status(404).json({
-            msg: "Doctor does not exist in our db"
-        })
-    }
-
-    const passwordMatched = await bcrypt.compare(password, doctor.password)
-
-    if (passwordMatched) {
-        // Only allow login if doctor is verified
-        if (!doctor.isVerified) {
-            return res.status(403).json({
-                msg: "Doctor account is not verified. Please wait for verification."
+        if (!doctor) {
+            return res.status(404).json({
+                msg: "Doctor does not exist in our db",
+                error: "Doctor account not found"
             });
         }
 
-        const token = createToken(doctor)
+        const passwordMatched = await bcrypt.compare(String(password), doctor.password);
 
-        return res.json({
-            token: token,
-            doctorName: doctor.name,
-            isDemo: Boolean(doctor.is_demo),
-        })
-    } else {
-        return res.status(401).json({
-            msg: "Incorrect Credentials"
-        })
+        if (passwordMatched) {
+            // Only allow login if doctor is verified
+            if (!doctor.isVerified) {
+                return res.status(403).json({
+                    msg: "Doctor account is not verified. Please wait for verification.",
+                    error: "Doctor account is not verified. Please wait for verification."
+                });
+            }
+
+            const token = createToken(doctor);
+
+            return res.json({
+                token: token,
+                doctorName: doctor.name,
+                isDemo: Boolean(doctor.is_demo),
+            });
+        } else {
+            return res.status(401).json({
+                msg: "Incorrect Credentials",
+                error: "Incorrect Credentials"
+            });
+        }
+    } catch (e) {
+        console.log("Doctor signin error:", e);
+        return res.status(500).json({
+            msg: "Internal server error",
+            error: "Internal server error"
+        });
     }
-
-
 })
 
 // this is route for showing unsolved normal cases

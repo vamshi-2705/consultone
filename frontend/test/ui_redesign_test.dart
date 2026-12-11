@@ -33,6 +33,7 @@ import 'package:frontend/patient/screens/consultation_form_page.dart';
 import 'package:frontend/patient/screens/login_screen.dart';
 import 'package:frontend/patient/screens/patientHistory.dart';
 import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
+import 'package:frontend/patient/screens/patient_signup.dart';
 import 'package:frontend/reportAnalyzer/report_analyzer.dart';
 import 'package:frontend/start_page.dart';
 
@@ -210,6 +211,7 @@ void main() {
     final screens = <Widget>[
       const StartPage(),
       const LoginScreen(),
+      const PatientSignupScreen(),
       const NurseSignupScreen(),
       const ConsultAi(embedded: true),
       const ReportAnalyzer(embedded: true),
@@ -332,6 +334,20 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          key: const ValueKey('login-role-query-route'),
+          theme: AppTheme.buildDarkTheme(),
+          initialRoute: '${AppRoutes.login}?role=doctor',
+          onGenerateRoute: AppRouter.onGenerateRoute,
+        ),
+      ),
+    );
+    await tester.pump();
+    final loginWidget = tester.widget<LoginScreen>(find.byType(LoginScreen));
+    expect(loginWidget.initialRole, 'doctor');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
           key: const ValueKey('guarded-route'),
           theme: AppTheme.buildDarkTheme(),
           initialRoute: AppRoutes.erDashboard,
@@ -342,6 +358,61 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.takeException(), isNull);
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets(
+      'Mobile hamburger button respects Android status bar / cutout insets and has >=48x48 touch target across all 4 roles',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+
+    for (final role in ['patient', 'nurse', 'doctor', 'admin']) {
+      await tester.pumpWidget(
+        _wrapTestApp(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(top: 48, bottom: 24),
+              viewPadding: EdgeInsets.only(top: 48, bottom: 24),
+            ),
+            child: ConsultOneShell(
+              activeRoute: AppRoutes.dashboard,
+              role: role,
+              pageTitle: 'Dashboard',
+              userName: 'Tester',
+              child: const Center(child: Text('Body Content')),
+            ),
+          ),
+          appKey: ValueKey('safe-area-$role'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final btnFinder = find.ancestor(
+        of: find.byIcon(LucideIcons.menu),
+        matching: find.byType(IconButton),
+      );
+      expect(btnFinder, findsOneWidget);
+
+      final rect = tester.getRect(btnFinder);
+      expect(rect.top, greaterThanOrEqualTo(48.0),
+          reason: 'Hamburger button for $role must clear the 48px status bar');
+      expect(rect.width, greaterThanOrEqualTo(48.0));
+      expect(rect.height, greaterThanOrEqualTo(48.0));
+
+      // Verify tapping reliably opens and closes the navigation drawer
+      await tester.tap(btnFinder);
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+
+      // Close drawer by tapping outside barrier
+      await tester.tapAt(const Offset(350, 400));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+    }
 
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();

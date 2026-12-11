@@ -85,8 +85,10 @@ class _DoctorSignupScreenState
   }
 
   bool _validateForm() {
-    if (nameCtrl.text.trim().isEmpty) {
-      _showErrorDialog('Please enter your full name');
+    final cleanName = nameCtrl.text.trim();
+    if (cleanName.length < 3 || !RegExp(r'^[A-Za-z.\- ]+$').hasMatch(cleanName)) {
+      _showErrorDialog(
+          'Please enter a valid full name (at least 3 letters, e.g. Dr. Aarav Sharma)');
       return false;
     }
     if (emailCtrl.text.trim().isEmpty || !emailCtrl.text.contains('@')) {
@@ -102,12 +104,13 @@ class _DoctorSignupScreenState
           'Password must be at least 8 characters with 1 uppercase letter, 1 number, and 1 special character');
       return false;
     }
-    if (phoneCtrl.text.trim().isEmpty) {
-      _showErrorDialog('Please enter your phone number');
+    final normalizedPhone = phoneCtrl.text.replaceAll(RegExp(r'[\s\-()]'), '');
+    if (!RegExp(r'^\+?\d{10,15}$').hasMatch(normalizedPhone)) {
+      _showErrorDialog('Please enter a valid phone number (10 to 15 digits)');
       return false;
     }
-    if (licenseCtrl.text.trim().isEmpty) {
-      _showErrorDialog('Please enter your license number');
+    if (licenseCtrl.text.trim().length < 5) {
+      _showErrorDialog('License number must be at least 5 characters');
       return false;
     }
     if (experienceCtrl.text.trim().isEmpty) {
@@ -124,7 +127,11 @@ class _DoctorSignupScreenState
       return false;
     }
     try {
-      double.parse(feesCtrl.text.trim());
+      final parsedFees = double.parse(feesCtrl.text.trim());
+      if (parsedFees < 0) {
+        _showErrorDialog('Consultation fees must be 0 or greater');
+        return false;
+      }
     } catch (e) {
       _showErrorDialog('Consultation fees must be a valid number');
       return false;
@@ -145,9 +152,9 @@ class _DoctorSignupScreenState
 
     final model = DoctorSignupModel(
       name: nameCtrl.text.trim(),
-      email: emailCtrl.text.trim(),
+      email: emailCtrl.text.trim().toLowerCase(),
       password: passCtrl.text.trim(),
-      phone: phoneCtrl.text.trim(),
+      phone: phoneCtrl.text.replaceAll(RegExp(r'[\s\-()]'), ''),
       licenceId: licenseCtrl.text.trim(),
       speciality: (_selectedSpeciality ?? specialityCtrl.text.trim()),
       experience: experienceCtrl.text.trim(),

@@ -105,7 +105,7 @@ class DoctorAuthNotifier extends Notifier<bool> {
       developer.log('🗑️ Doctor Login: Cleared all stored tokens before fresh login',
           name: 'DoctorLogin');
 
-      final requestBody = {"email": email, "password": password};
+      final requestBody = {"email": email.trim().toLowerCase(), "password": password};
       developer.log('🔵 Doctor Login Request: $requestBody',
           name: 'DoctorLogin');
 
@@ -123,6 +123,7 @@ class DoctorAuthNotifier extends Notifier<bool> {
         // Save fresh token and doctor role
         await TokenStorage.saveToken(response['token']);
         await TokenStorage.saveUserRole('doctor');
+        await TokenStorage.saveIsDemo(response['isDemo'] == true);
         developer.log('✅ Doctor Login: Token and role saved successfully',
             name: 'DoctorLogin');
         return {

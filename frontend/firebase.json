@@ -31,6 +31,14 @@
     ],
     "rewrites": [
       {
+        "source": "/app",
+        "destination": "/app.html"
+      },
+      {
+        "source": "/app/**",
+        "destination": "/app.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

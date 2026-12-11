@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
@@ -9,7 +11,8 @@ import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final String? initialRole;
+  const LoginScreen({super.key, this.initialRole});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -24,6 +27,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _showDemoPanel = false;
   bool _demoBusy = false;
   String? _inlineError;
+
+  @override
+  void initState() {
+    super.initState();
+    final candidate = widget.initialRole ??
+        (kIsWeb ? _extractQueryRole() : null);
+    if (candidate == 'patient' ||
+        candidate == 'doctor' ||
+        candidate == 'nurse' ||
+        candidate == 'admin') {
+      _selectedRole = candidate!;
+    }
+  }
+
+  String? _extractQueryRole() {
+    final direct = Uri.base.queryParameters['role'];
+    if (direct != null && direct.isNotEmpty) return direct.toLowerCase();
+    final frag = Uri.base.fragment;
+    final qIdx = frag.indexOf('?');
+    if (qIdx >= 0) {
+      return Uri.splitQueryString(frag.substring(qIdx + 1))['role']?.toLowerCase();
+    }
+    return null;
+  }
 
   @override
   void dispose() {
@@ -352,6 +379,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ],
                                 ),
                               ),
+                            if (kIsWeb) ...[
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                onPressed: () => launchUrl(
+                                  Uri.parse('/'),
+                                  webOnlyWindowName: '_self',
+                                ),
+                                icon: const Icon(
+                                  LucideIcons.arrowLeft,
+                                  size: 14,
+                                  color: AppColors.textMuted,
+                                ),
+                                label: Text(
+                                  'Back to ConsultOne Overview',
+                                  style: GoogleFonts.manrope(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

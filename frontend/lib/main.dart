@@ -60,7 +60,28 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _routeInitial() async {
-    await Future.delayed(const Duration(milliseconds: 900));
+    await Future.delayed(const Duration(milliseconds: 500));
+    String initialName =
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    if (kIsWeb && Uri.base.fragment.isNotEmpty) {
+      final frag = Uri.base.fragment;
+      initialName = frag.startsWith('/') ? frag : '/$frag';
+    } else if (kIsWeb &&
+        initialName == '/' &&
+        (Uri.base.path == AppRoutes.login || Uri.base.path == AppRoutes.start)) {
+      initialName = Uri.base.toString();
+    }
+    final initialUri = Uri.tryParse(initialName);
+    final initialPath = initialUri?.path ?? '';
+    final hasExplicitAuthRoute =
+        initialPath == AppRoutes.login || initialPath == AppRoutes.start;
+
+    if (!mounted) return;
+    if (hasExplicitAuthRoute) {
+      Navigator.of(context).pushReplacementNamed(initialName);
+      return;
+    }
+
     final token = await TokenStorage.getToken();
     if (!mounted) return;
     if (token != null && token.isNotEmpty) {

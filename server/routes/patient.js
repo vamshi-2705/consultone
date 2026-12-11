@@ -53,22 +53,26 @@ const uploadToCloudinary = (buffer, folder) => {
 // signup of patient ---------->
 router.route("/signup").post(async (req, res) => {
     try {
-        const { name, email, password, phoneNo } = req.body;
+        const { name, email, password, phoneNo } = req.body || {};
 
         if (!name || !email || !password || !phoneNo) {
-            return res.status(400).json({ error: "fill all the fields" });
+            return res.status(400).json({ error: "Please fill all required fields" });
         }
-        const user = await Patient.findOne({ email });
+        if (String(password).length < 6) {
+            return res.status(400).json({ error: "Password must be at least 6 characters" });
+        }
+        const normalizedEmail = String(email).toLowerCase().trim();
+        const user = await Patient.findOne({ email: normalizedEmail });
         if (user) {
-            return res.status(400).json({ error: "user already exist" });
+            return res.status(400).json({ error: "An account already exists with this email" });
         }
-        const hashedpassword = await bcrypt.hash(password, 10);
+        const hashedpassword = await bcrypt.hash(String(password), 10);
 
         const newPatient = await Patient.create({
-            name,
-            email,
+            name: String(name).trim(),
+            email: normalizedEmail,
             password: hashedpassword,
-            phoneNo,
+            phoneNo: String(phoneNo).trim(),
         });
         const token = createPatientToken(newPatient);
         recordCareEvent({
@@ -82,8 +86,15 @@ router.route("/signup").post(async (req, res) => {
             severity: "info",
             idempotencyKey: `patient-reg:${newPatient._id}`,
         }).catch(() => {});
-        return res.status(201).json({ token, role: "patient" });
+        return res.status(201).json({
+            token,
+            role: "patient",
+            isDemo: Boolean(newPatient.is_demo),
+        });
     } catch (error) {
+        if (error && error.code === 11000) {
+            return res.status(400).json({ error: "An account already exists with this email" });
+        }
         console.error("Patient signup error:", error);
         return res.status(500).json({ error: "Signup failed" });
     }
@@ -91,15 +102,16 @@ router.route("/signup").post(async (req, res) => {
 // patient login -------->
 router.route("/login").post(async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body || {};
         if (!email || !password) {
             return res.status(400).json({ error: "Email and password are required" });
         }
-        const patient = await Patient.findOne({ email });
+        const normalizedEmail = String(email).toLowerCase().trim();
+        const patient = await Patient.findOne({ email: normalizedEmail });
         if (!patient) {
             return res.status(401).json({ error: "Invalid email or password" });
         }
-        const match = await bcrypt.compare(password, patient.password);
+        const match = await bcrypt.compare(String(password), patient.password);
         if (!match) {
             return res.status(401).json({ error: "Invalid email or password" });
         }
