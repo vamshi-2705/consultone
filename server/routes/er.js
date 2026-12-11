@@ -18,6 +18,9 @@ const { generateGreeting, handleGreeterMessage } = require("../services/er/greet
 const { sendWatcherCheckin, handleWatcherResponse } = require("../services/er/watcherAgent");
 const { handleComforterMessage } = require("../services/er/comforterAgent");
 const { updateQueue, getDashboardData } = require("../services/er/commanderAgent");
+const { recordCareEvent } = require("../services/careLoopService");
+const { demoFilter } = require("../services/demoIsolation");
+const CareTask = require("../model/careTaskModel");
 
 const router = express.Router();
 
@@ -52,6 +55,7 @@ async function checkValidClinician(req, res, next) {
         name: nursePayload.name || "Nurse",
         role: "nurse",
         hospitalId: nursePayload.hospitalId,
+        isDemo: Boolean(nursePayload.isDemo),
       };
       return next();
     }
@@ -62,7 +66,7 @@ async function checkValidClinician(req, res, next) {
   try {
     const docPayload = validateDoctorToken(token);
     if (docPayload && docPayload.id) {
-      const doctor = await DoctorModel.findById(docPayload.id).select("name");
+      const doctor = await DoctorModel.findById(docPayload.id).select("name is_demo");
       if (doctor) {
         const hospital = await ensureDefaultHospital();
         req.clinician = {
@@ -70,6 +74,7 @@ async function checkValidClinician(req, res, next) {
           name: doctor.name,
           role: "doctor",
           hospitalId: hospital._id,
+          isDemo: Boolean(docPayload.isDemo || doctor.is_demo),
         };
         return next();
       }
@@ -254,11 +259,15 @@ router.post("/session", async (req, res) => {
 
     // Optional patient JWT linkage if called from logged-in Flutter patient
     let patientId = null;
+    let patientIsDemo = false;
     const token = req.headers.authorization?.split(" ")[1];
     if (token) {
       try {
         const decoded = validPatientToken(token);
-        if (decoded?.id) patientId = decoded.id;
+        if (decoded?.id) {
+          patientId = decoded.id;
+          patientIsDemo = Boolean(decoded.isDemo);
+        }
       } catch (_) {
         // Walk-in anonymous session allowed
       }
@@ -269,28 +278,43 @@ router.post("/session", async (req, res) => {
       checkInCode = generateCheckInCode();
     }
 
+    const isDemoSession = Boolean(req.body.isDemo || patientIsDemo);
     const session = await ErSession.create({
       hospital_id: hospital._id,
       patient_id: patientId,
       patient_name: patient_name ? String(patient_name).trim() : "Guest Patient",
+      department: req.body.department ? String(req.body.department).trim() : "Emergency",
       checkInCode,
       language: validLang,
       status: "waiting",
+      is_demo: isDemoSession,
     });
 
     const greeting = await generateGreeting(session._id, validLang);
 
-    await logAudit({
-      actorId: patientId || session._id,
-      actorRole: patientId ? "patient" : "anonymous",
-      action: "ER_SESSION_CREATED",
-      resourceType: "ErSession",
-      resourceId: session._id,
+    // Emit normalized check-in event into CareLoop Engine (auto-creates Nurse Assessment Task)
+    const careLoopResult = await recordCareEvent({
+      hospitalId: hospital._id,
       patientId,
-      metadata: { checkInCode, language: validLang },
+      sessionId: session._id,
+      eventType: "er_checkin_created",
+      sourceModule: "greeter",
+      actorId: patientId ? String(patientId) : String(session._id),
+      actorRole: patientId ? "patient" : "anonymous",
+      title: `ER QR Check-In (${checkInCode})`,
+      description: `${session.patient_name} checked in via QR portal at ${hospital.name}.`,
+      severity: "info",
+      payload: { checkInCode, language: validLang, department: session.department },
+      idempotencyKey: `er-checkin:${session._id}`,
+      isDemo: isDemoSession,
     });
 
-    return res.status(201).json({ session, greeting, hospitalName: hospital.name });
+    return res.status(201).json({
+      session,
+      greeting,
+      hospitalName: hospital.name,
+      careLoopEventId: careLoopResult.event?._id || null,
+    });
   } catch (err) {
     console.error("ER session creation error:", err);
     return res.status(500).json({ error: "Failed to create ER session" });
@@ -373,10 +397,6 @@ router.put("/session/:id", updateSessionHandler);
 
 router.post("/message", async (req, res) => {
   try {
-    if (!isAiConfigured()) {
-      return res.status(503).json({ error: "Gemini AI is not configured on the server" });
-    }
-
     const { sessionId, message, isWatcherResponse = false } = req.body;
     if (!sessionId || !message) {
       return res.status(400).json({ error: "sessionId and message are required" });
@@ -416,7 +436,7 @@ router.post("/message", async (req, res) => {
 
 router.get("/nurse/dashboard", checkValidClinician, async (req, res) => {
   try {
-    const data = await getDashboardData(req.clinician.hospitalId);
+    const data = await getDashboardData(req.clinician.hospitalId, req.clinician.isDemo);
     return res.json(data);
   } catch (err) {
     console.error("ER dashboard error:", err);
@@ -426,7 +446,10 @@ router.get("/nurse/dashboard", checkValidClinician, async (req, res) => {
 
 router.get("/nurse/doctors", checkValidClinician, async (req, res) => {
   try {
-    const doctors = await DoctorModel.find({ isVerified: true })
+    const doctors = await DoctorModel.find({
+      isVerified: true,
+      ...demoFilter(req.clinician.isDemo),
+    })
       .select("name speciality phone")
       .sort({ name: 1 })
       .lean();
@@ -443,6 +466,7 @@ router.get("/nurse/patients/seen", checkValidClinician, async (req, res) => {
       hospital_id: req.clinician.hospitalId,
       status: "seen",
       updatedAt: { $gte: todayStart },
+      ...demoFilter(req.clinician.isDemo),
     })
       .sort({ updatedAt: -1 })
       .lean();
@@ -459,6 +483,7 @@ router.get("/nurse/patients/history", checkValidClinician, async (req, res) => {
     const sessions = await ErSession.find({
       hospital_id: req.clinician.hospitalId,
       createdAt: { $gte: since },
+      ...demoFilter(req.clinician.isDemo),
     })
       .sort({ createdAt: -1 })
       .limit(100)
@@ -474,6 +499,7 @@ router.get("/nurse/patient/:id", checkValidClinician, async (req, res) => {
     const session = await ErSession.findOne({
       _id: req.params.id,
       hospital_id: req.clinician.hospitalId,
+      ...demoFilter(req.clinician.isDemo),
     }).lean();
     if (!session) return res.status(404).json({ error: "Patient session not found" });
 
@@ -507,12 +533,30 @@ router.get("/nurse/patient/:id/messages", checkValidClinician, async (req, res) 
 router.put("/nurse/patient/:id/notes", checkValidClinician, async (req, res) => {
   try {
     const notes = String(req.body.notes ?? "");
+    const requiresReview = Boolean(req.body.requiresReview);
     const updated = await ErSession.findOneAndUpdate(
-      { _id: req.params.id, hospital_id: req.clinician.hospitalId },
+      { _id: req.params.id, hospital_id: req.clinician.hospitalId, ...demoFilter(req.clinician.isDemo) },
       { $set: { nurse_notes: notes } },
       { returnDocument: "after" }
     );
     if (!updated) return res.status(404).json({ error: "Patient session not found" });
+
+    if (notes.trim()) {
+      await recordCareEvent({
+        hospitalId: updated.hospital_id,
+        patientId: updated.patient_id,
+        sessionId: updated._id,
+        eventType: requiresReview ? "nurse_observation_flagged" : "nurse_observation",
+        sourceModule: "nurse_station",
+        actorId: req.clinician.id,
+        actorRole: req.clinician.role,
+        title: requiresReview ? "Flagged Clinical Observation" : "Nurse Observation Recorded",
+        description: notes.trim(),
+        severity: requiresReview ? "high" : "info",
+        payload: { requiresReview },
+        isDemo: Boolean(updated.is_demo),
+      });
+    }
 
     await logAudit({
       actorId: req.clinician.id,
@@ -525,6 +569,51 @@ router.put("/nurse/patient/:id/notes", checkValidClinician, async (req, res) => 
     return res.json({ patient: updated });
   } catch (err) {
     return res.status(500).json({ error: "Failed to save nurse notes" });
+  }
+});
+
+// Explicit clinician confirmation or override of AI-suggested triage severity
+router.put("/nurse/patient/:id/severity", checkValidClinician, async (req, res) => {
+  try {
+    const severity = String(req.body.severity || "").toLowerCase().trim();
+    if (!["low", "medium", "high", "critical"].includes(severity)) {
+      return res.status(400).json({ error: "Valid severity (low|medium|high|critical) required" });
+    }
+    const scoreMap = { low: 20, medium: 50, high: 75, critical: 95 };
+    const updated = await ErSession.findOneAndUpdate(
+      { _id: req.params.id, hospital_id: req.clinician.hospitalId, ...demoFilter(req.clinician.isDemo) },
+      {
+        $set: {
+          severity,
+          severity_score: scoreMap[severity],
+          clinician_confirmed_severity: severity,
+          clinician_confirmed_by: req.clinician.name,
+          clinician_confirmed_at: new Date(),
+        },
+      },
+      { returnDocument: "after" }
+    );
+    if (!updated) return res.status(404).json({ error: "Patient session not found" });
+
+    await updateQueue(req.clinician.hospitalId);
+    await recordCareEvent({
+      hospitalId: updated.hospital_id,
+      patientId: updated.patient_id,
+      sessionId: updated._id,
+      eventType: "clinician_severity_confirmed",
+      sourceModule: "nurse_station",
+      actorId: req.clinician.id,
+      actorRole: req.clinician.role,
+      title: `Clinician Confirmed Priority: ${severity.toUpperCase()}`,
+      description: `${req.clinician.name} confirmed ER triage priority (${severity.toUpperCase()}).`,
+      severity,
+      payload: { aiSuggested: updated.ai_suggested_severity, confirmed: severity },
+      isDemo: Boolean(updated.is_demo),
+    });
+
+    return res.json({ patient: updated });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to confirm severity" });
   }
 });
 
@@ -570,6 +659,23 @@ router.post("/nurse/patient/:id/seen", checkValidClinician, async (req, res) => 
     );
     if (!updated) return res.status(404).json({ error: "Patient session not found" });
     await updateQueue(req.clinician.hospitalId);
+    await CareTask.updateMany(
+      { session_id: updated._id, status: { $in: ["pending", "acknowledged", "in_progress", "escalated"] } },
+      { $set: { status: "completed", completed_at: new Date(), completed_by_id: req.clinician.id, resolution_notes: "Patient seen by clinician" } }
+    );
+    await recordCareEvent({
+      hospitalId: updated.hospital_id,
+      patientId: updated.patient_id,
+      sessionId: updated._id,
+      eventType: "er_patient_seen",
+      sourceModule: "nurse_station",
+      actorId: req.clinician.id,
+      actorRole: req.clinician.role,
+      title: "Patient Seen by Clinician",
+      description: `${updated.patient_name || "Patient"} marked seen by ${req.clinician.name}.`,
+      severity: "info",
+      isDemo: Boolean(updated.is_demo),
+    });
 
     await logAudit({
       actorId: req.clinician.id,
@@ -594,6 +700,23 @@ router.post("/nurse/patient/:id/discharge", checkValidClinician, async (req, res
     );
     if (!updated) return res.status(404).json({ error: "Patient session not found" });
     await updateQueue(req.clinician.hospitalId);
+    await CareTask.updateMany(
+      { session_id: updated._id, status: { $in: ["pending", "acknowledged", "in_progress", "escalated"] } },
+      { $set: { status: "completed", completed_at: new Date(), completed_by_id: req.clinician.id, resolution_notes: "Patient discharged from ER" } }
+    );
+    await recordCareEvent({
+      hospitalId: updated.hospital_id,
+      patientId: updated.patient_id,
+      sessionId: updated._id,
+      eventType: "er_patient_discharged",
+      sourceModule: "nurse_station",
+      actorId: req.clinician.id,
+      actorRole: req.clinician.role,
+      title: "Patient Discharged from ER",
+      description: `${updated.patient_name || "Patient"} discharged by ${req.clinician.name}.`,
+      severity: "info",
+      isDemo: Boolean(updated.is_demo),
+    });
 
     await logAudit({
       actorId: req.clinician.id,
@@ -634,6 +757,7 @@ router.post("/nurse/alerts/:id/review", checkValidClinician, async (req, res) =>
     const alert = await ErAlert.findOne({
       _id: req.params.id,
       hospital_id: req.clinician.hospitalId,
+      ...demoFilter(req.clinician.isDemo),
     });
     if (!alert) return res.status(404).json({ error: "Alert not found" });
 
@@ -663,6 +787,7 @@ router.post("/nurse/alerts/:id/review", checkValidClinician, async (req, res) =>
           doctor_id: escalatedDoctor._id,
           type: "emergency",
           status: "pending",
+          is_demo: Boolean(session?.is_demo || alert.is_demo),
         });
         linkedConsultationId = consult._id;
 
@@ -691,10 +816,52 @@ router.post("/nurse/alerts/:id/review", checkValidClinician, async (req, res) =>
     alert.reviewed_by_role = req.clinician.role;
     alert.reviewed_by_name = req.clinician.name;
     alert.review_notes = String(reviewNotes || "");
+    if (reviewStatus === "resolved") {
+      alert.resolution_notes = String(reviewNotes || "Resolved by clinician");
+    }
     alert.reviewed_at = new Date();
     if (escalatedDoctor) alert.escalated_doctor_id = escalatedDoctor._id;
     if (linkedConsultationId) alert.linked_consultation_id = linkedConsultationId;
     await alert.save();
+
+    if (alert.care_task_id) {
+      await CareTask.updateOne(
+        { _id: alert.care_task_id },
+        {
+          $set:
+            reviewStatus === "resolved"
+              ? {
+                  status: "completed",
+                  completed_at: new Date(),
+                  completed_by_id: req.clinician.id,
+                  resolution_notes: alert.resolution_notes,
+                }
+              : {
+                  status: "acknowledged",
+                  acknowledged_at: new Date(),
+                  acknowledged_by_id: req.clinician.id,
+                  acknowledged_by_name: req.clinician.name,
+                },
+        }
+      );
+    }
+
+    const sessionDoc = await ErSession.findById(alert.session_id).lean();
+    await recordCareEvent({
+      hospitalId: alert.hospital_id,
+      patientId: sessionDoc?.patient_id || null,
+      sessionId: alert.session_id,
+      consultationId: linkedConsultationId || null,
+      eventType: `alert_${reviewStatus}`,
+      sourceModule: "commander",
+      actorId: req.clinician.id,
+      actorRole: req.clinician.role,
+      title: `Alert ${reviewStatus.replace(/_/g, " ")}`,
+      description: `${req.clinician.name}: ${reviewNotes || alert.message}`,
+      severity: reviewStatus === "resolved" ? "info" : "medium",
+      payload: { alertId: String(alert._id), reviewStatus },
+      isDemo: Boolean(sessionDoc?.is_demo || alert.is_demo),
+    });
 
     await ErConditionCheck.updateMany(
       { session_id: alert.session_id, clinician_reviewed: false },
@@ -726,6 +893,7 @@ router.get("/nurse/handover", checkValidClinician, async (req, res) => {
     const waiting = await ErSession.find({
       hospital_id: req.clinician.hospitalId,
       status: "waiting",
+      ...demoFilter(req.clinician.isDemo),
     })
       .sort({ severity_score: -1 })
       .lean();
@@ -734,10 +902,6 @@ router.get("/nurse/handover", checkValidClinician, async (req, res) => {
       return res.json({
         summary: "No active patients currently waiting in the ER. Handover clean.",
       });
-    }
-
-    if (!isAiConfigured()) {
-      return res.status(503).json({ error: "Gemini AI is not configured" });
     }
 
     const triages = await ErTriage.find({
@@ -760,12 +924,20 @@ router.get("/nurse/handover", checkValidClinician, async (req, res) => {
 
     const systemPrompt = `You are a Chief ER Clinician writing a concise Shift Handover Summary.
 Use plain text with clear UPPERCASE sections (EXECUTIVE SUMMARY, HIGH PRIORITY CASES, WAITING QUEUE). Do not use markdown hashtags.`;
-    const summary = await generateText(
-      systemPrompt,
-      `Generate shift handover summary for these waiting ER patients:\n\n${details}`,
-      [],
-      { temperature: 0.25 }
-    );
+    let summary = `EXECUTIVE SUMMARY\nWaiting ER Patients: ${waiting.length} (Clinician Deterministic Handover)\n\nWAITING QUEUE\n${details}`;
+    if (isAiConfigured()) {
+      try {
+        const aiText = await generateText(
+          systemPrompt,
+          `Generate shift handover summary for these waiting ER patients:\n\n${details}`,
+          [],
+          { temperature: 0.25 }
+        );
+        if (aiText && aiText.trim()) summary = aiText.trim();
+      } catch (aiErr) {
+        console.warn("[ER Handover] AI unavailable, serving deterministic summary:", aiErr.message);
+      }
+    }
 
     return res.json({ summary });
   } catch (err) {
@@ -786,6 +958,7 @@ router.post("/nurse/translate", checkValidClinician, async (req, res) => {
     const translatedText = await generateText(systemPrompt, text, [], { temperature: 0.1 });
     return res.json({ translatedText: translatedText.trim() });
   } catch (err) {
+    console.error("ER translation error:", err.message);
     return res.status(500).json({ error: "Translation failed" });
   }
 });

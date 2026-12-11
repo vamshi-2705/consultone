@@ -1,30 +1,24 @@
-import "package:flutter/material.dart";
-import "package:carousel_slider/carousel_slider.dart";
+import 'dart:async';
+import 'dart:developer' as developer;
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/app_route_observer.dart';
-import 'package:frontend/doctor/docHistory/docHistory.dart';
-import 'package:frontend/features/er_monitoring/nurse_er_dashboard_screen.dart';
-import 'package:frontend/features/health_intelligence/patient_health_hub_screen.dart';
-import 'package:frontend/features/ai_assistant/ai_healthcare_assistant_screen.dart';
-import 'package:frontend/features/post_discharge/post_discharge_screen.dart';
-import 'package:frontend/health_news/health_news_provider.dart';
-import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
-import 'package:frontend/consultAi/consultAi_page.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:frontend/doctor/doctorProfile/profile.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:dio/dio.dart';
+import 'package:frontend/app_route_observer.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/navigation/consultone_shell.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/doctor/services/fcm_api.dart';
+import 'package:frontend/features/er_monitoring/er_api_service.dart';
+import 'package:frontend/features/post_discharge/discharge_api_service.dart';
+import 'package:frontend/firebase_api.dart';
+import 'package:frontend/health_news/health_news_provider.dart';
+import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
-import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
-import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
-import 'package:frontend/start_page.dart';
-import 'dart:developer' as developer;
-import 'package:frontend/firebase_api.dart';
-import 'package:frontend/doctor/services/fcm_api.dart';
-import 'package:frontend/doctor/help/help_support.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-
 
 class DoctorHome extends ConsumerStatefulWidget {
   const DoctorHome({super.key});
@@ -35,35 +29,37 @@ class DoctorHome extends ConsumerStatefulWidget {
 
 class _DoctorHomeState extends ConsumerState<DoctorHome>
     with RouteAware, WidgetsBindingObserver {
-  // Color constants
-  static const Color primaryColor = Color(0xFF1D1F8C);
-  static const Color darkColor = Color(0xFF080826);
-  
-  int _selectedTabIndex = 0;
-  int _currentCarouselIndex = 0;
-
-  // ── Real consultation data ───────────────────────────────────────────────
   final ApiService _api = ApiService();
-  List<Map<String, dynamic>> _allCases = [];
+  final ErApiService _erApi = ErApiService();
+  final DischargeApiService _dischargeApi = DischargeApiService();
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  int _selectedTabIndex = 0; // 0: All, 1: Emergency, 2: Normal
+  String _doctorName = 'Doctor';
   bool _casesLoading = false;
   String? _casesError;
-
-  void _refreshData() {
-    ref.invalidate(newsProvider);
-    _loadCases();
-  }
+  List<Map<String, dynamic>> _allCases = [];
+  Map<String, dynamic> _erStats = {};
+  List<Map<String, dynamic>> _erAlerts = [];
+  int _dischargeEscalations = 0;
+  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initFcmAndLoadCases();
+    _initDashboard();
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) _loadDashboard(silent: true);
+    });
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     routeObserver.unsubscribe(this);
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -79,78 +75,104 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
 
   @override
   void didPopNext() {
-    _refreshData();
+    _loadDashboard();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      _refreshData();
+      _loadDashboard();
     }
   }
 
-  Future<void> _initFcmAndLoadCases() async {
-    // 1. Initialize FCM Notifications
+  Future<void> _initDashboard() async {
     try {
       await FirebaseApi().initNotifications(context);
-      final fcmToken = await FirebaseMessaging.instance.getToken();
-      if (fcmToken != null) {
-        await FcmApi.registerToken(fcmToken);
+      final token = await TokenStorage.getToken();
+      if (token != null && token.isNotEmpty) {
+        final fcmToken = await FirebaseMessaging.instance.getToken();
+        if (fcmToken != null && fcmToken.isNotEmpty) {
+          await FcmApi.registerToken(fcmToken);
+        }
       }
     } catch (e) {
       developer.log('FCM Initialization Failed: $e');
     }
-
-    // 2. Load Cases
-    _loadCases();
+    await _loadDashboard();
   }
 
-  Future<void> _loadCases() async {
+  Future<void> _loadDashboard({bool silent = false}) async {
     if (!mounted) return;
-    setState(() {
-      _casesLoading = true;
-      _casesError = null;
-    });
+    if (!silent) {
+      setState(() {
+        _casesLoading = true;
+        _casesError = null;
+      });
+    }
     try {
       final token = await TokenStorage.getToken();
-      developer.log('🔵 DoctorHome: Token check - ${token == null ? "NULL" : "Present (length=${token.length})"}', name: 'DoctorHome');
-      
-      // Debug: Check if token exists
       if (token == null || token.isEmpty) {
-        developer.log('❌ DoctorHome: No valid token found', name: 'DoctorHome');
-        if (mounted) {
-          setState(() {
-            _casesError = 'Authentication required. Please log in again.';
-            _casesLoading = false;
-          });
-        }
+        setState(() {
+          _casesError = 'Authentication required. Please log in again.';
+          _casesLoading = false;
+        });
         return;
       }
 
-      developer.log('🟢 DoctorHome: Fetching cases with valid token', name: 'DoctorHome');
-      
-      // Fetch both normal and emergency pending consultations in parallel
       final results = await Future.wait([
         _api.get('/doctor/cases/normal', token: token),
         _api.get('/doctor/cases/emergency', token: token),
+        _api.get('/doctor/profile', token: token).catchError((_) => {}),
+        _erApi.getDashboard().catchError((_) => <String, dynamic>{}),
+        _dischargeApi.getStaffEscalations().catchError((_) => <String, dynamic>{}),
       ]);
-      final List<dynamic> normalRaw = results[0] is List ? results[0] as List<dynamic> : [];
-      final List<dynamic> emergRaw = results[1] is List ? results[1] as List<dynamic> : [];
+
+      final normalRaw = results[0] is List ? results[0] as List<dynamic> : [];
+      final emergRaw = results[1] is List ? results[1] as List<dynamic> : [];
       final merged = [
         ...normalRaw.whereType<Map<String, dynamic>>(),
         ...emergRaw.whereType<Map<String, dynamic>>(),
       ];
-      // Sort newest first
       merged.sort((a, b) {
-        final aTime = DateTime.tryParse(a['createdAt']?.toString() ?? '') ?? DateTime(2000);
-        final bTime = DateTime.tryParse(b['createdAt']?.toString() ?? '') ?? DateTime(2000);
+        final aTime =
+            DateTime.tryParse(a['createdAt']?.toString() ?? '') ?? DateTime(2000);
+        final bTime =
+            DateTime.tryParse(b['createdAt']?.toString() ?? '') ?? DateTime(2000);
         return bTime.compareTo(aTime);
       });
-      developer.log('✅ DoctorHome: Loaded ${merged.length} cases', name: 'DoctorHome');
-      if (mounted) setState(() => _allCases = merged);
+
+      final profileMap = results[2] is Map ? results[2] as Map : {};
+      final docInfo = profileMap['doctor'] is Map
+          ? profileMap['doctor'] as Map
+          : profileMap['fullDoctorInfo'] is Map
+              ? profileMap['fullDoctorInfo'] as Map
+              : profileMap;
+      final erRes = results[3] as Map<String, dynamic>;
+      final disRes = results[4] as Map<String, dynamic>;
+      final escList = List<dynamic>.from(disRes['escalations'] ?? []);
+      final pendingEsc = escList
+          .where((e) =>
+              e is Map &&
+              (e['escalation_status'] == 'pending_staff_review' ||
+                  e['escalation_triggered'] == true))
+          .length;
+
+      if (!mounted) return;
+      setState(() {
+        _allCases = merged;
+        if ((docInfo['name'] ?? '').toString().trim().isNotEmpty) {
+          _doctorName = docInfo['name'].toString().trim();
+        }
+        _erStats = Map<String, dynamic>.from(erRes['stats'] as Map? ?? {});
+        _erAlerts = (erRes['alerts'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _dischargeEscalations = pendingEsc;
+      });
     } catch (e) {
-      developer.log('🔴 DoctorHome: Error loading cases - $e', name: 'DoctorHome');
-      if (mounted) setState(() => _casesError = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        setState(() => _casesError = e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
       if (mounted) setState(() => _casesLoading = false);
     }
@@ -158,1104 +180,310 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
 
   @override
   Widget build(BuildContext context) {
-    const double expandedHeight = 200.0;
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F0024),
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: expandedHeight,
-            floating: false,
-            pinned: true,
-            elevation: 0,
-            backgroundColor: primaryColor,
-            centerTitle: true,
-            leading: Padding(
-              padding: const EdgeInsets.only(left: 8.0),
-              child: _buildAppBarMenu(),
-            ),
-            flexibleSpace: LayoutBuilder(
-              builder: (context, constraints) {
-                final double maxHeight = constraints.maxHeight;
-                final double topPad = MediaQuery.of(context).padding.top;
-                final double collapsedHeight = kToolbarHeight + topPad;
-                final bool isCollapsed = maxHeight <= collapsedHeight + 1;
-                final bool isExpanded = maxHeight >= expandedHeight - 10;
+    final emergencyCount =
+        _allCases.where((c) => c['type'] == 'emergency').length;
+    final erAlertsCount = (_erStats['pendingAlerts'] as num?)?.toInt() ?? 0;
 
-                final bg = Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        primaryColor,
-                        darkColor,
-                      ],
-                    ),
-                  ),
-                );
-
-                if (isCollapsed) {
-                  // Collapsed: show only the compact title (no logo/subtitle)
-                  return Stack(children: [
-                    bg,
-                    Align(
-                      alignment: Alignment.center,
-                      child: Text(
-                        'Welcome Back!',
-                        style: GoogleFonts.poppins(
-                          textStyle: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]);
-                }
-
-                if (isExpanded) {
-                  // only show the expanded content when near full height
-                  return Stack(children: [
-                    bg,
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.local_hospital,
-                                size: 60,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Welcome Back!',
-                                style: GoogleFonts.poppins(
-                                  textStyle: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Manage your patients and appointments',
-                                style: GoogleFonts.manrope(
-                                  textStyle: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]);
-                }
-
-                // intermediate state: cross-fade the expanded header out, and the compact
-                // title in. Logo/subtitle fade away as the bar shrinks.
-                final double t = ((maxHeight - collapsedHeight) /
-                    (expandedHeight - collapsedHeight))
-                  .clamp(0.0, 1.0);
-
-                return Stack(
-                  children: [
-                    bg,
-                    Opacity(
-                      opacity: t,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.local_hospital,
-                                  size: 60,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Welcome Back!',
-                                  style: GoogleFonts.poppins(
-                                    textStyle: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Manage your patients and appointments',
-                                  style: GoogleFonts.manrope(
-                                    textStyle: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.center,
-                      child: Opacity(
-                        opacity: 1.0 - t,
-                        child: Text(
-                          'Welcome Back!',
-                          style: GoogleFonts.poppins(
-                            textStyle: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+    return ConsultOneShell(
+      activeRoute: AppRoutes.dashboard,
+      role: 'doctor',
+      pageTitle: 'Doctor Dashboard',
+      userName: _doctorName,
+      unreadNotifications: emergencyCount + erAlertsCount,
+      onNotificationTap: () =>
+          Navigator.of(context).pushNamed(AppRoutes.erDashboard),
+      headerActions: [
+        IconButton(
+          tooltip: 'Refresh dashboard',
+          icon: const Icon(
+            LucideIcons.refreshCw,
+            size: 18,
+            color: AppColors.textSecondary,
           ),
-          // Content section
-          SliverToBoxAdapter(
-            child: Container(
-              color: const Color(0xFF0F0024),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Health News Carousel
-                  _buildHealthNewsCarousel(),
-                  const SizedBox(height: 24),
-                  // Report Analyser Feature Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildReportAnalyserCard(),
-                  ),
-                  const SizedBox(height: 16),
-                  // View History Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildHistoryCard(),
-                  ),
-                  const SizedBox(height: 16),
-                  // ER Escalations & Queue Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildErQueueCard(),
-                  ),
-                  const SizedBox(height: 16),
-                  // Patient Health Intelligence Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildHealthIntelligenceCard(),
-                  ),
-                  const SizedBox(height: 16),
-                  // Doctor Clinical Copilot Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildDoctorAssistantCard(),
-                  ),
-                  const SizedBox(height: 16),
-                  // Post-Discharge Escalations Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildPostDischargeCard(),
-                  ),
-                  const SizedBox(height: 24),
-                  // Tab View for Cases
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildTabView(),
-                  ),
-                  const SizedBox(height: 100), // Space for floating button
-                ],
-              ),
-            ),
-          ),
-        ],
+          onPressed: _loadDashboard,
+        ),
+      ],
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.brandPrimary,
+        foregroundColor: Colors.white,
+        onPressed: () =>
+            Navigator.of(context).pushNamed(AppRoutes.doctorCopilot),
+        icon: const Icon(LucideIcons.sparkles, size: 18),
+        label: const Text('AI Copilot'),
       ),
-      // Floating Chatbot Icon
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ConsultaiPage()),
+      child: RefreshIndicator(
+        onRefresh: _loadDashboard,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConsultMaxWidthContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildWelcomeCard(),
+                const SizedBox(height: 20),
+                _buildStatsGrid(),
+                const SizedBox(height: 24),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 960;
+                    if (wide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: _buildPendingCasesSection()),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 2, child: _buildRightColumn()),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildPendingCasesSection(),
+                        const SizedBox(height: 24),
+                        _buildRightColumn(),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 72),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWelcomeCard() {
+    return ConsultCard(
+      padding: const EdgeInsets.all(20),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 560;
+          final greeting = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Welcome back, Dr. $_doctorName',
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Review active patient consultations, clinical timelines, and emergency escalations.',
+                style: GoogleFonts.manrope(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          );
+
+          final actions = Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.doctorCopilot),
+                icon: const Icon(LucideIcons.sparkles, size: 16),
+                label: const Text('Clinical Copilot'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.erDashboard),
+                icon: const Icon(LucideIcons.heartPulse, size: 16),
+                label: const Text('ER Queue'),
+              ),
+            ],
+          );
+
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [greeting, const SizedBox(height: 14), actions],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: greeting),
+              const SizedBox(width: 16),
+              actions,
+            ],
           );
         },
-        backgroundColor: primaryColor,
-        child: const Icon(Icons.chat_bubble, color: Colors.white),
       ),
     );
   }
 
-Widget _buildHealthNewsCarousel() {
-  final newsAsync = ref.watch(newsProvider);
+  Widget _buildStatsGrid() {
+    final normalCount = _allCases.where((c) => c['type'] == 'normal').length;
+    final emergCount = _allCases.where((c) => c['type'] == 'emergency').length;
+    final erWaiting = (_erStats['totalWaiting'] as num?)?.toInt() ?? 0;
+    final erAlerts = (_erStats['pendingAlerts'] as num?)?.toInt() ?? 0;
 
-  return newsAsync.when(
-    loading: () => const Padding(
-      padding: EdgeInsets.symmetric(vertical: 40),
-      child: Center(
-        child: CircularProgressIndicator(color: primaryColor),
-      ),
-    ),
-    error: (error, stack) => const Padding(
-      padding: EdgeInsets.symmetric(vertical: 40),
-      child: Center(
-        child: Text(
-          "Failed to load news",
-          style: TextStyle(color: Colors.white),
-        ),
-      ),
-    ),
-    data: (healthNews) {
-      if (healthNews.isEmpty) {
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(
-            child: Text(
-              "No health news available",
-              style: TextStyle(color: Colors.white),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 900 ? 4 : 2;
+        return GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 126,
           ),
-        );
-      }
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Text(
-              'Health News',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-          ),
-
-          CarouselSlider.builder(
-            itemCount: healthNews.length,
-            itemBuilder: (context, index, realIndex) {
-              final news = healthNews[index];
-              final imageUrl = news['image'];
-              final title = news['title'];
-              final url = news['url'];
-
-              return GestureDetector(
-                onTap: () async {
-                  if (url != null && url.toString().startsWith('http')) {
-                    await launchUrl(Uri.parse(url),
-                        mode: LaunchMode.externalApplication);
-                  }
-                },
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.network(
-                          imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: primaryColor,
-                            child: const Icon(Icons.image,
-                                color: Colors.white),
-                          ),
-                        ),
-                        Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                              colors: [
-                                Colors.black87,
-                                Colors.transparent
-                              ],
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 16,
-                          left: 16,
-                          right: 16,
-                          child: Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        )
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-            options: CarouselOptions(
-              height: 200,
-              autoPlay: true,
-              enlargeCenterPage: true,
-              viewportFraction: 0.9,
-              onPageChanged: (index, reason) {
-                setState(() {
-                  _currentCarouselIndex = index;
-                });
-              },
-            ),
-          ),
-        ],
-      );
-    },
-  );
-}
-
-  Widget _buildReportAnalyserCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (_)=>ReportAnalyzerPage()));
-      },
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              const Color(0xFF6B5CE6),
-              const Color(0xFF4ECDC4),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.analytics,
-                color: Colors.white,
-                size: 32,
-              ),
+            ConsultStatCard(
+              label: 'Normal Pending',
+              value: '$normalCount',
+              helper: 'Awaiting response',
+              icon: LucideIcons.stethoscope,
+              accentColor: AppColors.accentTeal,
+              onTap: () => setState(() => _selectedTabIndex = 2),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Report Analyser',
-                    style: GoogleFonts.poppins(
-                      textStyle: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'AI-powered medical report analysis',
-                    style: GoogleFonts.manrope(
-                      textStyle: TextStyle(
-                        fontSize: 14,
-                        color: Colors.white.withOpacity(0.9),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            ConsultStatCard(
+              label: 'Emergency Cases',
+              value: '$emergCount',
+              helper: emergCount > 0 ? 'Urgent attention' : 'None pending',
+              icon: LucideIcons.triangleAlert,
+              accentColor: emergCount > 0
+                  ? AppColors.statusDanger
+                  : AppColors.textMuted,
+              onTap: () => setState(() => _selectedTabIndex = 1),
             ),
-            const Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.white,
-              size: 20,
+            ConsultStatCard(
+              label: 'ER Queue',
+              value: '$erWaiting',
+              helper: '$erAlerts pending ER alerts',
+              icon: LucideIcons.heartPulse,
+              accentColor: AppColors.brandPrimary,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.erDashboard),
+            ),
+            ConsultStatCard(
+              label: 'Post-Discharge',
+              value: '$_dischargeEscalations',
+              helper: 'Escalations to review',
+              icon: LucideIcons.clipboardCheck,
+              accentColor: AppColors.accentSky,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.postDischarge),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHistoryCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => Dochistory()));
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF111023),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.history, color: Colors.white, size: 28),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'View History',
-                    style: GoogleFonts.poppins(
-                      textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'See recent activity and patient history',
-                    style: GoogleFonts.manrope(textStyle: TextStyle(color: Colors.white70, fontSize: 14)),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildErQueueCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const NurseErDashboardScreen(isDoctor: true),
-          ),
         );
       },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFFFF4C6A).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF4C6A).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.monitor_heart_outlined,
-                color: Color(0xFFFF4C6A),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ER Escalations & Queue',
-                    style: GoogleFonts.poppins(
-                      textStyle: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Review ER waiting queue & clinician escalation alerts',
-                    style: GoogleFonts.manrope(
-                      textStyle: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildHealthIntelligenceCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const PatientHealthHubScreen(isStaffView: true),
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF00D4AA).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF00D4AA).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.timeline,
-                color: Color(0xFF00D4AA),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Patient Health Intelligence',
-                    style: GoogleFonts.poppins(
-                      textStyle: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Search patient timeline, compare reports & medical history',
-                    style: GoogleFonts.manrope(
-                      textStyle: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildPendingCasesSection() {
+    final query = _searchCtrl.text.trim().toLowerCase();
+    var filtered = _selectedTabIndex == 1
+        ? _allCases.where((p) => p['type'] == 'emergency').toList()
+        : _selectedTabIndex == 2
+            ? _allCases.where((p) => p['type'] == 'normal').toList()
+            : _allCases;
 
-  Widget _buildDoctorAssistantCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const AiHealthcareAssistantScreen(isDoctor: true),
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF6C63FF).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.psychology,
-                color: Color(0xFF9C96FF),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Doctor Clinical AI Copilot',
-                    style: GoogleFonts.poppins(
-                      textStyle: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Differential check, red flags & patient-context support',
-                    style: GoogleFonts.manrope(
-                      textStyle: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
+    if (query.isNotEmpty) {
+      filtered = filtered.where((p) {
+        final name = (p['full_name'] ?? '').toString().toLowerCase();
+        final prob = (p['Problem'] ?? '').toString().toLowerCase();
+        return name.contains(query) || prob.contains(query);
+      }).toList();
+    }
 
-  Widget _buildPostDischargeCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const PostDischargeScreen(isStaffView: true),
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.assignment_turned_in,
-                color: Color(0xFF38BDF8),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Post-Discharge Escalations',
-                    style: GoogleFonts.poppins(
-                      textStyle: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Monitor recovery check-ins & clinician escalations',
-                    style: GoogleFonts.manrope(
-                      textStyle: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTabView() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Patients',
-          style: GoogleFonts.poppins(
-            textStyle: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
+        ConsultSectionHeader(
+          title: 'Pending Consultations',
+          actionLabel: 'Case History',
+          onAction: () => Navigator.of(context).pushNamed(AppRoutes.history),
         ),
-        const SizedBox(height: 16),
-        // Tab Bar (styled to match History tab bar pill)
+        const SizedBox(height: 10),
+        ConsultSearchBar(
+          controller: _searchCtrl,
+          hintText: 'Search patient name or symptoms...',
+          onChanged: (_) => setState(() {}),
+          onClear: () => setState(() => _searchCtrl.clear()),
+        ),
+        const SizedBox(height: 12),
         Container(
-          height: 48,
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A093A),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white10),
-            boxShadow: [
-              BoxShadow(
-                color: primaryColor.withOpacity(0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: AppColors.bgSurface,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            border: Border.all(color: AppColors.borderSubtle),
           ),
           child: Row(
             children: [
-              _buildTabButton('All Cases', Icons.grid_view_rounded, 0),
-              _buildTabButton('Emergency', Icons.add_circle_outline_rounded, 1),
-              _buildTabButton('Normal', Icons.favorite_border_rounded, 2),
+              _tabPill('All (${_allCases.length})', 0),
+              _tabPill(
+                'Emergency (${_allCases.where((c) => c['type'] == 'emergency').length})',
+                1,
+              ),
+              _tabPill(
+                'Normal (${_allCases.where((c) => c['type'] == 'normal').length})',
+                2,
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        // Tab Content
-        _buildTabContent(),
+        const SizedBox(height: 14),
+        if (_casesLoading)
+          const ConsultSkeletonList(count: 3)
+        else if (_casesError != null)
+          ConsultErrorState(message: _casesError!, onRetry: _loadDashboard)
+        else if (filtered.isEmpty)
+          const ConsultEmptyState(
+            icon: LucideIcons.inbox,
+            title: 'No pending consultations',
+            message:
+                'New normal and emergency consultation requests will appear here.',
+          )
+        else
+          ...filtered.map(_buildCaseCard),
       ],
     );
   }
 
-  Widget _buildTabButton(String label, IconData icon, int index) {
-    final isSelected = _selectedTabIndex == index;
+  Widget _tabPill(String label, int index) {
+    final active = _selectedTabIndex == index;
     return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedTabIndex = index;
-          });
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: isSelected
-              ? BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1D1F8C), Color(0xFF3D40CC)],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF3D40CC).withOpacity(0.5),
-                      blurRadius: 14,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                )
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isSelected ? Colors.white : Colors.white.withOpacity(0.6),
+      child: InkWell(
+        onTap: () => setState(() => _selectedTabIndex = index),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? AppColors.brandPrimary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                color: active ? Colors.white : AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.manrope(
-                    textStyle: TextStyle(
-                      color:
-                          isSelected ? Colors.white : Colors.white.withOpacity(0.6),
-                      fontSize: 11.5,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildAppBarMenu() {
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.dashboard, color: Colors.white),
-      onSelected: (value) {
-        switch (value) {
-          case 'profile':
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DoctorProfileScreen()));
-            break;
-          case 'contact':
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DoctorHelpSupport()));
-            break;
-          case 'logout':
-            _handleDoctorLogout();
-            break;
-        }
-      },
-      itemBuilder: (context) => [
-        const PopupMenuItem(value: 'profile', child: Text('Profile')),
-        const PopupMenuItem(value: 'contact', child: Text('Help and Support')),
-        const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: 'logout',
-          child: Text('Logout', style: TextStyle(color: Colors.red)),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _handleDoctorLogout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Logout',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-        content: const Text('Are you sure you want to logout?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      try {
-        developer.log('🗑️ Doctor logout: Starting logout process', name: 'Logout');
-        
-        // Call logout through provider
-        await ref.read(doctorAuthProvider.notifier).logout();
-        
-        developer.log('✅ Doctor logout: Tokens cleared, navigating to StartPage', name: 'Logout');
-        
-        if (mounted) {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (context) => const StartPage()),
-            (Route<dynamic> route) => false,
-          );
-        }
-      } catch (e) {
-        developer.log('🔴 Doctor logout error: $e', name: 'Logout');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Logout error: $e')),
-          );
-        }
-      }
-    }
-  }
-
-  Widget _buildTabContent() {
-    if (_casesLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(color: primaryColor)),
-      );
-    }
-    if (_casesError != null) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.withOpacity(0.3)),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.warning_rounded, color: Colors.redAccent, size: 32),
-                  const SizedBox(height: 12),
-                  Text(
-                    _casesError ?? 'Error loading cases',
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      developer.log('Retrying to load cases', name: 'DoctorHome');
-                      _loadCases();
-                    },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-                if (_casesError?.contains('Authentication') == true) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        developer.log('Doctor login again: Clearing tokens and navigating', name: 'DoctorHome');
-                        try {
-                          await TokenStorage.clearAll();
-                          if (mounted) {
-                            Navigator.of(context).pushAndRemoveUntil(
-                              MaterialPageRoute(builder: (context) => const StartPage()),
-                              (Route<dynamic> route) => false,
-                            );
-                          }
-                        } catch (e) {
-                          developer.log('Error during login again: $e', name: 'DoctorHome');
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error: $e')),
-                            );
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.login),
-                      label: const Text('Login Again'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF4C6A),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-
-    List<Map<String, dynamic>> filtered;
-    if (_selectedTabIndex == 1) {
-      filtered = _allCases.where((p) => p['type'] == 'emergency').toList();
-    } else if (_selectedTabIndex == 2) {
-      filtered = _allCases.where((p) => p['type'] == 'normal').toList();
-    } else {
-      filtered = _allCases;
-    }
-
-    if (filtered.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Center(
-          child: Column(
-            children: [
-              const Icon(Icons.inbox_outlined, color: Colors.white24, size: 48),
-              const SizedBox(height: 12),
-              Text('No pending consultations',
-                  style: TextStyle(color: Colors.grey[400], fontSize: 15)),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _loadCases,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Refresh'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: filtered
-          .map((c) => _buildPatientCard(c))
-          .toList(),
-    );
-  }
-
-  Widget _buildPatientCard(Map<String, dynamic> patient) {
-    final sw = MediaQuery.of(context).size.width;
-    double sp(double base) => base * (sw / 390).clamp(0.82, 1.22);
-
-    // Backend returns 'emergency' / 'normal' (lowercase)
-    final isEmergency = (patient['type'] as String? ?? '').toLowerCase() == 'emergency';
-    final typeColor = isEmergency
-        ? const Color(0xFFFF4C6A)
-        : const Color(0xFF00D4AA);
-    final typeIcon =
-        isEmergency ? Icons.local_hospital_rounded : Icons.healing_rounded;
-    final typeLabel = isEmergency ? 'Emergency' : 'Normal';
-
-    // Map backend fields
+  Widget _buildCaseCard(Map<String, dynamic> patient) {
+    final isEmergency =
+        (patient['type'] as String? ?? '').toLowerCase() == 'emergency';
     final consultId = patient['_id'] as String? ?? '';
     final patientName = patient['full_name'] as String? ?? 'Patient';
     final problem = patient['Problem'] as String? ?? 'Consultation';
@@ -1265,153 +493,314 @@ Widget _buildHealthNewsCarousel() {
     final doctorSpec = (patient['doctor_id'] is Map)
         ? (patient['doctor_id'] as Map)['speciality'] as String? ?? ''
         : '';
-    // Format date from createdAt
-    String dateStr = '';
-    try {
-      final dt = DateTime.parse(patient['createdAt']?.toString() ?? '').toLocal();
-      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      dateStr = '${dt.day} ${months[dt.month - 1]} ${dt.year}';
-    } catch (_) {}
+    final dateStr = (patient['createdAt'] ?? '').toString().split('T').first;
 
-    Widget typeBadge() {
-      return Container(
-        padding: EdgeInsets.symmetric(horizontal: sp(9), vertical: sp(3.5)),
-        decoration: BoxDecoration(
-          color: typeColor.withOpacity(0.10),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: typeColor.withOpacity(0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(typeIcon, size: sp(10.5), color: typeColor),
-            SizedBox(width: sp(4)),
-            Text(
-              typeLabel,
-              style: GoogleFonts.oswald(
-                fontSize: sp(10.5),
-                letterSpacing: 0.8,
-                color: typeColor,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return GestureDetector(
-      onTap: consultId.isEmpty
-          ? null
-          : () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => PatientConsultationChatScreen(
-                  consultationId: consultId,
-                  doctorName: doctorName,
-                  doctorSpeciality: doctorSpec,
-                  isEmergency: isEmergency,
-                  isDoctor: true,
-                ),
-              )),
-      child: Container(
-        margin: EdgeInsets.only(bottom: sp(13)),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0C0B38),
-          borderRadius: BorderRadius.circular(sp(18)),
-          border: Border.all(color: const Color(0x331D1F8C), width: 1.1),
-          boxShadow: [
-            BoxShadow(
-              color: primaryColor.withOpacity(0.22),
-              blurRadius: 22,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(sp(18)),
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                child: Container(
-                  width: 4,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [typeColor, typeColor.withOpacity(0.2)],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ConsultCard(
+        borderColor: isEmergency
+            ? AppColors.statusDanger.withValues(alpha: 0.45)
+            : AppColors.borderSubtle,
+        onTap: consultId.isEmpty
+            ? null
+            : () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PatientConsultationChatScreen(
+                      consultationId: consultId,
+                      doctorName: doctorName,
+                      doctorSpeciality: doctorSpec,
+                      isEmergency: isEmergency,
+                      isDoctor: true,
                     ),
                   ),
                 ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: (isEmergency
+                        ? AppColors.statusDanger
+                        : AppColors.accentTeal)
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(sp(20), sp(14), sp(14), sp(14)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          dateStr,
-                          style: GoogleFonts.oswald(
-                            fontSize: sp(11.5),
-                            letterSpacing: 1.5,
-                            color: Colors.white.withOpacity(0.38),
-                            fontWeight: FontWeight.w400,
+              child: Icon(
+                isEmergency
+                    ? LucideIcons.triangleAlert
+                    : LucideIcons.stethoscope,
+                size: 18,
+                color:
+                    isEmergency ? AppColors.statusDanger : AppColors.accentTeal,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          patientName,
+                          style: GoogleFonts.poppins(
+                            color: AppColors.textPrimary,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        typeBadge(),
-                      ],
-                    ),
-                    SizedBox(height: sp(7)),
-                    Text(
-                      patientName,
-                      style: GoogleFonts.poppins(
-                        fontSize: sp(16.5),
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
                       ),
-                    ),
-                    SizedBox(height: sp(3)),
-                    Text(
-                      problem,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.manrope(
-                        fontSize: sp(12.5),
-                        color: Colors.white.withOpacity(0.58),
-                        fontWeight: FontWeight.w400,
+                      ConsultStatusBadge.fromStatus(
+                        isEmergency ? 'emergency' : 'normal',
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    problem,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
                     ),
-                    SizedBox(height: sp(13)),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.calendar_today_rounded,
-                          size: sp(12),
-                          color: Colors.white.withOpacity(0.35),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        dateStr,
+                        style: GoogleFonts.manrope(
+                          color: AppColors.textMuted,
+                          fontSize: 11.5,
                         ),
-                        SizedBox(width: sp(5)),
-                        Text(
-                          dateStr,
-                          style: GoogleFonts.inter(
-                            fontSize: sp(11.5),
-                            color: Colors.white.withOpacity(0.45),
-                            fontWeight: FontWeight.w500,
-                          ),
+                      ),
+                      Text(
+                        'Review Case →',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.accentTeal,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-}
 
+  Widget _buildRightColumn() {
+    final newsAsync = ref.watch(newsProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConsultSectionHeader(
+          title: 'Monitoring Alerts',
+          actionLabel: 'ER Desk',
+          onAction: () =>
+              Navigator.of(context).pushNamed(AppRoutes.erDashboard),
+        ),
+        const SizedBox(height: 10),
+        if (_erAlerts.isEmpty)
+          const ConsultCard(
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.circleCheck,
+                  size: 18,
+                  color: AppColors.accentTeal,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No pending ER alerts right now.',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ..._erAlerts.take(3).map(
+                (a) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ConsultCard(
+                    borderColor:
+                        AppColors.statusDanger.withValues(alpha: 0.45),
+                    onTap: () => Navigator.of(context)
+                        .pushNamed(AppRoutes.erDashboard),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.triangleAlert,
+                          size: 17,
+                          color: AppColors.statusDanger,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            (a['message'] ?? 'ER Alert').toString(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textPrimary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+        const SizedBox(height: 20),
+        const ConsultSectionHeader(title: 'Clinical Workspace'),
+        const SizedBox(height: 10),
+        _quickTool(
+          LucideIcons.activity,
+          'Patient Health Intelligence',
+          'Timelines, lab comparisons & profiles',
+          () => Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+        ),
+        const SizedBox(height: 8),
+        _quickTool(
+          LucideIcons.fileSearch,
+          'AI Report Analyzer',
+          'Extract clinical data from PDFs/images',
+          () => Navigator.of(context).pushNamed(AppRoutes.reportAnalyzer),
+        ),
+        const SizedBox(height: 8),
+        _quickTool(
+          LucideIcons.clipboardCheck,
+          'Post-Discharge Monitor',
+          'Follow-up check-ins & escalations',
+          () => Navigator.of(context).pushNamed(AppRoutes.postDischarge),
+        ),
+        const SizedBox(height: 20),
+        const ConsultSectionHeader(title: 'Medical Briefings'),
+        const SizedBox(height: 10),
+        newsAsync.when(
+          loading: () => const ConsultSkeletonList(count: 2, itemHeight: 68),
+          error: (_, __) => const ConsultCard(
+            child: Text(
+              'Health news feed temporarily unavailable.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            ),
+          ),
+          data: (articles) {
+            if (articles.isEmpty) {
+              return const ConsultCard(
+                child: Text(
+                  'No health news available right now.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                ),
+              );
+            }
+            return Column(
+              children: articles.take(3).map((n) {
+                final title = (n['title'] ?? '').toString();
+                final url = (n['url'] ?? '').toString();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ConsultCard(
+                    padding: const EdgeInsets.all(12),
+                    onTap: () async {
+                      if (url.startsWith('http')) {
+                        await launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.newspaper,
+                          size: 16,
+                          color: AppColors.accentSky,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textPrimary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _quickTool(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    return ConsultCard(
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.brandPrimary.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: AppColors.accentTeal),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            LucideIcons.chevronRight,
+            size: 16,
+            color: AppColors.textMuted,
+          ),
+        ],
+      ),
+    );
+  }
+}

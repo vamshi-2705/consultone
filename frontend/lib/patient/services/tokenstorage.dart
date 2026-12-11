@@ -5,6 +5,7 @@ class TokenStorage {
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'auth_token';
   static const _roleKey = 'user_role';
+  static const _isDemoKey = 'is_demo';
   static const _readNotificationsKey = 'read_notifications';
 
   static Future<void> saveToken(String token) async {
@@ -39,6 +40,19 @@ class TokenStorage {
     final r = await _storage.read(key: _roleKey);
     developer.log('TokenStorage: read user role ${r == null ? "null" : r}', name: 'TokenStorage');
     return r;
+  }
+
+  static Future<void> saveIsDemo(bool isDemo) async {
+    await _storage.write(key: _isDemoKey, value: isDemo ? 'true' : 'false');
+  }
+
+  static Future<bool> getIsDemo() async {
+    try {
+      final v = await _storage.read(key: _isDemoKey);
+      return v == 'true';
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> deleteToken() async {

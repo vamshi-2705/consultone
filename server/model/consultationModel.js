@@ -82,6 +82,7 @@ const consultSchema = new mongoose.Schema(
       generated_at: { type: Date, default: null },
       generated_by_role: { type: String, default: "" },
     },
+    is_demo: { type: Boolean, default: false, index: true },
   },
   {
     timestamps: true,

@@ -98,6 +98,7 @@ router.post("/login", async (req, res) => {
       email: nurse.email,
       name: nurse.name,
       hospital_id: nurse.hospital_id?._id || nurse.hospital_id,
+      is_demo: Boolean(nurse.is_demo),
     });
 
     await logAudit({
@@ -111,6 +112,7 @@ router.post("/login", async (req, res) => {
     return res.status(200).json({
       token,
       role: "nurse",
+      isDemo: Boolean(nurse.is_demo),
       nurse: {
         id: nurse._id,
         name: nurse.name,

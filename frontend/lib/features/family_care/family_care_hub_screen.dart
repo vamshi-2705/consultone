@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/features/family_care/family_care_api_service.dart';
 
 class FamilyCareHubScreen extends StatefulWidget {
-  const FamilyCareHubScreen({super.key});
+  final bool embedded;
+  const FamilyCareHubScreen({super.key, this.embedded = false});
 
   @override
   State<FamilyCareHubScreen> createState() => _FamilyCareHubScreenState();
@@ -12,10 +16,10 @@ class FamilyCareHubScreen extends StatefulWidget {
 
 class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
     with SingleTickerProviderStateMixin {
-  static const Color kPrimary = Color(0xFF1D1F8C);
-  static const Color kBg = Color(0xFF0F0024);
-  static const Color kSurface = Color(0xFF1A0F32);
-  static const Color kSurfaceLight = Color(0xFF231742);
+  static const Color kPrimary = AppColors.brandPrimary;
+  static const Color kBg = AppColors.bgPrimary;
+  static const Color kSurface = AppColors.bgSurface;
+  static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
   static const Color kTeal = Color(0xFF00D4AA);
   static const Color kAmber = Color(0xFFFFB020);
   static const Color kRed = Color(0xFFFF4C6A);
@@ -262,6 +266,15 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
   }
 
   Future<void> _revokeLink(String linkId) async {
+    final ok = await showConsultConfirmDialog(
+      context,
+      title: 'Revoke Family Access',
+      message:
+          'This caregiver will immediately lose access to your health status, nurse messages, and reminders.',
+      confirmLabel: 'Revoke Access',
+      destructive: true,
+    );
+    if (!ok) return;
     setState(() => _busy = true);
     try {
       await _api.updateLink(linkId, status: 'revoked');
@@ -397,12 +410,109 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
     final unreadCount =
         _notifications.where((n) => n['read'] != true).length;
 
+    final tabBar = TabBar(
+      controller: _tabCtrl,
+      indicatorColor: kTeal,
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white54,
+      isScrollable: true,
+      tabs: [
+        Tab(text: unreadCount > 0 ? 'Status ($unreadCount)' : 'Status'),
+        const Tab(text: 'Nurse Chat'),
+        const Tab(text: 'Reminders'),
+        const Tab(text: 'Family Access'),
+      ],
+    );
+
+    final mainStack = Stack(
+      children: [
+        _loading
+            ? const Padding(
+                padding: EdgeInsets.all(20),
+                child: ConsultSkeletonList(count: 4),
+              )
+            : _error != null
+                ? Center(
+                    child: ConsultMaxWidthContainer(
+                      maxWidth: 520,
+                      child: ConsultErrorState(
+                        message: _error!,
+                        onRetry: _loadAccessAndActivePatient,
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      if (_caringFor.isNotEmpty) _buildPatientSwitcher(),
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabCtrl,
+                          children: [
+                            _buildStatusTab(),
+                            _buildNurseChatTab(),
+                            _buildRemindersTab(),
+                            _buildAccessTab(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+        if (_busy)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
+          ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Container(
+        color: kBg,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+              child: ConsultMaxWidthContainer(
+                padding: EdgeInsets.zero,
+                child: ConsultPageHeader(
+                  breadcrumbs: const ['ConsultOne AI', 'Patient Care', 'Family Care'],
+                  title: 'Family Care Circle',
+                  subtitle: _activePatientId == _selfId
+                      ? 'Authorize family caregivers, share live status updates & coordinate reminders'
+                      : 'Caring for ${_statusData?['patient']?['name'] ?? 'Family Member'}',
+                  primaryAction: OutlinedButton.icon(
+                    onPressed: _acceptInviteDialog,
+                    icon: const Icon(LucideIcons.qrCode, size: 16),
+                    label: const Text('Enter Invite Code'),
+                  ),
+                  secondaryActions: [
+                    IconButton(
+                      tooltip: 'Refresh',
+                      icon: const Icon(LucideIcons.refreshCw, size: 18),
+                      onPressed: _loadAccessAndActivePatient,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+              ),
+              child: tabBar,
+            ),
+            Expanded(child: mainStack),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: kBg,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: AppColors.bgSecondary,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -425,69 +535,18 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         actions: [
           IconButton(
             tooltip: 'Accept Invite Code',
-            icon: const Icon(Icons.qr_code_2, color: kTeal),
+            icon: const Icon(LucideIcons.qrCode, color: kTeal),
             onPressed: _acceptInviteDialog,
           ),
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh, color: Colors.white),
+            icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
             onPressed: _loadAccessAndActivePatient,
           ),
         ],
-        bottom: TabBar(
-          controller: _tabCtrl,
-          indicatorColor: kTeal,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white54,
-          isScrollable: true,
-          tabs: [
-            Tab(text: unreadCount > 0 ? 'Status ($unreadCount)' : 'Status'),
-            const Tab(text: 'Nurse Chat'),
-            const Tab(text: 'Reminders'),
-            const Tab(text: 'Family Access'),
-          ],
-        ),
+        bottom: tabBar,
       ),
-      body: Stack(
-        children: [
-          _loading
-              ? const Center(child: CircularProgressIndicator(color: kTeal))
-              : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          _error!,
-                          style: GoogleFonts.manrope(color: kRed),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        if (_caringFor.isNotEmpty) _buildPatientSwitcher(),
-                        Expanded(
-                          child: TabBarView(
-                            controller: _tabCtrl,
-                            children: [
-                              _buildStatusTab(),
-                              _buildNurseChatTab(),
-                              _buildRemindersTab(),
-                              _buildAccessTab(),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-          if (_busy)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
-            ),
-        ],
-      ),
+      body: mainStack,
     );
   }
 

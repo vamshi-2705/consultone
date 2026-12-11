@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
 import 'package:frontend/features/post_discharge/discharge_api_service.dart';
 
 class PostDischargeScreen extends StatefulWidget {
   final bool isStaffView;
+  final bool embedded;
 
-  const PostDischargeScreen({super.key, this.isStaffView = false});
+  const PostDischargeScreen({
+    super.key,
+    this.isStaffView = false,
+    this.embedded = false,
+  });
 
   @override
   State<PostDischargeScreen> createState() => _PostDischargeScreenState();
@@ -14,10 +22,10 @@ class PostDischargeScreen extends StatefulWidget {
 
 class _PostDischargeScreenState extends State<PostDischargeScreen>
     with SingleTickerProviderStateMixin {
-  static const Color kPrimary = Color(0xFF1D1F8C);
-  static const Color kBg = Color(0xFF0F0024);
-  static const Color kSurface = Color(0xFF1A0F32);
-  static const Color kSurfaceLight = Color(0xFF231742);
+  static const Color kPrimary = AppColors.brandPrimary;
+  static const Color kBg = AppColors.bgPrimary;
+  static const Color kSurface = AppColors.bgSurface;
+  static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
   static const Color kTeal = Color(0xFF00D4AA);
   static const Color kAmber = Color(0xFFFFB020);
   static const Color kRed = Color(0xFFFF4C6A);
@@ -294,6 +302,17 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
   }
 
   Future<void> _staffEscalationAction(String checkinId, String action) async {
+    if (action == 'escalate_to_doctor') {
+      final ok = await showConsultConfirmDialog(
+        context,
+        title: 'Escalate to Doctor Consultation',
+        message:
+            'This will create an urgent Doctor Consultation and alert the patient and authorized family caregivers.',
+        confirmLabel: 'Escalate',
+        destructive: true,
+      );
+      if (!ok) return;
+    }
     setState(() => _busy = true);
     try {
       await _api.handleEscalation(checkinId, action: action);
@@ -309,12 +328,108 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
 
   @override
   Widget build(BuildContext context) {
+    final tabBar = TabBar(
+      controller: _staffTabCtrl,
+      indicatorColor: kTeal,
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white54,
+      tabs: [
+        Tab(text: 'Escalations (${_escalations.length})'),
+        Tab(text: 'Caseload (${_activeCaseload.length})'),
+      ],
+    );
+
+    final mainStack = Stack(
+      children: [
+        _loading
+            ? const Padding(
+                padding: EdgeInsets.all(20),
+                child: ConsultSkeletonList(count: 4),
+              )
+            : _error != null
+                ? Center(
+                    child: ConsultMaxWidthContainer(
+                      maxWidth: 520,
+                      child: ConsultErrorState(
+                        message: _error!,
+                        onRetry: _loadData,
+                      ),
+                    ),
+                  )
+                : widget.isStaffView
+                    ? TabBarView(
+                        controller: _staffTabCtrl,
+                        children: [
+                          _buildStaffEscalationsTab(),
+                          _buildStaffCaseloadTab(),
+                        ],
+                      )
+                    : _buildPatientBody(),
+        if (_busy)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
+          ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Container(
+        color: kBg,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+              child: ConsultMaxWidthContainer(
+                padding: EdgeInsets.zero,
+                child: ConsultPageHeader(
+                  breadcrumbs: [
+                    'ConsultOne AI',
+                    'Monitoring',
+                    widget.isStaffView
+                        ? 'Post-Discharge Monitor'
+                        : 'Post-Discharge Recovery',
+                  ],
+                  title: widget.isStaffView
+                      ? 'Post-Discharge Monitoring'
+                      : 'Post-Discharge Recovery',
+                  subtitle: widget.isStaffView
+                      ? 'Review patient-reported symptom changes and escalate high-risk cases'
+                      : 'Medication dose adherence, daily check-ins & staff escalation',
+                  primaryAction: ElevatedButton.icon(
+                    onPressed: _createPlanDialog,
+                    icon: const Icon(LucideIcons.plus, size: 16),
+                    label: const Text('New Recovery Plan'),
+                  ),
+                  secondaryActions: [
+                    IconButton(
+                      tooltip: 'Refresh',
+                      icon: const Icon(LucideIcons.refreshCw, size: 18),
+                      onPressed: _loadData,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (widget.isStaffView)
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+                ),
+                child: tabBar,
+              ),
+            Expanded(child: mainStack),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: kBg,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: AppColors.bgSecondary,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -339,60 +454,17 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
         actions: [
           IconButton(
             tooltip: 'New Care Plan',
-            icon: const Icon(Icons.add_circle_outline, color: kTeal),
+            icon: const Icon(LucideIcons.plus, color: kTeal),
             onPressed: _createPlanDialog,
           ),
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
+            icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
             onPressed: _loadData,
           ),
         ],
-        bottom: widget.isStaffView
-            ? TabBar(
-                controller: _staffTabCtrl,
-                indicatorColor: kTeal,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white54,
-                tabs: [
-                  Tab(text: 'Escalations (${_escalations.length})'),
-                  Tab(text: 'Caseload (${_activeCaseload.length})'),
-                ],
-              )
-            : null,
+        bottom: widget.isStaffView ? tabBar : null,
       ),
-      body: Stack(
-        children: [
-          _loading
-              ? const Center(child: CircularProgressIndicator(color: kTeal))
-              : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          _error!,
-                          style: GoogleFonts.manrope(color: kRed),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  : widget.isStaffView
-                      ? TabBarView(
-                          controller: _staffTabCtrl,
-                          children: [
-                            _buildStaffEscalationsTab(),
-                            _buildStaffCaseloadTab(),
-                          ],
-                        )
-                      : _buildPatientBody(),
-          if (_busy)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
-            ),
-        ],
-      ),
+      body: mainStack,
     );
   }
 

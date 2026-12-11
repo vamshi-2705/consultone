@@ -2,7 +2,8 @@ const ErSession = require("../../model/erSessionModel");
 const ErTriage = require("../../model/erTriageModel");
 const ErMessage = require("../../model/erMessageModel");
 const { NurseModel } = require("../../model/nurseModel");
-const { generateText, getLanguageInstruction } = require("../aiService");
+const { generateText, getLanguageInstruction, isAiConfigured } = require("../aiService");
+const { recordCareEvent } = require("../careLoopService");
 
 const COMFORTER_BASE_PROMPT = `You are COMFORTER, the support AI for ConsultOne Emergency Room Monitoring.
 You assist waiting patients and family members calmly and clearly.
@@ -45,16 +46,32 @@ ${getLanguageInstruction(language)}`;
     content: m.content,
   }));
 
-  await ErMessage.create({
+  const userMsgDoc = await ErMessage.create({
     session_id: sessionId,
     role: "user",
     content: userMessage,
     agent: "comforter",
   });
 
-  const reply = await generateText(systemPrompt, userMessage, history, {
-    temperature: 0.35,
-  });
+  let reply = "";
+  try {
+    if (isAiConfigured()) {
+      reply = await generateText(systemPrompt, userMessage, history, {
+        temperature: 0.35,
+      });
+    }
+  } catch (aiErr) {
+    console.warn("[COMFORTER] AI fallback used:", aiErr.message);
+  }
+
+  if (!reply) {
+    reply =
+      language === "hi"
+        ? "नर्स टीम आपकी निगरानी कर रही है। यदि लक्षण बढ़ें तो कृपया तुरंत नर्स डेस्क को बताएं।"
+        : language === "te"
+        ? "నర్సు బృందం మీ పరిస్థితిని గమనిస్తోంది. లక్షణాలు పెరిగితే దయచేసి వెంటనే నర్సు డెస్క్‌కు చెప్పండి."
+        : "Our nursing team is actively monitoring your queue status. Please alert the nurse desk immediately if symptoms worsen.";
+  }
 
   await ErMessage.create({
     session_id: sessionId,
@@ -62,6 +79,24 @@ ${getLanguageInstruction(language)}`;
     content: reply,
     agent: "comforter",
   });
+
+  if (session?.hospital_id) {
+    await recordCareEvent({
+      hospitalId: session.hospital_id,
+      patientId: session.patient_id,
+      sessionId: session._id,
+      eventType: "comforter_interaction",
+      sourceModule: "comforter",
+      actorId: session.patient_id ? String(session.patient_id) : null,
+      actorRole: session.patient_id ? "patient" : "anonymous",
+      title: "Comforter Patient/Family Question Answered",
+      description: `Question: "${userMessage.slice(0, 100)}"`,
+      severity: "info",
+      payload: { language },
+      idempotencyKey: `comforter-msg:${userMsgDoc._id}`,
+      isDemo: Boolean(session.is_demo),
+    });
+  }
 
   return { reply };
 }

@@ -1,21 +1,29 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:frontend/features/er_monitoring/er_chat_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ErCheckinScreen extends StatefulWidget {
   final String? defaultPatientName;
-  const ErCheckinScreen({super.key, this.defaultPatientName});
+  final bool embedded;
+  const ErCheckinScreen({
+    super.key,
+    this.defaultPatientName,
+    this.embedded = false,
+  });
 
   @override
   State<ErCheckinScreen> createState() => _ErCheckinScreenState();
 }
 
 class _ErCheckinScreenState extends State<ErCheckinScreen> {
-  static const Color _bg = Color(0xFF0F0024);
-  static const Color _primary = Color(0xFF1D1F8C);
-  static const Color _card = Color(0xFF1A0F32);
+  static const Color _bg = AppColors.bgPrimary;
+  static const Color _primary = AppColors.brandPrimary;
+  static const Color _card = AppColors.bgSurface;
 
   final ErApiService _api = ErApiService();
   final _nameCtrl = TextEditingController();
@@ -164,159 +172,136 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final body = SingleChildScrollView(
+      child: ConsultMaxWidthContainer(
+        maxWidth: 880,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConsultPageHeader(
+              breadcrumbs: const ['ConsultOne AI', 'Patient Care', 'QR & ER Check-In'],
+              title: 'ER Check-In & AI Greeter',
+              subtitle:
+                  'Register for emergency waiting room monitoring in Telugu, Hindi, or English.',
+              primaryAction: OutlinedButton.icon(
+                onPressed: _showQrDialog,
+                icon: const Icon(LucideIcons.qrCode, size: 16),
+                label: const Text('Hospital QR Portal'),
+              ),
+            ),
+            const SizedBox(height: 18),
+            ConsultCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Start Emergency Waiting Room Check-In',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'AI asks 5 quick questions in your language, prioritizes the nurse queue, and checks in periodically.',
+                    style: GoogleFonts.manrope(color: Colors.white60, fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Select Language',
+                    style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _langChip('te', 'తెలుగు'),
+                      const SizedBox(width: 8),
+                      _langChip('hi', 'हिंदी'),
+                      const SizedBox(width: 8),
+                      _langChip('en', 'English'),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _nameCtrl,
+                    style: GoogleFonts.manrope(color: Colors.white),
+                    decoration: const InputDecoration(
+                      labelText: 'Patient Name (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _submitting ? null : _startNewCheckin,
+                      icon: const Icon(LucideIcons.messageSquare, size: 17),
+                      label: Text(
+                        _submitting ? 'Starting...' : 'Start ER Triage Chat',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            ConsultCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Resume Existing ER Session',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _codeCtrl,
+                          textCapitalization: TextCapitalization.characters,
+                          style: GoogleFonts.manrope(color: Colors.white),
+                          decoration: const InputDecoration(
+                            hintText: 'e.g. ER-A1234',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton(
+                        onPressed: _submitting ? null : _resumeByCode,
+                        child: const Text('Join'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (widget.embedded) return Container(color: _bg, child: body);
+
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: _primary,
-        title: Text('ER Check-In & Triage',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        title: const Text('ER Check-In & Triage'),
         actions: [
           IconButton(
             tooltip: 'Hospital QR Code',
             onPressed: _showQrDialog,
-            icon: const Icon(Icons.qr_code_2),
+            icon: const Icon(LucideIcons.qrCode),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: _card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Start Emergency Waiting Room Check-In',
-                  style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'AI asks 5 quick questions in your language, prioritizes the nurse queue, and checks in periodically.',
-                  style:
-                      GoogleFonts.manrope(color: Colors.white60, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Select Language',
-                  style:
-                      GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _langChip('te', 'తెలుగు'),
-                    const SizedBox(width: 8),
-                    _langChip('hi', 'हिंदी'),
-                    const SizedBox(width: 8),
-                    _langChip('en', 'English'),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _nameCtrl,
-                  style: GoogleFonts.manrope(color: Colors.white),
-                  decoration: InputDecoration(
-                    labelText: 'Patient Name (optional)',
-                    labelStyle: GoogleFonts.manrope(color: Colors.white60),
-                    filled: true,
-                    fillColor: const Color(0xFF0C0B16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: _submitting ? null : _startNewCheckin,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primary,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.chat_rounded, color: Colors.white),
-                    label: Text(
-                      _submitting ? 'Starting...' : 'Start ER Triage Chat',
-                      style: GoogleFonts.poppins(
-                          color: Colors.white, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: _card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Resume Existing ER Session',
-                  style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _codeCtrl,
-                        textCapitalization: TextCapitalization.characters,
-                        style: GoogleFonts.manrope(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'e.g. ER-A1234',
-                          hintStyle:
-                              GoogleFonts.manrope(color: Colors.white38),
-                          filled: true,
-                          fillColor: const Color(0xFF0C0B16),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    ElevatedButton(
-                      onPressed: _submitting ? null : _resumeByCode,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3D40CC),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 16),
-                      ),
-                      child: const Text('Join',
-                          style: TextStyle(color: Colors.white)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      body: body,
     );
   }
 

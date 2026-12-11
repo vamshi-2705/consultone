@@ -82,6 +82,7 @@ const dischargePlanSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    is_demo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

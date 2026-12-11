@@ -4,6 +4,7 @@ const CareStatusNotification = require("../model/careStatusNotificationModel");
 const ErSession = require("../model/erSessionModel");
 const Consultation = require("../model/consultationModel");
 const CareReminder = require("../model/careReminderModel");
+const { isConsentActive } = require("./consentService");
 const admin = require("../configuration/firebase");
 
 function generateInviteCode() {
@@ -28,7 +29,7 @@ async function verifyCareAccess({
     return { allowed: false, status: 400, error: "patientId is required" };
   }
 
-  if (actorRole === "doctor" || actorRole === "nurse") {
+  if (actorRole === "doctor" || actorRole === "nurse" || actorRole === "admin") {
     return { allowed: true, relationRole: actorRole, link: null };
   }
 
@@ -37,6 +38,15 @@ async function verifyCareAccess({
   }
 
   if (actorRole === "patient") {
+    const consentOk = await isConsentActive(patientId, "family_care_access", actorId);
+    if (!consentOk) {
+      return {
+        allowed: false,
+        status: 403,
+        error: "Family care consent was revoked by the patient",
+      };
+    }
+
     const link = await FamilyCareLink.findOne({
       patient_id: patientId,
       caregiver_patient_id: actorId,

@@ -15,16 +15,27 @@ const intelligenceRoutes = require("./routes/intelligence.js");
 const assistantRoutes = require("./routes/assistant.js");
 const familyCareRoutes = require("./routes/familyCare.js");
 const dischargeRoutes = require("./routes/discharge.js");
+const careLoopRoutes = require("./routes/careLoop.js");
+const consentRoutes = require("./routes/consent.js");
+const handoffRoutes = require("./routes/handoff.js");
+const adminApiRoutes = require("./routes/adminApi.js");
+const demoRoutes = require("./routes/demo.js");
+const { createRateLimiter } = require("./middlewares/rateLimit.js");
 const newsRoute = require("./routes/news.js");
 const handlePayment = require("./routes/payment.js")
 const { ensureDefaultHospital } = require("./model/hospitalModel.js");
+const { ensureDefaultWorkflowRules } = require("./services/careLoopService.js");
 const { startErCronJobs } = require("./services/er/erCron.js");
 const port = process.env.PORT || 5000;
 const mongoose = require("mongoose");
 const path = require("path");
 const cors = require("cors");
 
-app.use(cors());
+const corsOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean)
+    : null;
+app.set("trust proxy", 1);
+app.use(cors(corsOrigins ? { origin: corsOrigins, credentials: true } : undefined));
 app.set("view engine", "ejs");
 app.set("views", path.resolve("./views"));
 
@@ -40,6 +51,7 @@ mongoose.connect(mongoUri)
         console.log("MongoDB connected successfully");
         try {
             await ensureDefaultHospital();
+            await ensureDefaultWorkflowRules();
             startErCronJobs();
         } catch (err) {
             console.error("Default hospital seed warning:", err.message);
@@ -58,6 +70,12 @@ app.get("/", (req, res) => {
     });
 });
 
+// Apply protective rate limiting on auth & AI routes
+const authLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
+const aiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
+app.use(["/patient/login", "/patient/signup", "/doctor/signin", "/doctor/signup", "/nurse/login", "/nurse/signup", "/admin-api/login"], authLimiter);
+app.use(["/assistant", "/home/gemini", "/home/analyze-Report"], aiLimiter);
+
 // route for the patient ---->
 app.use("/patient", handlePatientRoute);
 app.use("/doctor", doctorRouter);
@@ -67,10 +85,26 @@ app.use("/intelligence", intelligenceRoutes);
 app.use("/assistant", assistantRoutes);
 app.use("/family", familyCareRoutes);
 app.use("/discharge", dischargeRoutes);
+app.use("/careloop", careLoopRoutes);
+app.use("/consent", consentRoutes);
+app.use("/handoff", handoffRoutes);
+app.use("/admin-api", adminApiRoutes);
+app.use("/demo", demoRoutes);
 app.use("/home", handlehome);
 app.use("/news", newsRoute);
 app.use("/payment", handlePayment);
 app.use("/admin", adminRoutes);
-app.listen(port, () => {
-    console.log("server started");
+
+// Global JSON error handler (prevents stack trace exposure in production)
+app.use((err, req, res, next) => {
+    console.error("Unhandled Express error:", err.message);
+    const status = err.status || err.statusCode || 500;
+    const isProd = process.env.NODE_ENV === "production";
+    res.status(status).json({
+        error: isProd && status >= 500 ? "Internal server error" : (err.message || "Internal server error"),
+    });
+});
+
+app.listen(port, "0.0.0.0", () => {
+    console.log(`server started on 0.0.0.0:${port}`);
 })

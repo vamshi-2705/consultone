@@ -1,23 +1,29 @@
-import 'package:flutter/material.dart';
-import 'package:frontend/app_route_observer.dart';
-import 'package:frontend/doctor/doctorHome/doctorhome.dart';
-import 'package:frontend/nurse/nurse_home.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/patient/patienthome.dart';
-import 'package:frontend/patient/services/authgate.dart';
-import 'package:frontend/patient/services/tokenstorage.dart';
-import 'package:frontend/start_page.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/app_route_observer.dart';
+import 'package:frontend/core/navigation/app_router.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/firebase_api.dart';
+import 'package:frontend/firebase_options.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp();
-    FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
-  } catch(e) {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    if (!kIsWeb) {
+      FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+    }
+  } catch (e) {
+    // ignore: avoid_print
     print("Firebase init error: $e");
   }
   runApp(const ProviderScope(child: MainApp()));
@@ -25,143 +31,96 @@ void main() async {
 
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
-  
+
   @override
   Widget build(BuildContext context) {
-    final base = ThemeData.dark();
-    final textTheme = base.textTheme;
-
-    final appTextTheme = TextTheme(
-      headlineLarge: GoogleFonts.poppins(textStyle: textTheme.headlineLarge),
-      headlineMedium: GoogleFonts.poppins(textStyle: textTheme.headlineMedium),
-      headlineSmall: GoogleFonts.poppins(textStyle: textTheme.headlineSmall),
-      titleLarge: GoogleFonts.manrope(textStyle: textTheme.titleLarge),
-      titleMedium: GoogleFonts.manrope(textStyle: textTheme.titleMedium),
-      titleSmall: GoogleFonts.manrope(textStyle: textTheme.titleSmall),
-      bodyLarge: GoogleFonts.manrope(textStyle: textTheme.bodyLarge),
-      bodyMedium: GoogleFonts.manrope(textStyle: textTheme.bodyMedium),
-      bodySmall: GoogleFonts.manrope(textStyle: textTheme.bodySmall),
-      labelLarge: GoogleFonts.oswald(textStyle: textTheme.labelLarge),
-      labelSmall: GoogleFonts.oswald(textStyle: textTheme.labelSmall),
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'ConsultOne AI',
+      theme: AppTheme.buildDarkTheme(),
+      navigatorObservers: [routeObserver],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+      home: const SplashScreen(),
     );
-
-    final theme = base.copyWith(
-      textTheme: appTextTheme,
-      scaffoldBackgroundColor: const Color(0xFF0F0024),
-      appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: const Color(0xFF1D1F8C),
-        centerTitle: true,
-        foregroundColor: Colors.white,
-        titleTextStyle: GoogleFonts.poppins(
-          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
-        ),
-      ),
-    );
-
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: theme,
-        navigatorObservers: [routeObserver],
-            home: const SplashScreen(),
-      );
   }
 }
 
-    class SplashScreen extends StatefulWidget {
-      const SplashScreen({super.key});
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
 
-      @override
-      State<SplashScreen> createState() => _SplashScreenState();
-    }
-
-    class _SplashScreenState extends State<SplashScreen> {
-      @override
-      void initState() {
-        super.initState();
-        Future.delayed(const Duration(seconds: 2), () {
-          if (!mounted) return;
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (context) => AuthGate(
-                child: _RoleRouter(),
-                fallback: const StartPage(),
-              ),
-            ),
-          );
-        });
-      }
-
-      @override
-      Widget build(BuildContext context) {
-        return Scaffold(
-          backgroundColor: const Color(0xFF0F0024),
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                      'assets/images/logo.png',
-                      height: 120,
-                      width: 120,
-                      fit: BoxFit.cover,
-                    ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'ConsultOne',
-                  style: GoogleFonts.poppins(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-    }
-
-/// Widget to route user to correct home based on role
-class _RoleRouter extends StatefulWidget {
   @override
-  State<_RoleRouter> createState() => _RoleRouterState();
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _RoleRouterState extends State<_RoleRouter> {
-  String? _role;
-
+class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _loadRole();
-    // Initialize push notifications
-    FirebaseApi().initNotifications(context);
+    _routeInitial();
   }
 
-  Future<void> _loadRole() async {
-    final role = await TokenStorage.getUserRole();
-    // log chosen role for debugging
-    // ignore: avoid_print
-    print('[RoleRouter] loaded role: $role');
-    setState(() {
-      _role = role;
-    });
+  Future<void> _routeInitial() async {
+    await Future.delayed(const Duration(milliseconds: 900));
+    final token = await TokenStorage.getToken();
+    if (!mounted) return;
+    if (token != null && token.isNotEmpty) {
+      try {
+        await FirebaseApi().initNotifications(context);
+      } catch (_) {}
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+    } else {
+      Navigator.of(context).pushReplacementNamed(AppRoutes.start);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_role == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_role == 'doctor') {
-      return const DoctorHome();
-    } else if (_role == 'nurse') {
-      return const NurseHome();
-    } else {
-      return PatientHome();
-    }
+    return Scaffold(
+      backgroundColor: AppColors.bgPrimary,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: 96,
+                width: 96,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  height: 96,
+                  width: 96,
+                  color: AppColors.brandPrimary,
+                  child: const Icon(
+                    LucideIcons.stethoscope,
+                    size: 42,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'ConsultOne AI',
+              style: GoogleFonts.poppins(
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Healthcare Intelligence & Clinical Monitoring',
+              style: GoogleFonts.manrope(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
-  }
+}

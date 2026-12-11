@@ -11,6 +11,9 @@ const cloudinary = require("../configuration/cloudinary");
 
 const { requireAnyRole } = require("../middlewares/anyAuth");
 const { logAudit } = require("../services/auditService");
+const { recordCareEvent } = require("../services/careLoopService");
+const { verifyCareAccess } = require("../services/familyCareService");
+const { demoFilter } = require("../services/demoIsolation");
 const {
   extractMedicalReport,
   compareMedicalReports,
@@ -38,11 +41,20 @@ function uploadToCloudinary(buffer, folder) {
   });
 }
 
-function resolveTargetPatientId(req) {
+async function resolveTargetPatientId(req, requiredFamilyPerm = "view_reports") {
   if (req.auth.role === "patient") {
     const requested = req.params.patientId || req.query.patientId || req.body?.patientId;
     if (requested && String(requested) !== String(req.auth.id)) {
-      return { error: "Patients may only access their own health records", status: 403 };
+      const access = await verifyCareAccess({
+        actorId: req.auth.id,
+        actorRole: "patient",
+        patientId: requested,
+        requiredPermission: requiredFamilyPerm,
+      });
+      if (!access.allowed) {
+        return { error: access.error || "Patients may only access their own health records", status: 403 };
+      }
+      return { patientId: String(requested) };
     }
     return { patientId: String(req.auth.id) };
   }
@@ -62,15 +74,17 @@ router.get("/patients", requireAnyRole, async (req, res) => {
       return res.status(403).json({ error: "Clinical staff role required" });
     }
     const q = String(req.query.q || "").trim();
+    const iso = demoFilter(req.auth.isDemo);
     const filter = q
       ? {
+          ...iso,
           $or: [
             { name: { $regex: q, $options: "i" } },
             { email: { $regex: q, $options: "i" } },
             { phoneNo: { $regex: q, $options: "i" } },
           ],
         }
-      : {};
+      : iso;
 
     const patients = await Patient.find(filter)
       .select("name email phoneNo createdAt")
@@ -89,7 +103,7 @@ router.get("/patients", requireAnyRole, async (req, res) => {
 
 async function handleGetTimeline(req, res) {
   try {
-    const resolved = resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req);
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -127,7 +141,7 @@ router.get("/timeline/:patientId", requireAnyRole, handleGetTimeline);
 
 async function handleGetProfile(req, res) {
   try {
-    const resolved = resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req);
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -155,7 +169,14 @@ async function handleGetProfile(req, res) {
 
 async function handleUpdateProfile(req, res) {
   try {
-    const resolved = resolveTargetPatientId(req);
+    if (
+      req.auth.role === "patient" &&
+      (req.params.patientId || req.query.patientId || req.body?.patientId) &&
+      String(req.params.patientId || req.query.patientId || req.body?.patientId) !== String(req.auth.id)
+    ) {
+      return res.status(403).json({ error: "Only the patient or clinical staff may modify the medical profile" });
+    }
+    const resolved = await resolveTargetPatientId(req);
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -238,7 +259,7 @@ router.post(
   upload.single("report"),
   async (req, res) => {
     try {
-      const resolved = resolveTargetPatientId(req);
+      const resolved = await resolveTargetPatientId(req);
       if (resolved.error) {
         return res.status(resolved.status).json({ error: resolved.error });
       }
@@ -316,6 +337,19 @@ router.post(
         },
       });
 
+      recordCareEvent({
+        patientId,
+        eventType: "medical_report_uploaded",
+        sourceModule: "report",
+        actorId: req.auth.id,
+        actorRole: req.auth.role,
+        title: `Medical Report Added: ${report.title}`,
+        description: report.patient_summary || `${report.structured_metrics.length} metrics extracted`,
+        severity: "info",
+        payload: { reportId: String(report._id), category: report.category },
+        idempotencyKey: `report:${report._id}`,
+      }).catch(() => {});
+
       return res.status(201).json({ report });
     } catch (err) {
       console.error("Report upload/extraction error:", err);
@@ -328,7 +362,7 @@ router.post(
 
 router.get("/reports", requireAnyRole, async (req, res) => {
   try {
-    const resolved = resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req);
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -390,7 +424,7 @@ router.delete("/reports/:id", requireAnyRole, async (req, res) => {
 
 router.post("/reports/compare", requireAnyRole, async (req, res) => {
   try {
-    const resolved = resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req);
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }

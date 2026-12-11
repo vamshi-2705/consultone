@@ -96,10 +96,17 @@ class ErApiService {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  Future<void> saveNurseNotes(String sessionId, String notes) async {
+  Future<void> saveNurseNotes(
+    String sessionId,
+    String notes, {
+    bool requiresReview = false,
+  }) async {
     final token = await TokenStorage.getToken();
-    await _api.put('/er/nurse/patient/$sessionId/notes', {'notes': notes},
-        token: token);
+    await _api.put(
+      '/er/nurse/patient/$sessionId/notes',
+      {'notes': notes, 'requiresReview': requiresReview},
+      token: token,
+    );
   }
 
   Future<void> callPatientToDesk(String sessionId) async {

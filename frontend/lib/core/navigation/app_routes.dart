@@ -1,0 +1,330 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+class AppRoutes {
+  AppRoutes._();
+
+  static const String start = '/start';
+  static const String login = '/login';
+  static const String dashboard = '/dashboard';
+  static const String erCheckin = '/er-checkin';
+  static const String erDashboard = '/er-dashboard';
+  static const String healthIntelligence = '/health-intelligence';
+  static const String reportAnalyzer = '/report-analyzer';
+  static const String voiceAssistant = '/voice-assistant';
+  static const String doctorCopilot = '/doctor-copilot';
+  static const String consultAi = '/consult-ai';
+  static const String familyCare = '/family-care';
+  static const String familyCareDesk = '/family-care-desk';
+  static const String postDischarge = '/post-discharge';
+  static const String careloopOps = '/careloop-ops';
+  static const String clinicalHandoff = '/clinical-handoff';
+  static const String consentPrivacy = '/consent-privacy';
+  static const String doctorVerification = '/doctor-verification';
+  static const String auditLogs = '/audit-logs';
+  static const String history = '/history';
+  static const String bmi = '/bmi';
+  static const String aiCall = '/ai-call';
+  static const String profile = '/profile';
+  static const String support = '/support';
+}
+
+class NavItem {
+  final String route;
+  final String label;
+  final IconData icon;
+  final String? badge;
+
+  const NavItem({
+    required this.route,
+    required this.label,
+    required this.icon,
+    this.badge,
+  });
+}
+
+class NavGroup {
+  final String title;
+  final List<NavItem> items;
+
+  const NavGroup({required this.title, required this.items});
+}
+
+class NavConfig {
+  NavConfig._();
+
+  static List<NavGroup> forRole(String role) {
+    if (role == 'doctor') {
+      return const [
+        NavGroup(
+          title: 'Overview',
+          items: [
+            NavItem(
+              route: AppRoutes.dashboard,
+              label: 'Dashboard',
+              icon: LucideIcons.layoutDashboard,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Patient Care',
+          items: [
+            NavItem(
+              route: AppRoutes.healthIntelligence,
+              label: 'Health Timeline',
+              icon: LucideIcons.activity,
+            ),
+            NavItem(
+              route: AppRoutes.doctorCopilot,
+              label: 'Clinical AI Copilot',
+              icon: LucideIcons.sparkles,
+            ),
+            NavItem(
+              route: AppRoutes.reportAnalyzer,
+              label: 'AI Report Analyzer',
+              icon: LucideIcons.fileSearch,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Monitoring & Emergency',
+          items: [
+            NavItem(
+              route: AppRoutes.erDashboard,
+              label: 'ER Queue & Alerts',
+              icon: LucideIcons.heartPulse,
+            ),
+            NavItem(
+              route: AppRoutes.careloopOps,
+              label: 'CareLoop Tasks & SLA',
+              icon: LucideIcons.gitBranch,
+            ),
+            NavItem(
+              route: AppRoutes.clinicalHandoff,
+              label: 'Clinical Handoff',
+              icon: LucideIcons.fileCheck2,
+            ),
+            NavItem(
+              route: AppRoutes.postDischarge,
+              label: 'Post-Discharge Monitor',
+              icon: LucideIcons.clipboardCheck,
+            ),
+            NavItem(
+              route: AppRoutes.history,
+              label: 'Case History',
+              icon: LucideIcons.history,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Account & Support',
+          items: [
+            NavItem(
+              route: AppRoutes.profile,
+              label: 'Doctor Profile',
+              icon: LucideIcons.user,
+            ),
+            NavItem(
+              route: AppRoutes.support,
+              label: 'Help & Support',
+              icon: LucideIcons.lifeBuoy,
+            ),
+          ],
+        ),
+      ];
+    }
+
+    if (role == 'nurse') {
+      return const [
+        NavGroup(
+          title: 'Overview',
+          items: [
+            NavItem(
+              route: AppRoutes.dashboard,
+              label: 'Nurse Dashboard',
+              icon: LucideIcons.layoutDashboard,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Monitoring & Emergency',
+          items: [
+            NavItem(
+              route: AppRoutes.erDashboard,
+              label: 'ER Monitoring & Alerts',
+              icon: LucideIcons.heartPulse,
+            ),
+            NavItem(
+              route: AppRoutes.postDischarge,
+              label: 'Post-Discharge Monitor',
+              icon: LucideIcons.clipboardCheck,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Hospital Operations',
+          items: [
+            NavItem(
+              route: AppRoutes.careloopOps,
+              label: 'CareLoop Tasks & SLA',
+              icon: LucideIcons.gitBranch,
+            ),
+            NavItem(
+              route: AppRoutes.clinicalHandoff,
+              label: 'Clinical Handoff',
+              icon: LucideIcons.fileCheck2,
+            ),
+            NavItem(
+              route: AppRoutes.familyCareDesk,
+              label: 'Family Care Desk',
+              icon: LucideIcons.users,
+            ),
+            NavItem(
+              route: AppRoutes.healthIntelligence,
+              label: 'Patient Health Records',
+              icon: LucideIcons.activity,
+            ),
+          ],
+        ),
+      ];
+    }
+
+    if (role == 'admin') {
+      return const [
+        NavGroup(
+          title: 'Hospital Intelligence',
+          items: [
+            NavItem(
+              route: AppRoutes.dashboard,
+              label: 'Analytics Dashboard',
+              icon: LucideIcons.barChart3,
+            ),
+            NavItem(
+              route: AppRoutes.doctorVerification,
+              label: 'Doctor Verification',
+              icon: LucideIcons.badgeCheck,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'CareLoop Coordination',
+          items: [
+            NavItem(
+              route: AppRoutes.careloopOps,
+              label: 'Tasks, Alerts & Rules',
+              icon: LucideIcons.gitBranch,
+            ),
+            NavItem(
+              route: AppRoutes.clinicalHandoff,
+              label: 'Shift Handoffs',
+              icon: LucideIcons.fileCheck2,
+            ),
+            NavItem(
+              route: AppRoutes.auditLogs,
+              label: 'Privacy Audit Trail',
+              icon: LucideIcons.shield,
+            ),
+          ],
+        ),
+      ];
+    }
+
+    // Default: Patient navigation
+    return const [
+      NavGroup(
+        title: 'Overview',
+        items: [
+          NavItem(
+            route: AppRoutes.dashboard,
+            label: 'Dashboard',
+            icon: LucideIcons.layoutDashboard,
+          ),
+        ],
+      ),
+      NavGroup(
+        title: 'Patient Care',
+        items: [
+          NavItem(
+            route: AppRoutes.erCheckin,
+            label: 'QR & ER Check-In',
+            icon: LucideIcons.qrCode,
+          ),
+          NavItem(
+            route: AppRoutes.healthIntelligence,
+            label: 'Health Timeline',
+            icon: LucideIcons.activity,
+          ),
+          NavItem(
+            route: AppRoutes.reportAnalyzer,
+            label: 'AI Report Analyzer',
+            icon: LucideIcons.fileSearch,
+          ),
+          NavItem(
+            route: AppRoutes.voiceAssistant,
+            label: 'Voice AI Assistant',
+            icon: LucideIcons.mic,
+          ),
+          NavItem(
+            route: AppRoutes.consultAi,
+            label: 'ConsultAI Chat',
+            icon: LucideIcons.bot,
+          ),
+          NavItem(
+            route: AppRoutes.familyCare,
+            label: 'Family Care',
+            icon: LucideIcons.users,
+          ),
+          NavItem(
+            route: AppRoutes.consentPrivacy,
+            label: 'Consent & Privacy',
+            icon: LucideIcons.shieldCheck,
+          ),
+          NavItem(
+            route: AppRoutes.bmi,
+            label: 'BMI Calculator',
+            icon: LucideIcons.calculator,
+          ),
+          NavItem(
+            route: AppRoutes.aiCall,
+            label: 'AI Voice Call',
+            icon: LucideIcons.phoneCall,
+          ),
+        ],
+      ),
+      NavGroup(
+        title: 'Monitoring & Recovery',
+        items: [
+          NavItem(
+            route: AppRoutes.postDischarge,
+            label: 'Post-Discharge Care',
+            icon: LucideIcons.clipboardCheck,
+          ),
+          NavItem(
+            route: AppRoutes.history,
+            label: 'Consultation History',
+            icon: LucideIcons.history,
+          ),
+          NavItem(
+            route: AppRoutes.profile,
+            label: 'Profile & Wallet',
+            icon: LucideIcons.user,
+          ),
+          NavItem(
+            route: AppRoutes.support,
+            label: 'Help & Support',
+            icon: LucideIcons.lifeBuoy,
+          ),
+        ],
+      ),
+    ];
+  }
+
+  static bool isRouteAllowedForRole(String route, String role) {
+    if (route == AppRoutes.dashboard ||
+        route == AppRoutes.start ||
+        route == AppRoutes.login) {
+      return true;
+    }
+    return forRole(role).any((g) => g.items.any((i) => i.route == route));
+  }
+}

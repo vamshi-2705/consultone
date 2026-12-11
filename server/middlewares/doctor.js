@@ -19,6 +19,7 @@ function doctorMiddleware(req, res, next) {
     }
 
     req.doctorId = decoded.id;
+    req.doctorIsDemo = Boolean(decoded.isDemo);
     next();
   } catch (error) {
     console.error("Doctor middleware error:", error.message);

@@ -40,6 +40,33 @@ const erSessionSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    department: {
+      type: String,
+      default: "Emergency",
+      trim: true,
+    },
+    ai_suggested_severity: {
+      type: String,
+      enum: ["low", "medium", "high", "critical", null],
+      default: null,
+    },
+    ai_suggested_score: {
+      type: Number,
+      default: null,
+    },
+    clinician_confirmed_severity: {
+      type: String,
+      enum: ["low", "medium", "high", "critical", null],
+      default: null,
+    },
+    clinician_confirmed_by: {
+      type: String,
+      default: null,
+    },
+    clinician_confirmed_at: {
+      type: Date,
+      default: null,
+    },
     queue_position: {
       type: Number,
       default: null,
@@ -64,6 +91,11 @@ const erSessionSchema = new mongoose.Schema(
     called_at: {
       type: Date,
       default: null,
+    },
+    is_demo: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
   },
   { timestamps: true }

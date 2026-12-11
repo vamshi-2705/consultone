@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class PatientHelpSupport extends StatelessWidget {
-  const PatientHelpSupport({super.key});
+  final bool embedded;
+  const PatientHelpSupport({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1D1F8C),
-        title: Text('Help & Support', style: GoogleFonts.poppins()),
-      ),
+      appBar: embedded
+          ? null
+          : AppBar(
+              backgroundColor: const Color(0xFF1D1F8C),
+              title: Text('Help & Support', style: GoogleFonts.poppins()),
+            ),
       backgroundColor: const Color(0xFF0F0024),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),

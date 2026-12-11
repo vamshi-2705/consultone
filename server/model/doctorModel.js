@@ -19,6 +19,11 @@ const DoctorSchema = new Schema({
     isVerified: {
         type: Boolean,
         default: false,   
+    },
+    is_demo: {
+        type: Boolean,
+        default: false,
+        index: true,
     }
 
 },{timestamps:true});

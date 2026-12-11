@@ -1,6 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
 import 'package:frontend/features/ai_assistant/ai_healthcare_assistant_screen.dart';
 import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
@@ -10,6 +14,7 @@ class PatientHealthHubScreen extends StatefulWidget {
   final String? patientName;
   final bool isStaffView;
   final int initialTab;
+  final bool embedded;
 
   const PatientHealthHubScreen({
     super.key,
@@ -17,6 +22,7 @@ class PatientHealthHubScreen extends StatefulWidget {
     this.patientName,
     this.isStaffView = false,
     this.initialTab = 0,
+    this.embedded = false,
   });
 
   @override
@@ -25,10 +31,10 @@ class PatientHealthHubScreen extends StatefulWidget {
 
 class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
     with SingleTickerProviderStateMixin {
-  static const Color kPrimary = Color(0xFF1D1F8C);
-  static const Color kBg = Color(0xFF0F0024);
-  static const Color kSurface = Color(0xFF1A0F32);
-  static const Color kSurfaceLight = Color(0xFF231742);
+  static const Color kPrimary = AppColors.brandPrimary;
+  static const Color kBg = AppColors.bgPrimary;
+  static const Color kSurface = AppColors.bgSurface;
+  static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
   static const Color kTeal = Color(0xFF00D4AA);
   static const Color kAmber = Color(0xFFFFB020);
   static const Color kRed = Color(0xFFFF4C6A);
@@ -351,6 +357,14 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
   }
 
   Future<void> _deleteReport(String id) async {
+    final ok = await showConsultConfirmDialog(
+      context,
+      title: 'Delete Medical Report',
+      message: 'This will remove the report and extracted parameters from your timeline.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!ok) return;
     setState(() => _submitting = true);
     try {
       await _api.deleteReport(id);
@@ -754,12 +768,133 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
   Widget build(BuildContext context) {
     final showingPicker = widget.isStaffView && _activePatientId == null;
 
+    final tabBar = TabBar(
+      controller: _tabCtrl,
+      indicatorColor: kTeal,
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white54,
+      tabs: const [
+        Tab(icon: Icon(LucideIcons.activity, size: 18), text: 'Timeline'),
+        Tab(icon: Icon(LucideIcons.fileSearch, size: 18), text: 'Reports'),
+        Tab(icon: Icon(LucideIcons.clipboardList, size: 18), text: 'History'),
+      ],
+    );
+
+    final mainStack = Stack(
+      children: [
+        showingPicker
+            ? _buildPatientPicker()
+            : _loading
+                ? const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: ConsultSkeletonList(count: 4),
+                  )
+                : _errorMsg != null
+                    ? Center(
+                        child: ConsultMaxWidthContainer(
+                          maxWidth: 520,
+                          child: ConsultErrorState(
+                            message: _errorMsg!,
+                            onRetry: _loadAllData,
+                          ),
+                        ),
+                      )
+                    : TabBarView(
+                        controller: _tabCtrl,
+                        children: [
+                          _buildTimelineTab(),
+                          _buildReportsTab(),
+                          _buildMedicalProfileTab(),
+                        ],
+                      ),
+        if (_submitting)
+          Container(
+            color: Colors.black54,
+            child: const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: kTeal),
+                  SizedBox(height: 12),
+                  Text(
+                    'Processing with ConsultOne AI...',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Container(
+        color: kBg,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+              child: ConsultMaxWidthContainer(
+                padding: EdgeInsets.zero,
+                child: ConsultPageHeader(
+                  breadcrumbs: const [
+                    'ConsultOne AI',
+                    'Patient Care',
+                    'Health Intelligence',
+                  ],
+                  title: _activePatientName != null
+                      ? 'Health Timeline • $_activePatientName'
+                      : 'Patient Health Intelligence',
+                  subtitle:
+                      'Unified chronological timeline, report metric extraction & historical comparison',
+                  secondaryActions: [
+                    if (widget.isStaffView && _activePatientId != null)
+                      OutlinedButton.icon(
+                        icon: const Icon(LucideIcons.users, size: 15),
+                        label: const Text('Switch Patient'),
+                        onPressed: () {
+                          setState(() {
+                            _activePatientId = null;
+                            _activePatientName = null;
+                            _comparisonResult = null;
+                          });
+                          _loadPatients(_searchCtrl.text.trim());
+                        },
+                      ),
+                    if (!showingPicker)
+                      IconButton(
+                        tooltip: 'Refresh',
+                        icon: const Icon(LucideIcons.refreshCw, size: 18),
+                        onPressed: _loadAllData,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (!showingPicker)
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: AppColors.borderSubtle),
+                  ),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1320),
+                    child: tabBar,
+                  ),
+                ),
+              ),
+            Expanded(child: mainStack),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: kBg,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: AppColors.bgSecondary,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -782,7 +917,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           if (widget.isStaffView && _activePatientId != null)
             IconButton(
               tooltip: 'Switch Patient',
-              icon: const Icon(Icons.switch_account, color: Colors.white),
+              icon: const Icon(LucideIcons.users, color: Colors.white),
               onPressed: () {
                 setState(() {
                   _activePatientId = null;
@@ -794,70 +929,13 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             ),
           if (!showingPicker)
             IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
+              icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
               onPressed: _loadAllData,
             ),
         ],
-        bottom: showingPicker
-            ? null
-            : TabBar(
-                controller: _tabCtrl,
-                indicatorColor: kTeal,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white54,
-                tabs: const [
-                  Tab(icon: Icon(Icons.timeline), text: 'Timeline'),
-                  Tab(icon: Icon(Icons.analytics), text: 'Reports'),
-                  Tab(icon: Icon(Icons.medical_information), text: 'History'),
-                ],
-              ),
+        bottom: showingPicker ? null : tabBar,
       ),
-      body: Stack(
-        children: [
-          showingPicker
-              ? _buildPatientPicker()
-              : _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: kTeal),
-                    )
-                  : _errorMsg != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              _errorMsg!,
-                              style: GoogleFonts.manrope(color: kRed),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        )
-                      : TabBarView(
-                          controller: _tabCtrl,
-                          children: [
-                            _buildTimelineTab(),
-                            _buildReportsTab(),
-                            _buildMedicalProfileTab(),
-                          ],
-                        ),
-          if (_submitting)
-            Container(
-              color: Colors.black54,
-              child: const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: kTeal),
-                    SizedBox(height: 12),
-                    Text(
-                      'Processing with ConsultOne AI...',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+      body: mainStack,
     );
   }
 
@@ -952,6 +1030,58 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
     );
   }
 
+  Future<void> _recordClinicalActionDialog() async {
+    if (_activePatientId == null) return;
+    final titleCtrl = TextEditingController(text: 'Clinician Review Action');
+    final descCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kSurface,
+        title: const Text('Record Clinical Action on Timeline',
+            style: TextStyle(color: Colors.white)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Action Title'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: descCtrl,
+              maxLines: 3,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                  labelText: 'Clinical Review / Advice Notes'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save Action')),
+        ],
+      ),
+    );
+    if (ok == true && descCtrl.text.trim().isNotEmpty) {
+      await CareLoopApiService().recordClinicalEvent(
+        patientId: _activePatientId!,
+        title: titleCtrl.text.trim(),
+        description: descCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      _showSnack('Clinical action recorded on patient timeline', kTeal);
+      await _loadAllData();
+    }
+    titleCtrl.dispose();
+    descCtrl.dispose();
+  }
+
   Widget _buildTimelineTab() {
     final filtered = _timelineFilter == 'all'
         ? _timeline
@@ -973,6 +1103,18 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
               _statChip('Reports', _counts['medical_reports'] ?? 0, kAmber),
             ],
           ),
+          if (widget.isStaffView && _activePatientId != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+                onPressed: _recordClinicalActionDialog,
+                icon: const Icon(LucideIcons.stethoscope, size: 15),
+                label: const Text('Record Clinical Action'),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -983,6 +1125,9 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                   ('medical_report', 'Reports'),
                   ('consultation', 'Consultations'),
                   ('er_visit', 'ER Visits'),
+                  ('alert', 'Alerts'),
+                  ('follow_up', 'Follow-ups'),
+                  ('consent_updated', 'Consent'),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -1059,14 +1204,20 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
     final dateStr = (e['timestamp'] ?? '').toString().split('T').first;
     final icon = type == 'consultation'
         ? Icons.medical_services
-        : type == 'er_visit'
+        : (type == 'er_visit' || type == 'alert' || type == 'er_condition_worsened')
             ? Icons.emergency
-            : Icons.description;
+            : type == 'follow_up' || type == 'discharge'
+                ? Icons.assignment_turned_in
+                : type == 'consent_updated'
+                    ? Icons.verified_user
+                    : Icons.description;
     final accent = type == 'consultation'
         ? kTeal
-        : type == 'er_visit'
+        : (type == 'er_visit' || type == 'alert' || type == 'er_condition_worsened')
             ? kRed
-            : kAmber;
+            : type == 'consent_updated'
+                ? kPrimary
+                : kAmber;
 
     return Card(
       color: kSurface,

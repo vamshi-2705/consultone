@@ -1,8 +1,9 @@
 const ErSession = require("../../model/erSessionModel");
 const ErTriage = require("../../model/erTriageModel");
 const ErMessage = require("../../model/erMessageModel");
-const { generateText, getLanguageInstruction, extractJson } = require("../aiService");
-const { updateQueue, fireNurseAlert } = require("./commanderAgent");
+const { generateText, getLanguageInstruction, extractJson, isAiConfigured } = require("../aiService");
+const { updateQueue } = require("./commanderAgent");
+const { recordCareEvent } = require("../careLoopService");
 
 const GREETER_SYSTEM_PROMPT = `You are GREETER, the triage AI for ConsultOne Emergency Room Monitoring.
 Conduct a 5-question triage with the patient or family member. ASK ONE QUESTION AT A TIME.
@@ -71,11 +72,37 @@ async function handleGreeterMessage(sessionId, userMessage, language = "te") {
   });
 
   const systemPrompt = `${GREETER_SYSTEM_PROMPT}\n\n${getLanguageInstruction(language)}`;
-  const rawReply = await generateText(systemPrompt, userMessage, history, {
-    temperature: 0.25,
-  });
+  let rawReply = "";
+  let triageData = null;
 
-  const triageData = extractJson(rawReply);
+  try {
+    if (isAiConfigured()) {
+      rawReply = await generateText(systemPrompt, userMessage, history, {
+        temperature: 0.25,
+      });
+      triageData = extractJson(rawReply);
+    }
+  } catch (aiErr) {
+    console.warn("[GREETER] AI unavailable, activating clinical rule fallback:", aiErr.message);
+  }
+
+  // Safety guarantee: never block ER triage when AI fails or is offline
+  if (!rawReply) {
+    const combinedText = `${history.map((m) => m.content).join(" ")} ${userMessage}`.toLowerCase();
+    const redFlags = ["chest pain", "breathing", "breathless", "unconscious", "bleeding", "seizure", "stroke", "heart"];
+    const hasRedFlag = redFlags.some((k) => combinedText.includes(k));
+    triageData = {
+      triage_complete: true,
+      severity: hasRedFlag ? "high" : "medium",
+      severity_score: hasRedFlag ? 80 : 45,
+      summary: `Rule-based fallback triage (${hasRedFlag ? "urgent red-flag keywords detected" : "standard intake"}): ${userMessage}`,
+      main_complaint: userMessage.slice(0, 140),
+      pain_level: hasRedFlag ? 8 : 5,
+      duration_hours: 1,
+      previous_conditions: "Pending nurse verification",
+      current_medications: "Pending nurse verification",
+    };
+  }
 
   if (triageData && triageData.triage_complete) {
     const allowedSev = ["low", "medium", "high", "critical"];
@@ -88,6 +115,8 @@ async function handleGreeterMessage(sessionId, userMessage, language = "te") {
       : 50;
 
     await ErSession.findByIdAndUpdate(sessionId, {
+      ai_suggested_severity: severity,
+      ai_suggested_score: severityScore,
       severity,
       severity_score: severityScore,
       triage_complete: true,
@@ -110,14 +139,27 @@ async function handleGreeterMessage(sessionId, userMessage, language = "te") {
       await updateQueue(session.hospital_id);
       const updated = await ErSession.findById(sessionId);
 
-      if (severity === "high" || severity === "critical") {
-        await fireNurseAlert(
-          sessionId,
-          severity === "critical" ? "critical" : "escalation",
-          `New ${severity.toUpperCase()} ER patient (${updated?.patient_name || "Guest"}): ${triageData.summary || triageData.main_complaint || "Needs attention"}`,
-          session.hospital_id
-        );
-      }
+      // Emit normalized triage event into CareLoop (creates clinician review alert/task on high/critical)
+      await recordCareEvent({
+        hospitalId: session.hospital_id,
+        patientId: session.patient_id,
+        sessionId: session._id,
+        eventType: "er_triage_completed",
+        sourceModule: "greeter",
+        actorId: session.patient_id ? String(session.patient_id) : null,
+        actorRole: session.patient_id ? "patient" : "anonymous",
+        title: `ER Triage Completed (${severity.toUpperCase()})`,
+        description: `AI-suggested triage (${severity.toUpperCase()} — pending clinician confirmation): ${triageData.summary || triageData.main_complaint || "Needs nurse review"}`,
+        severity,
+        payload: {
+          aiSuggestedSeverity: severity,
+          aiSuggestedScore: severityScore,
+          mainComplaint: triageData.main_complaint,
+          painLevel: triageData.pain_level,
+        },
+        idempotencyKey: `er-triage:${session._id}`,
+        isDemo: Boolean(session.is_demo),
+      });
 
       const cleanReply = localizedTriageDoneMessage(
         language,

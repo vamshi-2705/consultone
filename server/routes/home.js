@@ -3,7 +3,9 @@ const router = express.Router();
 const {DoctorModel}=require("../model/doctorModel.js")
 const Patient=require("../model/patientModel.js");
 const {checkValidPatient}=require("../services/patientAuth.js")
+const {requireAnyRole}=require("../middlewares/anyAuth.js")
 const {ai} =require("../configuration/gemini.js");
+const { generateText, analyzeInlineMedia, isAiConfigured } = require("../services/aiService");
 const Notification=require("../model/notificationModel.js")
 // pacakage require for the report analyzer----->
 const multer=require("multer")
@@ -14,7 +16,7 @@ const upload = multer({
 });
 
 // route for the google gemini chatbot -------->
-router.route("/gemini").post(async(req,res)=>{
+router.route("/gemini").post(requireAnyRole, async(req,res)=>{
     try{
         if (!ai) {
             return res.status(503).json({ error: "Gemini AI is not configured on the server" });
@@ -36,28 +38,19 @@ Always encourage consulting a doctor.
 Always add disclaimer: "This does not replace professional medical advice.Give answer in 10 line max"`
 
     // responce ------------>
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: prompt }],
-        },
-      ],
-      config: {
-        systemInstruction: Health_bot_instruct,
-        temperature: 0.4,
-      },
+    const replyText = await generateText(Health_bot_instruct, prompt, [], {
+      temperature: 0.4,
     });
 
     res.json({
-      reply: response.text,
+      reply: replyText,
     });
 
 
     }
     catch(err){
-        return res.status(500).json({error:`unable to answer right now1${err}`});
+        console.error("Gemini chat error:", err.message);
+        return res.status(500).json({error:"Unable to answer right now. Please try again."});
     }
 
 })
@@ -82,7 +75,7 @@ router.route("/").get(checkValidPatient, async (req, res) => {
     }
 });
 // route to analyze the report ------->
-router.route("/analyze-Report").post(upload.single("report"), async (req, res) => {
+router.route("/analyze-Report").post(requireAnyRole, upload.single("report"), async (req, res) => {
   try {
     if (!ai) {
       return res.status(503).json({ error: "Gemini AI is not configured on the server" });
@@ -141,30 +134,14 @@ SUMMARY
 On a new line after summary, add:
 
 "This is the information I extracted from your report."`
-   const response = await ai.models.generateContent({
-  model: "gemini-2.5-flash",
-  contents: [
-    {
-      role: "user",
-      parts: [
-        {
-          inlineData: {
-            mimeType: req.file.mimetype,
-            data: base64Image,
-          },
-        },
-        {
-          text: "Extract important medical data from this report."
-        }
-      ],
-    },
-  ],
-  config: {
-    systemInstruction:customMessage ,
-    temperature: 0.2,
-  },
-});
-   return res.json({result:response.text});
+   const extractedResult = await analyzeInlineMedia(
+     customMessage,
+     "Extract important medical data from this report.",
+     req.file.mimetype,
+     base64Image,
+     { temperature: 0.2 }
+   );
+   return res.json({result:extractedResult});
   } catch (err) {
     console.error("Report analysis error:", err);
     return res.status(500).json({ error: "Unable to analyze report right now" });

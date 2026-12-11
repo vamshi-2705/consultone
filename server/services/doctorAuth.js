@@ -12,6 +12,7 @@ function createToken(doctor) {
   return jwt.sign(
     {
       id: doctor._id,
+      isDemo: Boolean(doctor.is_demo),
     },
     getDoctorJwtSecret()
   );

@@ -8,8 +8,13 @@ const Color _darkColor = Color(0xFF080826);
 const Color _cardColor = Color(0xFF1A0F2E);
 
 class DoctorProfileScreen extends StatefulWidget {
-  final VoidCallback? onProfileUpdated; 
-  const DoctorProfileScreen({super.key, this.onProfileUpdated});
+  final VoidCallback? onProfileUpdated;
+  final bool embedded;
+  const DoctorProfileScreen({
+    super.key,
+    this.onProfileUpdated,
+    this.embedded = false,
+  });
 
   @override
   State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
@@ -188,23 +193,25 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0F0024),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          'My Profile',
-          style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
-        ),
-        actions: [
-          if (!_loading && _profile != null)
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.white),
-              onPressed: _showEditDialog,
-              tooltip: 'Edit Profile',
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              centerTitle: true,
+              title: Text(
+                'My Profile',
+                style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
+              actions: [
+                if (!_loading && _profile != null)
+                  IconButton(
+                    icon: const Icon(Icons.edit, color: Colors.white),
+                    onPressed: _showEditDialog,
+                    tooltip: 'Edit Profile',
+                  ),
+              ],
             ),
-        ],
-      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _primaryColor))
           : _error != null

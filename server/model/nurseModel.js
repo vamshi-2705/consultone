@@ -14,6 +14,7 @@ const nurseSchema = new mongoose.Schema(
     fcmToken: { type: String, default: null },
     role: { type: String, default: "nurse" },
     isActive: { type: Boolean, default: true },
+    is_demo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

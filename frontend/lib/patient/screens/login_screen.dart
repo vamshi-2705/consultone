@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/patient/screens/patient_signup.dart';
-import 'package:frontend/start_page.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/patient/providers/auth_provider.dart';
-import 'package:frontend/doctor/doctorHome/doctorhome.dart';
-import 'package:frontend/nurse/nurse_home.dart';
-import 'package:frontend/patient/patienthome.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -20,6 +20,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   String _selectedRole = 'patient';
+  bool _obscure = true;
+  bool _showDemoPanel = false;
+  bool _demoBusy = false;
 
   @override
   void dispose() {
@@ -39,97 +42,290 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
 
     final state = ref.read(authProvider);
+    if (!mounted) return;
     if (state.isAuthenticated) {
-      if (state.role == 'doctor') {
-        if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DoctorHome()));
-      } else if (state.role == 'nurse') {
-        if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const NurseHome()));
-      } else {
-        if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Scaffold(body: PatientHome())));
-      }
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.dashboard,
+        (_) => false,
+      );
     } else {
-      if (!mounted) return;
-      final message = state.error ?? 'Login failed';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      ConsultToast.show(
+        context,
+        state.error ?? 'Login failed',
+        isError: true,
+      );
     }
+  }
+
+  Future<void> _demoQuickLogin(String role, String email) async {
+    setState(() {
+      _selectedRole = role;
+      _emailCtrl.text = email;
+      _passwordCtrl.text = 'DemoPass@123';
+      _demoBusy = true;
+    });
+    try {
+      await CareLoopApiService().setupDemoEnvironment();
+      await _submit();
+    } catch (e) {
+      if (mounted) {
+        ConsultToast.show(context, e.toString(), isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _demoBusy = false);
+    }
+  }
+
+  Widget _demoChip(String role, String label, String email) {
+    return ActionChip(
+      backgroundColor: AppColors.bgSurfaceElevated,
+      side: const BorderSide(color: AppColors.borderSubtle),
+      label: Text(
+        label,
+        style: GoogleFonts.manrope(color: AppColors.textPrimary, fontSize: 11.5),
+      ),
+      onPressed: _demoBusy ? null : () => _demoQuickLogin(role, email),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(authProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0024),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Card(
-              color: const Color(0xFF111023),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
+      backgroundColor: AppColors.bgPrimary,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: ConsultCard(
+                padding: const EdgeInsets.all(26),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Sign in', style: GoogleFonts.poppins(textStyle: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold))),
-                      const SizedBox(height: 8),
-                      ToggleButtons(
-                        isSelected: [
-                          _selectedRole == 'doctor',
-                          _selectedRole == 'patient',
-                          _selectedRole == 'nurse',
-                        ],
-                        onPressed: (i) {
-                          setState(() {
-                            _selectedRole = i == 0
-                                ? 'doctor'
-                                : (i == 1 ? 'patient' : 'nurse');
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        fillColor: const Color(0xFF1D1F8C),
+                      Row(
                         children: [
-                          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Text('Doctor', style: GoogleFonts.manrope(color: Colors.white))),
-                          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Text('Patient', style: GoogleFonts.manrope(color: Colors.white))),
-                          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Text('Nurse', style: GoogleFonts.manrope(color: Colors.white))),
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.brandPrimary.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              LucideIcons.shieldCheck,
+                              size: 20,
+                              color: AppColors.accentTeal,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Sign in to ConsultOne AI',
+                                  style: GoogleFonts.poppins(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  'Select your role to continue',
+                                  style: GoogleFonts.manrope(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: AppColors.bgInput,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMd,
+                          ),
+                          border: Border.all(color: AppColors.borderSubtle),
+                        ),
+                        child: Row(
+                          children: [
+                            _roleOption('patient', 'Patient'),
+                            _roleOption('doctor', 'Doctor'),
+                            _roleOption('nurse', 'Nurse'),
+                            _roleOption('admin', 'Admin'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
                       TextFormField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
-                        style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.white)),
-                        decoration: const InputDecoration(labelText: 'Email', filled: true, fillColor: Color(0xFF0C0B16)),
-                        validator: (v) => v == null || !v.contains('@') ? 'Enter a valid email' : null,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: const InputDecoration(
+                          labelText: 'Email Address',
+                          prefixIcon: Icon(LucideIcons.mail, size: 17),
+                        ),
+                        validator: (v) => v == null || !v.contains('@')
+                            ? 'Enter a valid email'
+                            : null,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       TextFormField(
                         controller: _passwordCtrl,
-                        obscureText: true,
-                        style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.white)),
-                        decoration: const InputDecoration(labelText: 'Password', filled: true, fillColor: Color(0xFF0C0B16)),
-                        validator: (v) => v == null || v.length < 6 ? 'Password min 6 chars' : null,
-                      ),
-                      const SizedBox(height: 20),
-                      state.isLoading
-                          ? const Center(child: CircularProgressIndicator())
-                          : ElevatedButton(
-                              onPressed: _submit,
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D1F8C), padding: const EdgeInsets.symmetric(vertical: 14)),
-                              child: Text('Sign in', style: GoogleFonts.manrope(textStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                        obscureText: _obscure,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(LucideIcons.lock, size: 17),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscure ? LucideIcons.eye : LucideIcons.eyeOff,
+                              size: 17,
                             ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StartPage())),
-                        child: Text('Don\'t have an account? Sign up', style: GoogleFonts.manrope(color: Colors.white70)),
+                            onPressed: () =>
+                                setState(() => _obscure = !_obscure),
+                          ),
+                        ),
+                        onFieldSubmitted: (_) => _submit(),
+                        validator: (v) => v == null || v.length < 6
+                            ? 'Password must be at least 6 characters'
+                            : null,
                       ),
+                      const SizedBox(height: 22),
+                      state.isLoading
+                          ? const Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.accentTeal,
+                              ),
+                            )
+                          : ElevatedButton.icon(
+                              onPressed: _submit,
+                              icon: const Icon(LucideIcons.logIn, size: 17),
+                              label: const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 3),
+                                child: Text('Sign In'),
+                              ),
+                            ),
+                      const SizedBox(height: 10),
+                      if (_selectedRole == 'admin')
+                        Text(
+                          'Hospital Administrator accounts are provisioned by Hospital IT.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.manrope(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        )
+                      else
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed(AppRoutes.start),
+                          child: Text(
+                            "Don't have an account? Create one",
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _showDemoPanel = !_showDemoPanel),
+                        icon: const Icon(LucideIcons.flaskConical,
+                            size: 14, color: AppColors.statusWarning),
+                        label: Text(
+                          _showDemoPanel
+                              ? 'Hide Judge Demo Mode'
+                              : 'Presentation / Demo Mode (Isolated Accounts)',
+                          style: GoogleFonts.manrope(
+                            color: AppColors.statusWarning,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      if (_showDemoPanel)
+                        Container(
+                          margin: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.bgInput,
+                            borderRadius:
+                                BorderRadius.circular(AppSpacing.radiusMd),
+                            border: Border.all(
+                              color:
+                                  AppColors.statusWarning.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Isolated Demo Mode (Fictional Data • 15s SLA)',
+                                style: GoogleFonts.manrope(
+                                  color: AppColors.statusWarning,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _demoChip('patient', 'Demo Patient',
+                                      'demo.patient@consultone.demo'),
+                                  _demoChip('nurse', 'Demo Nurse',
+                                      'demo.nurse@consultone.demo'),
+                                  _demoChip('doctor', 'Demo Doctor',
+                                      'demo.doctor@consultone.demo'),
+                                  _demoChip('admin', 'Demo Admin',
+                                      'demo.admin@consultone.demo'),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _roleOption(String role, String label) {
+    final active = _selectedRole == role;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _selectedRole = role),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? AppColors.brandPrimary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: GoogleFonts.manrope(
+                color: active ? Colors.white : AppColors.textSecondary,
+                fontSize: 13,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),

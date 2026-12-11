@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/features/ai_assistant/assistant_api_service.dart';
 import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
 
@@ -11,6 +14,7 @@ class AiHealthcareAssistantScreen extends StatefulWidget {
   final String? initialReportId;
   final String initialLanguage;
   final int initialTab; // 0: Voice Chat, 1: Symptoms, 2: Explain Report
+  final bool embedded;
 
   const AiHealthcareAssistantScreen({
     super.key,
@@ -18,6 +22,7 @@ class AiHealthcareAssistantScreen extends StatefulWidget {
     this.initialReportId,
     this.initialLanguage = 'en',
     this.initialTab = 0,
+    this.embedded = false,
   });
 
   @override
@@ -28,10 +33,10 @@ class AiHealthcareAssistantScreen extends StatefulWidget {
 class _AiHealthcareAssistantScreenState
     extends State<AiHealthcareAssistantScreen>
     with SingleTickerProviderStateMixin {
-  static const Color kPrimary = Color(0xFF1D1F8C);
-  static const Color kBg = Color(0xFF0F0024);
-  static const Color kSurface = Color(0xFF1A0F32);
-  static const Color kSurfaceLight = Color(0xFF231742);
+  static const Color kPrimary = AppColors.brandPrimary;
+  static const Color kBg = AppColors.bgPrimary;
+  static const Color kSurface = AppColors.bgSurface;
+  static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
   static const Color kTeal = Color(0xFF00D4AA);
   static const Color kAmber = Color(0xFFFFB020);
   static const Color kRed = Color(0xFFFF4C6A);
@@ -353,12 +358,103 @@ class _AiHealthcareAssistantScreenState
 
   @override
   Widget build(BuildContext context) {
+    final tabBar = TabBar(
+      controller: _tabCtrl,
+      indicatorColor: kTeal,
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white54,
+      tabs: const [
+        Tab(icon: Icon(LucideIcons.mic, size: 17), text: 'Voice Chat'),
+        Tab(icon: Icon(LucideIcons.clipboardCheck, size: 17), text: 'Symptoms'),
+        Tab(icon: Icon(LucideIcons.fileText, size: 17), text: 'Explain Report'),
+      ],
+    );
+
+    final mainStack = Stack(
+      children: [
+        widget.isDoctor
+            ? _buildDoctorCopilot()
+            : TabBarView(
+                controller: _tabCtrl,
+                children: [
+                  _buildVoiceChatTab(),
+                  _buildSymptomTab(),
+                  _buildExplainReportTab(),
+                ],
+              ),
+        if (_sending)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
+          ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Container(
+        color: kBg,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+              child: ConsultMaxWidthContainer(
+                padding: EdgeInsets.zero,
+                child: ConsultPageHeader(
+                  breadcrumbs: [
+                    'ConsultOne AI',
+                    'Patient Care',
+                    widget.isDoctor
+                        ? 'Clinical AI Copilot'
+                        : 'Voice AI Assistant',
+                  ],
+                  title: widget.isDoctor
+                      ? 'Doctor Clinical Copilot'
+                      : 'Multilingual AI Healthcare Assistant',
+                  subtitle: widget.isDoctor
+                      ? 'Patient-history aware differential support, workup & red-flag checks'
+                      : 'Voice & text assistant in Telugu, Hindi & English with simple report explanations',
+                  secondaryActions: [
+                    _buildLangSwitch(),
+                    if (!widget.isDoctor)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          setState(() => _autoSpeak = !_autoSpeak);
+                          if (!_autoSpeak) _tts.stop();
+                        },
+                        icon: Icon(
+                          _autoSpeak
+                              ? LucideIcons.volume2
+                              : LucideIcons.volumeX,
+                          size: 16,
+                          color: _autoSpeak ? kTeal : AppColors.textMuted,
+                        ),
+                        label: Text(_autoSpeak ? 'TTS On' : 'TTS Off'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (!widget.isDoctor)
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: AppColors.borderSubtle),
+                  ),
+                ),
+                child: tabBar,
+              ),
+            Expanded(child: mainStack),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: kBg,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: AppColors.bgSecondary,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -386,7 +482,7 @@ class _AiHealthcareAssistantScreenState
             IconButton(
               tooltip: _autoSpeak ? 'Voice playback ON' : 'Voice playback OFF',
               icon: Icon(
-                _autoSpeak ? Icons.volume_up : Icons.volume_off,
+                _autoSpeak ? LucideIcons.volume2 : LucideIcons.volumeX,
                 color: _autoSpeak ? kTeal : Colors.white54,
               ),
               onPressed: () {
@@ -395,41 +491,9 @@ class _AiHealthcareAssistantScreenState
               },
             ),
         ],
-        bottom: widget.isDoctor
-            ? null
-            : TabBar(
-                controller: _tabCtrl,
-                indicatorColor: kTeal,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white54,
-                tabs: const [
-                  Tab(icon: Icon(Icons.mic), text: 'Voice Chat'),
-                  Tab(icon: Icon(Icons.fact_check), text: 'Symptoms'),
-                  Tab(icon: Icon(Icons.summarize), text: 'Explain Report'),
-                ],
-              ),
+        bottom: widget.isDoctor ? null : tabBar,
       ),
-      body: Stack(
-        children: [
-          widget.isDoctor
-              ? _buildDoctorCopilot()
-              : TabBarView(
-                  controller: _tabCtrl,
-                  children: [
-                    _buildVoiceChatTab(),
-                    _buildSymptomTab(),
-                    _buildExplainReportTab(),
-                  ],
-                ),
-          if (_sending)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(color: kTeal, backgroundColor: kBg),
-            ),
-        ],
-      ),
+      body: mainStack,
     );
   }
 

@@ -12,11 +12,12 @@ const {
   assessPostDischargeCheckin,
   syncDischargeReminders,
 } = require("../services/dischargeService");
+const { recordCareEvent } = require("../services/careLoopService");
 
 const router = express.Router();
 
 function isStaff(role) {
-  return role === "nurse" || role === "doctor";
+  return role === "nurse" || role === "doctor" || role === "admin";
 }
 
 // ─── Discharge Plan CRUD ──────────────────────────────────────────────────────
@@ -279,6 +280,21 @@ router.post("/plans/:id/checkin", requireAnyRole, async (req, res) => {
         risk: assessment.ai_risk_level,
         escalated: assessment.should_escalate,
       },
+    });
+
+    await recordCareEvent({
+      patientId: plan.patient_id,
+      eventType: assessment.should_escalate ? "discharge_warning_checkin" : "discharge_checkin",
+      sourceModule: "discharge",
+      actorId: req.auth.id,
+      actorRole: req.auth.role,
+      title: assessment.should_escalate ? "Post-Discharge Warning Escalated" : "Post-Discharge Follow-Up Check-In",
+      description: assessment.should_escalate
+        ? `${assessment.escalation_reason || "Symptom change"} — ${reported_changes || overall_feeling}`
+        : `Feeling: ${overall_feeling}, Pain: ${parsedPain}/10`,
+      severity: assessment.should_escalate ? "high" : "info",
+      payload: { planId: String(plan._id), checkinId: String(checkin._id) },
+      idempotencyKey: `discharge-checkin:${checkin._id}`,
     });
 
     return res.status(201).json({ checkin, plan });

@@ -16,7 +16,11 @@ class AuthService {
       final effectiveRole = roleOverride ?? (isDoctor ? 'doctor' : 'patient');
       final endpoint = effectiveRole == 'doctor'
           ? '/doctor/signin'
-          : (effectiveRole == 'nurse' ? '/nurse/login' : '/patient/login');
+          : effectiveRole == 'nurse'
+              ? '/nurse/login'
+              : (effectiveRole == 'admin'
+                  ? '/admin-api/login'
+                  : '/patient/login');
       final res = await _api.post(endpoint, {'email': email, 'password': password});
       final token = res['token'] as String?;
       developer.log('🔵 AuthService.login: endpoint=$endpoint, tokenPresent=${token != null}, resKeys=${res.keys.toList()}', name: 'AuthService');
@@ -32,6 +36,7 @@ class AuthService {
         developer.log('AuthService.login: saved role from res.user.role', name: 'AuthService');
       }
       await TokenStorage.saveToken(token);
+      await TokenStorage.saveIsDemo(res['isDemo'] == true);
       developer.log('✅ AuthService.login: token saved (length=${token.length})', name: 'AuthService');
       return null;
     } catch (e) {

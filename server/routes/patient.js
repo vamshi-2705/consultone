@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const Patient = require("../model/patientModel");
 const Notification = require("../model/notificationModel");
@@ -13,6 +14,7 @@ const multer = require('multer')
 
 const cloudinary = require("../configuration/cloudinary.js")
 const streamifier = require("streamifier");// for clodinary
+const { recordCareEvent } = require("../services/careLoopService");
 const router = express.Router();
 ////
 // Multer diskStorage---------------
@@ -69,6 +71,17 @@ router.route("/signup").post(async (req, res) => {
             phoneNo,
         });
         const token = createPatientToken(newPatient);
+        recordCareEvent({
+            patientId: newPatient._id,
+            eventType: "patient_registered",
+            sourceModule: "system",
+            actorId: String(newPatient._id),
+            actorRole: "patient",
+            title: "Patient Registered",
+            description: `${newPatient.name} created a ConsultOne care account.`,
+            severity: "info",
+            idempotencyKey: `patient-reg:${newPatient._id}`,
+        }).catch(() => {});
         return res.status(201).json({ token, role: "patient" });
     } catch (error) {
         console.error("Patient signup error:", error);
@@ -91,7 +104,7 @@ router.route("/login").post(async (req, res) => {
             return res.status(401).json({ error: "Invalid email or password" });
         }
         const token = createPatientToken(patient);
-        return res.status(200).json({ token, role: "patient" });
+        return res.status(200).json({ token, role: "patient", isDemo: Boolean(patient.is_demo) });
     } catch (error) {
         console.error("Patient login error:", error);
         return res.status(500).json({ error: "Login failed" });
@@ -129,7 +142,21 @@ router.route("/form/:doc_id").post(checkValidPatient, upload.single("patientForm
             patient_id,
             doctor_id,
             patientFileUrl,
+            is_demo: Boolean(req.patient?.isDemo),
         });
+        recordCareEvent({
+            patientId: req.patient.id,
+            consultationId: con._id,
+            eventType: "consultation_created",
+            sourceModule: "consultation",
+            actorId: String(req.patient.id),
+            actorRole: "patient",
+            title: `Appointment Booked (${con.type === "emergency" ? "Emergency" : "Normal"})`,
+            description: con.Problem || "Consultation requested",
+            severity: con.type === "emergency" ? "high" : "info",
+            payload: { doctorId: String(doctor_id), type: con.type },
+            idempotencyKey: `consult-created:${con._id}`,
+        }).catch(() => {});
         return res.status(200).json({ consultation: con });
     } catch (error) {
         console.error("Form submission error:", error);
@@ -150,14 +177,26 @@ router.route("/resolved").get(checkValidPatient, async (req, res) => {
     return res.json({ ResolveDocs })
 
 })
-// route to view the form -------->
+// route to view the form (strictly scoped to authenticated patient) -------->
 router.route("/showform/:id").get(checkValidPatient, async (req, res) => {
-    const consultId = req.params.id;
-    const fullform = await Consultation.findById(consultId)
-        .populate("doctor_id", "name speciality");
+    try {
+        const consultId = req.params.id;
+        if (!mongoose.Types.ObjectId.isValid(consultId)) {
+            return res.status(400).json({ error: "Invalid consultation ID" });
+        }
+        const fullform = await Consultation.findOne({
+            _id: consultId,
+            patient_id: req.patient.id,
+        }).populate("doctor_id", "name speciality");
 
-    return res.json({ full: fullform });
+        if (!fullform) {
+            return res.status(404).json({ error: "Consultation not found" });
+        }
 
+        return res.json({ full: fullform });
+    } catch (error) {
+        return res.status(500).json({ error: "Failed to load consultation details" });
+    }
 })
 // route for calling a doctor ------------>
 router.route("/emergency/masked/:consultId").get(checkValidPatient, async (req, res) => {
@@ -271,7 +310,11 @@ router.route("/problem").post(checkValidPatient, async (req, res) => {
 router.route("/:speciality").get(checkValidPatient, async (req, res) => {
     try {
         const speciality = req.params.speciality;
-        const docs = await DoctorModel.find({ speciality }).select("-password -fcmToken");
+        const isDemo = Boolean(req.patient?.isDemo);
+        const docs = await DoctorModel.find({
+            speciality,
+            ...(isDemo ? { is_demo: true } : { is_demo: { $ne: true } }),
+        }).select("-password -fcmToken");
         return res.json({ Doclist: docs });
     } catch (e) {
         console.error('Error fetching doctors by speciality:', e);

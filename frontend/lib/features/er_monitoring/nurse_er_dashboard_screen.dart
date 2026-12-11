@@ -1,21 +1,30 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class NurseErDashboardScreen extends StatefulWidget {
   final bool isDoctor;
-  const NurseErDashboardScreen({super.key, this.isDoctor = false});
+  final bool embedded;
+  const NurseErDashboardScreen({
+    super.key,
+    this.isDoctor = false,
+    this.embedded = false,
+  });
 
   @override
   State<NurseErDashboardScreen> createState() => _NurseErDashboardScreenState();
 }
 
 class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
-  static const Color _bg = Color(0xFF0F0024);
-  static const Color _primary = Color(0xFF1D1F8C);
-  static const Color _card = Color(0xFF1A0F32);
+  static const Color _bg = AppColors.bgPrimary;
+  static const Color _primary = AppColors.brandPrimary;
+  static const Color _card = AppColors.bgSurface;
 
   final ErApiService _api = ErApiService();
   List<Map<String, dynamic>> _patients = [];
@@ -406,6 +415,36 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            Text(
+              'Clinician Priority Confirmation (overrides AI suggestion)',
+              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11.5),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: ['low', 'medium', 'high', 'critical'].map((sev) {
+                return ActionChip(
+                  backgroundColor: _sevColor(sev).withValues(alpha: 0.16),
+                  side: BorderSide(color: _sevColor(sev).withValues(alpha: 0.55)),
+                  label: Text(
+                    sev.toUpperCase(),
+                    style: GoogleFonts.manrope(
+                      color: _sevColor(sev),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: () async {
+                    await CareLoopApiService().confirmErSeverity(sessionId, sev);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (!mounted) return;
+                    ConsultToast.show(context, 'Priority confirmed: ${sev.toUpperCase()}');
+                    _loadDashboard();
+                  },
+                );
+              }).toList(),
+            ),
             const SizedBox(height: 14),
             TextField(
               controller: notesCtrl,
@@ -416,15 +455,37 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                 labelStyle: GoogleFonts.manrope(color: Colors.white60),
                 filled: true,
                 fillColor: const Color(0xFF0C0B16),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.save, color: Color(0xFF00D4AA)),
-                  onPressed: () async {
-                    await _api.saveNurseNotes(sessionId, notesCtrl.text.trim());
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Notes saved')));
-                    _loadDashboard(silent: true);
-                  },
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Save observation',
+                      icon: const Icon(Icons.save, color: Color(0xFF00D4AA)),
+                      onPressed: () async {
+                        await _api.saveNurseNotes(
+                            sessionId, notesCtrl.text.trim());
+                        if (!mounted) return;
+                        ConsultToast.show(context, 'Observation saved to timeline');
+                        _loadDashboard(silent: true);
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Save & Flag Alert for Review',
+                      icon: const Icon(Icons.notification_important,
+                          color: Color(0xFFFFB020)),
+                      onPressed: () async {
+                        await _api.saveNurseNotes(
+                          sessionId,
+                          notesCtrl.text.trim(),
+                          requiresReview: true,
+                        );
+                        if (!mounted) return;
+                        ConsultToast.show(
+                            context, 'Observation saved & flagged alert created');
+                        _loadDashboard(silent: true);
+                      },
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -503,61 +564,94 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: _primary,
-        title: Text(
-          widget.isDoctor ? 'ER Escalations & Queue' : 'ER Nurse Dashboard',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 17),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Shift Handover Summary',
-            onPressed: _showHandover,
-            icon: const Icon(Icons.summarize_outlined),
+    final content = Column(
+      children: [
+        if (widget.embedded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: ConsultMaxWidthContainer(
+              padding: EdgeInsets.zero,
+              child: ConsultPageHeader(
+                breadcrumbs: [
+                  'ConsultOne AI',
+                  'Monitoring & Emergency',
+                  widget.isDoctor ? 'ER Escalations' : 'ER Nurse Dashboard',
+                ],
+                title: widget.isDoctor
+                    ? 'ER Escalations & Queue'
+                    : 'ER Nurse Monitoring Dashboard',
+                subtitle:
+                    'Prioritized emergency triage queue, repeated Watcher check-ins & clinician alerts',
+                primaryAction: ElevatedButton.icon(
+                  onPressed: _showHandover,
+                  icon: const Icon(LucideIcons.fileText, size: 16),
+                  label: const Text('Shift Handover'),
+                ),
+                secondaryActions: [
+                  OutlinedButton.icon(
+                    onPressed: _showQr,
+                    icon: const Icon(LucideIcons.qrCode, size: 16),
+                    label: const Text('QR Portal'),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh',
+                    onPressed: _loadDashboard,
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
+                  ),
+                ],
+              ),
+            ),
           ),
-          IconButton(
-            tooltip: 'Hospital QR Portal',
-            onPressed: _showQr,
-            icon: const Icon(Icons.qr_code_2),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loadDashboard,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Text(_error!,
-                      style: GoogleFonts.manrope(color: Colors.redAccent)),
+        Expanded(
+          child: _loading
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: ConsultSkeletonList(count: 4),
                 )
-              : RefreshIndicator(
-                  onRefresh: _loadDashboard,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Row(
-                        children: [
-                          _statBox('Waiting',
-                              (_stats['waiting'] ?? 0).toString(), Colors.blue),
-                          const SizedBox(width: 8),
-                          _statBox(
-                              'Critical',
-                              (_stats['critical'] ?? 0).toString(),
-                              const Color(0xFFFF4C6A)),
-                          const SizedBox(width: 8),
-                          _statBox('Seen Today',
-                              (_stats['seenToday'] ?? 0).toString(),
-                              const Color(0xFF00D4AA)),
-                        ],
+              : _error != null
+                  ? Center(
+                      child: ConsultMaxWidthContainer(
+                        maxWidth: 520,
+                        child: ConsultErrorState(
+                          message: _error!,
+                          onRetry: _loadDashboard,
+                        ),
                       ),
-                      if (_alerts.isNotEmpty) ...[
-                        const SizedBox(height: 16),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadDashboard,
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1280),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      _statBox(
+                                        'Waiting',
+                                        (_stats['waiting'] ?? 0).toString(),
+                                        AppColors.accentSky,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _statBox(
+                                        'Critical',
+                                        (_stats['critical'] ?? 0).toString(),
+                                        AppColors.statusDanger,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _statBox(
+                                        'Seen Today',
+                                        (_stats['seenToday'] ?? 0).toString(),
+                                        AppColors.accentTeal,
+                                      ),
+                                    ],
+                                  ),
+                                  if (_alerts.isNotEmpty) ...[
+                                    const SizedBox(height: 16),
                         Text(
                           'Clinician-Reviewed Escalation Alerts (${_alerts.length})',
                           style: GoogleFonts.poppins(
@@ -677,9 +771,46 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                             ),
                           );
                         }),
-                    ],
-                  ),
-                ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) return Container(color: _bg, child: content);
+
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.bgSecondary,
+        title: Text(
+          widget.isDoctor ? 'ER Escalations & Queue' : 'ER Nurse Dashboard',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 17),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Shift Handover Summary',
+            onPressed: _showHandover,
+            icon: const Icon(LucideIcons.fileText),
+          ),
+          IconButton(
+            tooltip: 'Hospital QR Portal',
+            onPressed: _showQr,
+            icon: const Icon(LucideIcons.qrCode),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _loadDashboard,
+            icon: const Icon(LucideIcons.refreshCw),
+          ),
+        ],
+      ),
+      body: content,
     );
   }
 

@@ -14,6 +14,7 @@ function createPatientToken(patient) {
     id: patient._id,
     email: patient.email,
     role: patient.role,
+    isDemo: Boolean(patient.is_demo),
   };
   return jwt.sign(payload, getPatientJwtSecret());
 }

@@ -5,10 +5,12 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:http/http.dart' as http;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:frontend/config/app_config.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AICallScreen extends StatefulWidget {
-  const AICallScreen({super.key});
+  final bool embedded;
+  const AICallScreen({super.key, this.embedded = false});
 
   @override
   State<AICallScreen> createState() => _AICallScreenState();
@@ -114,9 +116,14 @@ class _AICallScreenState extends State<AICallScreen> {
         });
       }
 
+      final token = await TokenStorage.getToken();
       final response = await http.post(
         Uri.parse("${AppConfig.baseUrl}/home/gemini"),
-        headers: {"Content-Type": "application/json"},
+        headers: {
+          "Content-Type": "application/json",
+          if (token != null && token.isNotEmpty)
+            "Authorization": "Bearer $token",
+        },
         body: jsonEncode({"prompt": message}),
       ).timeout(const Duration(seconds: 30));
 
@@ -163,11 +170,13 @@ class _AICallScreenState extends State<AICallScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Back Button
-                InkWell(
-                  onTap: () => Navigator.pop(context),
-                  child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
-                ),
-                const SizedBox(height: 20),
+                if (!widget.embedded) ...[
+                  InkWell(
+                    onTap: () => Navigator.pop(context),
+                    child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
+                  ),
+                  const SizedBox(height: 20),
+                ],
 
                 // Header
                 Text(

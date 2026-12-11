@@ -1,11 +1,16 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:frontend/config/app_config.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/config/app_config.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
 
 class ReportAnalyzer extends StatefulWidget {
-  const ReportAnalyzer({super.key});
+  final bool embedded;
+  const ReportAnalyzer({super.key, this.embedded = false});
 
   @override
   State<ReportAnalyzer> createState() => _ReportAnalyzerState();
@@ -26,7 +31,7 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
     _Msg(
       isBot: true,
       text:
-          'Upload your medical report 📄\n\nSupported formats:\n• Image (JPG, PNG)\n• PDF\n\nI will systematically organize the clinical information from your report.',
+          'Upload a medical report (JPG, PNG, or PDF). ConsultOne AI will systematically extract and organize key clinical findings.',
     ),
   ];
 
@@ -43,32 +48,39 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
     if (!mounted) return;
 
     setState(() {
-      _messages.add(_Msg(isBot: false, text: '📎 $fileName'));
+      _messages.add(_Msg(isBot: false, text: 'Uploaded: $fileName'));
       _messages.add(_Msg(isBot: true, text: 'Analyzing report...'));
       _loading = true;
     });
     _scrollToBottom();
 
     try {
+      final token = await TokenStorage.getToken();
       final formData = FormData.fromMap({
         'report': MultipartFile.fromBytes(fileBytes, filename: fileName),
       });
       final res = await _dio.post(
         '${AppConfig.baseUrl}/home/analyze-Report',
         data: formData,
+        options: Options(
+          headers: {
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token',
+          },
+        ),
       );
       final resultText =
           (res.data['result'] as String?) ?? 'No response received.';
-      // Replace the "Analyzing..." placeholder with real result
       setState(() {
         _messages.removeLast();
         _messages.add(_Msg(isBot: true, text: resultText));
       });
-    } catch (e) {
+    } catch (_) {
       setState(() {
         _messages.removeLast();
         _messages.add(
-            _Msg(isBot: true, text: 'Server error. Please try again.'));
+          _Msg(isBot: true, text: 'Unable to analyze report right now. Please retry.'),
+        );
       });
     } finally {
       setState(() => _loading = false);
@@ -79,8 +91,11 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -93,48 +108,83 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFEAF4FF),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.blue[400],
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.black, width: 2),
+    final content = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+          child: ConsultMaxWidthContainer(
+            padding: EdgeInsets.zero,
+            child: ConsultPageHeader(
+              breadcrumbs: const [
+                'ConsultOne AI',
+                'Patient Care',
+                'AI Report Analyzer',
+              ],
+              title: 'Medical Report Analyzer',
+              subtitle:
+                  'Supported formats: JPG, PNG, PDF • Extracts structured clinical data',
+              primaryAction: ElevatedButton.icon(
+                onPressed: _loading ? null : _pickAndUpload,
+                icon: _loading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(LucideIcons.upload, size: 16),
+                label: Text(_loading ? 'Analyzing...' : 'Select Report'),
+              ),
             ),
-            child: const Center(
-                child: Text('📋', style: TextStyle(fontSize: 20))),
-          ),
-          const SizedBox(width: 10),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Medical Report Analyzer',
-                style: GoogleFonts.manrope(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87)),
-            Text('Report Analyzer',
-                style: GoogleFonts.manrope(
-                    fontSize: 11, color: Colors.green[600])),
-          ]),
-        ]),
-      ),
-      body: Column(children: [
-        Expanded(
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            itemCount: _messages.length,
-            itemBuilder: (ctx, i) => _bubble(_messages[i]),
           ),
         ),
-        _uploadButton(),
-      ]),
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: ListView.builder(
+                controller: _scroll,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                itemCount: _messages.length,
+                itemBuilder: (_, i) => _bubble(_messages[i]),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Container(color: AppColors.bgPrimary, child: content);
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bgPrimary,
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.brandPrimary.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                LucideIcons.fileSearch,
+                size: 18,
+                color: AppColors.accentTeal,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('AI Report Analyzer'),
+          ],
+        ),
+      ),
+      body: content,
     );
   }
 
@@ -142,58 +192,24 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
     return Align(
       alignment: m.isBot ? Alignment.centerLeft : Alignment.centerRight,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        decoration: BoxDecoration(
-          color: m.isBot ? Colors.blue[50] : Colors.blue[400],
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .07),
-                blurRadius: 4,
-                offset: const Offset(0, 2))
-          ],
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
-        child: Text(m.text,
-            style: GoogleFonts.manrope(
-                fontSize: 14,
-                color: m.isBot ? Colors.grey[800] : Colors.white,
-                height: 1.5)),
-      ),
-    );
-  }
-
-  Widget _uploadButton() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE0E0E0)))),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: _loading ? null : _pickAndUpload,
-          icon: _loading
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white))
-              : const Text('🗒️', style: TextStyle(fontSize: 18)),
-          label: Text(
-            _loading ? 'Analyzing...' : 'Select Report',
-            style: GoogleFonts.manrope(
-                fontWeight: FontWeight.w600, fontSize: 15),
+        decoration: BoxDecoration(
+          color: m.isBot ? AppColors.bgSurface : AppColors.brandPrimary,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: Border.all(
+            color: m.isBot ? AppColors.borderSubtle : Colors.transparent,
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue[100],
-            foregroundColor: Colors.black87,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
-            elevation: 0,
+        ),
+        child: Text(
+          m.text,
+          style: GoogleFonts.manrope(
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
+            height: 1.5,
           ),
         ),
       ),

@@ -43,7 +43,8 @@ enum CaseType { emergency, normal }
 // ─────────────────────────────────────────────────────────────────────────────
 
 class Dochistory extends StatefulWidget {
-  const Dochistory({super.key});
+  final bool embedded;
+  const Dochistory({super.key, this.embedded = false});
 
   @override
   State<Dochistory> createState() => _DochistoryState();
@@ -212,6 +213,7 @@ class _DochistoryState extends State<Dochistory>
             tabController: _tabController,
             forceElevated: innerBoxIsScrolled,
             countForTab: _countForTab,
+            embedded: widget.embedded,
           ),
         ],
         body: _loading
@@ -246,11 +248,13 @@ class _HistorySliverAppBar extends StatelessWidget {
     required this.tabController,
     required this.forceElevated,
     required this.countForTab,
+    this.embedded = false,
   });
 
   final TabController tabController;
   final bool forceElevated;
   final int Function(int) countForTab;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +264,7 @@ class _HistorySliverAppBar extends StatelessWidget {
     final double tabBarTotalHeight = context.sp(48) + context.sp(10);
 
     return SliverAppBar(
+      automaticallyImplyLeading: !embedded,
       backgroundColor: kBg,
       expandedHeight: expandedH,
       floating: false,

@@ -16,7 +16,8 @@ const Color kNormal = Color(0xFF00D4AA);
 const Color kWhite = Colors.white;
 
 class PatientHistory extends StatefulWidget {
-  const PatientHistory({super.key});
+  final bool embedded;
+  const PatientHistory({super.key, this.embedded = false});
 
   @override
   State<PatientHistory> createState() => _PatientHistoryState();
@@ -192,6 +193,7 @@ class _PatientHistoryState extends State<PatientHistory>
             forceElevated: inner,
             resolvedCount: _resolved.length,
             unresolvedCount: _unresolved.length,
+            embedded: widget.embedded,
           ),
         ],
         body: _loading
@@ -221,11 +223,13 @@ class _HistorySliverAppBar extends StatelessWidget {
     required this.forceElevated,
     required this.resolvedCount,
     required this.unresolvedCount,
+    this.embedded = false,
   });
   final TabController tabController;
   final bool forceElevated;
   final int resolvedCount;
   final int unresolvedCount;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -241,6 +245,7 @@ class _HistorySliverAppBar extends StatelessWidget {
     final double tabBarTotalHeight =
         (context.sp(sw > 420 ? 52 : 44) + context.sp(10)).clamp(44.0, 80.0);
     return SliverAppBar(
+      automaticallyImplyLeading: !embedded,
       backgroundColor: kBg,
       expandedHeight: expandedH,
       floating: false,

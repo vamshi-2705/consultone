@@ -10,6 +10,8 @@ const cloudinary = require("../configuration/cloudinary.js")
 const { generateMaskedNumber } = require("../configuration/exotel.js");
 const streamifier = require("streamifier");// for clodinary
 const multer = require("multer");
+const CareTask = require("../model/careTaskModel");
+const { recordCareEvent } = require("../services/careLoopService");
 ///////////
 const storage = multer.memoryStorage();
 
@@ -37,7 +39,10 @@ doctorRouter.get("/showform/:consultId", doctorMiddleware, async function (req, 
     try {
         const consultId = req.params.consultId;
 
-        const consultation = await Consultation.findById(consultId)
+        const consultation = await Consultation.findOne({
+            _id: consultId,
+            doctor_id: req.doctorId,
+        })
             .populate("patient_id", "name")
             .populate("doctor_id", "name speciality");
 
@@ -104,6 +109,23 @@ doctorRouter
             if (!response) {
                 return res.status(404).json({ error: "Consultation not found or unauthorized" });
             }
+
+            CareTask.updateMany(
+                { consultation_id: response._id, status: { $in: ["pending", "acknowledged", "in_progress", "escalated"] } },
+                { $set: { status: "completed", completed_at: new Date(), completed_by_id: String(doctorId), resolution_notes: "Doctor consultation response submitted" } }
+            ).catch(() => {});
+            recordCareEvent({
+                patientId: response.patient_id,
+                consultationId: response._id,
+                eventType: "consultation_responded",
+                sourceModule: "consultation",
+                actorId: String(doctorId),
+                actorRole: "doctor",
+                title: "Doctor Responded to Consultation",
+                description: textResponse ? String(textResponse).slice(0, 140) : "Prescription / clinical advice uploaded.",
+                severity: "info",
+                idempotencyKey: `consult-responded:${response._id}`,
+            }).catch(() => {});
 
             return res.status(200).json({
                 message: "Response submitted successfully",
@@ -257,7 +279,8 @@ doctorRouter.post("/signin", async function (req, res) {
 
         return res.json({
             token: token,
-            doctorName: doctor.name
+            doctorName: doctor.name,
+            isDemo: Boolean(doctor.is_demo),
         })
     } else {
         return res.status(401).json({
@@ -277,7 +300,8 @@ doctorRouter.get("/cases/normal", doctorMiddleware, async function (req, res) {
         const cases = await Consultation.find({
             doctor_id: doctorId,
             type: "normal",
-            status: "pending"
+            status: "pending",
+            ...(req.doctorIsDemo ? { is_demo: true } : { is_demo: { $ne: true } }),
         })
             .sort({ createdAt: -1 });
 
@@ -297,7 +321,8 @@ doctorRouter.get("/cases/emergency", doctorMiddleware, async function (req, res)
         const cases = await Consultation.find({
             doctor_id: doctorId,
             type: "emergency",
-            status: "pending"
+            status: "pending",
+            ...(req.doctorIsDemo ? { is_demo: true } : { is_demo: { $ne: true } }),
         })
             .sort({ createdAt: -1 });
 

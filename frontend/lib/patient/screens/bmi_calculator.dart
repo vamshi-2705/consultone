@@ -5,7 +5,8 @@ import 'package:numberpicker/numberpicker.dart';
 
 
 class BMICalculator extends StatefulWidget {
-  const BMICalculator({super.key});
+  final bool embedded;
+  const BMICalculator({super.key, this.embedded = false});
 
   @override
   State<BMICalculator> createState() => _BMICalculatorState();
@@ -38,11 +39,13 @@ class _BMICalculatorState extends State<BMICalculator> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InkWell(
-                  onTap: () => Navigator.pop(context),
-                  child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
-                ),
-                const SizedBox(height: 12.0),
+                if (!widget.embedded) ...[
+                  InkWell(
+                    onTap: () => Navigator.pop(context),
+                    child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
+                  ),
+                  const SizedBox(height: 12.0),
+                ],
                 Text(
                   'BMI Calculator',
                   style: TextStyle(

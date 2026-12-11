@@ -76,6 +76,7 @@ const medicalReportSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    is_demo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

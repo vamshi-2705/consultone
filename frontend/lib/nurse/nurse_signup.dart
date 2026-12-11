@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/nurse/nurse_home.dart';
-import 'package:frontend/patient/providers/auth_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/patient/providers/auth_provider.dart';
 
 class NurseSignupScreen extends ConsumerStatefulWidget {
   const NurseSignupScreen({super.key});
@@ -42,13 +45,13 @@ class _NurseSignupScreenState extends ConsumerState<NurseSignupScreen> {
     if (!mounted) return;
 
     if (success) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const NurseHome()),
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.dashboard,
         (_) => false,
       );
     } else {
       final err = ref.read(authProvider).error ?? 'Nurse signup failed';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      ConsultToast.show(context, err, isError: true);
     }
   }
 
@@ -56,95 +59,98 @@ class _NurseSignupScreenState extends ConsumerState<NurseSignupScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(authProvider);
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1D1F8C),
-        title: Text('Nurse Signup', style: GoogleFonts.poppins()),
-      ),
-      backgroundColor: const Color(0xFF0F0024),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              Text(
-                'Create nurse account',
-                style: GoogleFonts.poppins(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nameCtrl,
-                style: GoogleFonts.manrope(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Full name',
-                  filled: true,
-                  fillColor: Color(0xFF111023),
-                ),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Enter name' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                style: GoogleFonts.manrope(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  filled: true,
-                  fillColor: Color(0xFF111023),
-                ),
-                validator: (v) =>
-                    v == null || !v.contains('@') ? 'Enter valid email' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _passwordCtrl,
-                obscureText: true,
-                style: GoogleFonts.manrope(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  filled: true,
-                  fillColor: Color(0xFF111023),
-                ),
-                validator: (v) =>
-                    v == null || v.length < 6 ? 'Password min 6 chars' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                style: GoogleFonts.manrope(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Phone Number (optional)',
-                  filled: true,
-                  fillColor: Color(0xFF111023),
-                ),
-              ),
-              const SizedBox(height: 20),
-              state.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _submit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1D1F8C),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: Text(
-                          'Sign up as Nurse',
-                          style: GoogleFonts.manrope(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+      backgroundColor: AppColors.bgPrimary,
+      appBar: AppBar(title: const Text('Nurse Registration')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ConsultCard(
+              padding: const EdgeInsets.all(24),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Create Nurse Station Account',
+                      style: GoogleFonts.poppins(
+                        color: AppColors.textPrimary,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-            ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Access ER monitoring, family care desk & post-discharge escalations',
+                      style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    TextFormField(
+                      controller: _nameCtrl,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name',
+                        prefixIcon: Icon(LucideIcons.user, size: 17),
+                      ),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Enter name' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(
+                        labelText: 'Email Address',
+                        prefixIcon: Icon(LucideIcons.mail, size: 17),
+                      ),
+                      validator: (v) => v == null || !v.contains('@')
+                          ? 'Enter valid email'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _passwordCtrl,
+                      obscureText: true,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: Icon(LucideIcons.lock, size: 17),
+                      ),
+                      validator: (v) => v == null || v.length < 6
+                          ? 'Password min 6 chars'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(
+                        labelText: 'Phone Number (optional)',
+                        prefixIcon: Icon(LucideIcons.phone, size: 17),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    state.isLoading
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.accentTeal,
+                            ),
+                          )
+                        : ElevatedButton(
+                            onPressed: _submit,
+                            child: const Text('Create Nurse Account'),
+                          ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

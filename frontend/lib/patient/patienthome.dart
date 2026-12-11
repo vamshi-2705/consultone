@@ -1,61 +1,162 @@
-import 'package:carousel_slider/carousel_slider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/app_route_observer.dart';
-import 'package:frontend/features/er_monitoring/er_checkin_screen.dart';
-import 'package:frontend/features/health_intelligence/patient_health_hub_screen.dart';
-import 'package:frontend/features/ai_assistant/ai_healthcare_assistant_screen.dart';
-import 'package:frontend/features/family_care/family_care_hub_screen.dart';
-import 'package:frontend/features/post_discharge/post_discharge_screen.dart';
-import 'package:frontend/health_news/health_news_provider.dart';
-import 'package:frontend/reportAnalyzer/report_analyzer_page.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:frontend/start_page.dart';
-import 'package:frontend/patient/services/soctype-symptom.dart';
-import 'package:frontend/patient/services/apiservice.dart';
-import 'package:frontend/patient/services/tokenstorage.dart';
-import 'package:frontend/patient/screens/consultation_form_page.dart';
-import 'package:frontend/patient/screens/patientHistory.dart';
-import 'package:frontend/patient/screens/bmi_calculator.dart';
-import 'package:frontend/patient/screens/ai_call_screen.dart';
-import 'package:flutter/material.dart';
-import 'package:frontend/consultAi/consultAi_page.dart';
-import 'package:frontend/patient/profile/patient_profile.dart';
-import 'package:frontend/patient/help/help_support.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
-import 'package:frontend/patient/providers/auth_provider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:frontend/app_route_observer.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/navigation/consultone_shell.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
+import 'package:frontend/health_news/health_news_provider.dart';
+import 'package:frontend/patient/screens/consultation_form_page.dart';
+import 'package:frontend/patient/services/apiservice.dart';
+import 'package:frontend/patient/services/soctype-symptom.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
 
 class PatientHome extends ConsumerStatefulWidget {
+  const PatientHome({super.key});
+
   @override
   ConsumerState<PatientHome> createState() => _PatientHomeState();
 }
 
 class _PatientHomeState extends ConsumerState<PatientHome>
     with RouteAware, WidgetsBindingObserver {
-  static const Color primaryColor = Color(0xFF1D1F8C);
-  static const Color darkColor = Color(0xFF080826);
   final TextEditingController _searchCtrl = TextEditingController();
-  int _currentCarouselIndex = 0;
-  // Symptom selection state (from soctype-symptom)
+  final ApiService _api = ApiService();
+  final IntelligenceApiService _intelApi = IntelligenceApiService();
+
+  String _patientName = 'Patient';
   List<String> _allSymptoms = [];
   List<String> _filteredSymptoms = [];
   final Set<String> _selectedSymptoms = {};
   Map<String, String> _symptomToSpeciality = {};
 
-  // Doctors list: loaded from API
   List<Map<String, dynamic>> _doctors = [];
-  int _doctorTabIndex = 0;
+  int _doctorTabIndex = 0; // 0: Free, 1: Paid
   bool _doctorsLoading = false;
 
-  // Notifications
+  Map<String, dynamic> _timelineCounts = {};
+  List<Map<String, dynamic>> _recentActivity = [];
+
   List<Map<String, dynamic>> _notifications = [];
-  bool _notificationsLoading = false;
   Timer? _notificationCheckTimer;
   Timer? _notificationDismissTimer;
 
-  final ApiService _api = ApiService();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initSymptomsAndData();
+    _notificationCheckTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _fetchNotifications(),
+    );
+  }
 
-  /// Fetches doctors for the given list of specialities (deduped by _id).
+  void _initSymptomsAndData() {
+    try {
+      final dt = doctypesymptom();
+      final merged = <String>{};
+      final specMap = <String, String>{};
+      for (final e in dt.symptoms.entries) {
+        for (final s in e.value) {
+          if (merged.add(s)) {
+            specMap[s] = e.key;
+          }
+        }
+      }
+      _allSymptoms = merged.toList()..sort();
+      _filteredSymptoms = List.from(_allSymptoms);
+      _symptomToSpeciality = specMap;
+      _loadDoctorsBySpecialities(dt.symptoms.keys.toList());
+    } catch (_) {
+      _allSymptoms = [];
+      _filteredSymptoms = [];
+      _symptomToSpeciality = {};
+    }
+    _loadOverviewStats();
+    _fetchNotifications();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
+    _searchCtrl.dispose();
+    _notificationCheckTimer?.cancel();
+    _notificationDismissTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.unsubscribe(this);
+    final route = ModalRoute.of(context);
+    if (route != null && route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _refreshData();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshData();
+    }
+  }
+
+  void _refreshData() {
+    ref.invalidate(newsProvider);
+    try {
+      final dt = doctypesymptom();
+      final specs = _selectedSymptoms.isEmpty
+          ? dt.symptoms.keys.toList()
+          : _selectedSymptoms
+              .map((s) => _symptomToSpeciality[s] ?? '')
+              .where((sp) => sp.isNotEmpty)
+              .toSet()
+              .toList();
+      _loadDoctorsBySpecialities(specs);
+    } catch (_) {}
+    _loadOverviewStats();
+    _fetchNotifications();
+  }
+
+  Future<void> _loadOverviewStats() async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null || token.isEmpty) return;
+
+      final results = await Future.wait([
+        _api.get('/patient/profile', token: token).catchError((_) => {}),
+        _intelApi.getTimeline().catchError((_) => <String, dynamic>{}),
+      ]);
+
+      final profileRes = results[0] as Map? ?? {};
+      final pInfo = profileRes['fullPatientInfo'] as Map? ?? {};
+      final timelineRes = results[1] as Map<String, dynamic>;
+
+      if (!mounted) return;
+      setState(() {
+        final name = (pInfo['name'] ?? '').toString().trim();
+        if (name.isNotEmpty) _patientName = name;
+        _timelineCounts = Map<String, dynamic>.from(timelineRes['counts'] ?? {});
+        _recentActivity = List<Map<String, dynamic>>.from(
+          timelineRes['timeline'] ?? [],
+        ).take(4).toList();
+      });
+    } catch (_) {}
+  }
+
   Future<void> _loadDoctorsBySpecialities(List<String> specialities) async {
     final token = await TokenStorage.getToken();
     if (token == null || token.isEmpty) return;
@@ -84,20 +185,14 @@ class _PatientHomeState extends ConsumerState<PatientHome>
               }
             }
           }
-        } catch (_) {
-          // skip failed speciality
-        }
+        } catch (_) {}
       }
       if (mounted) setState(() => _doctors = allDocs);
-    } catch (_) {
-      // keep existing list
     } finally {
       if (mounted) setState(() => _doctorsLoading = false);
     }
   }
 
-  /// Returns true if current time is within the doctor's availTime range.
-  /// availTime format from DB: "9:00 AM - 5:00 PM" or "09:00 - 17:00".
   bool _isDoctorAvailable(String availTime) {
     if (availTime.isEmpty) return true;
     try {
@@ -140,1607 +235,552 @@ class _PatientHomeState extends ConsumerState<PatientHome>
 
   Future<void> _fetchNotifications() async {
     final token = await TokenStorage.getToken();
-    if (token == null || token.isEmpty) {
-      print("No token available");
-      return;
-    }
+    if (token == null || token.isEmpty) return;
     try {
-      print("Fetching notifications...");
       final res = await _api.get('/patient/notifications', token: token);
-      print("Notification response: $res");
-      
-      // Try different response structures
       List<dynamic> notifList = [];
-      
       if (res is Map) {
-        // Try 'notifications' key first
         if (res.containsKey('notifications')) {
           notifList = res['notifications'] as List<dynamic>? ?? [];
-        }
-        // Try direct response as list
-        else if (res.containsKey('data')) {
+        } else if (res.containsKey('data')) {
           notifList = res['data'] as List<dynamic>? ?? [];
-        }
-        // Try other common keys
-        else if (res.containsKey('alert') || res.containsKey('alerts')) {
+        } else if (res.containsKey('alert') || res.containsKey('alerts')) {
           notifList = res['alert'] ?? res['alerts'] ?? [];
         }
       }
-      
-      print("Notifications list: $notifList");
-      final newNotifications = <Map<String, dynamic>>[];
-      
-      final readIds = await TokenStorage.getReadNotificationIds();
 
+      final newNotifications = <Map<String, dynamic>>[];
+      final readIds = await TokenStorage.getReadNotificationIds();
       for (final notif in notifList) {
         final m = Map<String, dynamic>.from(notif as Map);
-        final String notifId = m['_id']?.toString() ?? m['id']?.toString() ?? '';
-        
+        final String notifId =
+            m['_id']?.toString() ?? m['id']?.toString() ?? '';
         newNotifications.add({
           'id': notifId,
-          'title': m['title'] ?? m['subject'] ?? 'Admin Notification',
+          'title': m['title'] ?? m['subject'] ?? 'Notification',
           'message': m['message'] ?? m['content'] ?? m['body'] ?? '',
           'type': m['type'] ?? 'alert',
           'createdAt': m['createdAt'] ?? m['createddate'] ?? '',
           'read': readIds.contains(notifId),
         });
       }
-      
-      print("Processed notifications: $newNotifications");
-      
-      if (mounted) {
-        setState(() => _notifications = newNotifications);
-        
-        // Show popup for unread notifications
-        if (newNotifications.isNotEmpty) {
-          final unread = newNotifications.where((n) => n['read'] == false).toList();
-          if (unread.isNotEmpty) {
-            final firstUnread = unread.first;
-            
-            // Note: marking as read so we don't show it again across polls/restarts
-            final String firstId = firstUnread['id'] as String;
-            if (firstId.isNotEmpty) {
-              readIds.add(firstId);
-              await TokenStorage.saveReadNotificationIds(readIds);
-              
-              // update local state to avoid immediate re-trigger during setState
-              setState(() {
-                final idx = _notifications.indexWhere((n) => n['id'] == firstId);
-                if (idx != -1) {
-                  _notifications[idx]['read'] = true;
-                }
-              });
-            }
-            
-            _showNotificationPopup(firstUnread);
-          }
+
+      if (!mounted) return;
+      setState(() => _notifications = newNotifications);
+      final unread = newNotifications.where((n) => n['read'] == false).toList();
+      if (unread.isNotEmpty) {
+        final firstId = unread.first['id'] as String;
+        if (firstId.isNotEmpty) {
+          readIds.add(firstId);
+          await TokenStorage.saveReadNotificationIds(readIds);
+          _showNotificationPopup(unread.first);
         }
       }
-    } catch (e) {
-      print("Fetch notifications error: $e");
-      print("Error details: ${e.toString()}");
-    }
+    } catch (_) {}
   }
 
   void _showNotificationPopup(Map<String, dynamic> notification) {
     _notificationDismissTimer?.cancel();
-    
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              notification['title'] ?? 'Notification',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              notification['message'] ?? '',
-              style: GoogleFonts.manrope(
-                fontSize: 12,
-                color: Colors.white70,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-        backgroundColor: primaryColor,
-        duration: const Duration(seconds: 5),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-    );
-    
-    _notificationDismissTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      }
-    });
-  }
-
-  void _refreshData() {
-    ref.invalidate(newsProvider);
-    try {
-      final dt = doctypesymptom();
-      final specs = _selectedSymptoms.isEmpty
-          ? dt.symptoms.keys.toList()
-          : _selectedSymptoms
-              .map((s) => _symptomToSpeciality[s] ?? '')
-              .where((sp) => sp.isNotEmpty)
-              .toSet()
-              .toList();
-      _loadDoctorsBySpecialities(specs);
-    } catch (_) {}
-    _fetchNotifications();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    try {
-      final dt = doctypesymptom();
-      final merged = <String>{};
-      final specMap = <String, String>{};
-      for (final e in dt.symptoms.entries) {
-        for (final s in e.value) {
-          if (!merged.contains(s)) {
-            merged.add(s);
-            specMap[s] = e.key;
-          }
-        }
-      }
-      _allSymptoms = merged.toList()..sort();
-      _filteredSymptoms = List.from(_allSymptoms);
-      _symptomToSpeciality = specMap;
-      // Load all doctors for every speciality on startup
-      _loadDoctorsBySpecialities(dt.symptoms.keys.toList());
-    } catch (_) {
-      _allSymptoms = [];
-      _filteredSymptoms = [];
-      _symptomToSpeciality = {};
-    }
-    
-    // Fetch notifications on startup
-    _fetchNotifications();
-    
-    // Set up periodic notification check every 30 seconds
-    _notificationCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _fetchNotifications();
-    });
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    routeObserver.unsubscribe(this);
-    _searchCtrl.dispose();
-    _notificationCheckTimer?.cancel();
-    _notificationDismissTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    routeObserver.unsubscribe(this);
-    final route = ModalRoute.of(context);
-    if (route != null && route is PageRoute) {
-      routeObserver.subscribe(this, route);
-    }
-  }
-
-  @override
-  void didPopNext() {
-    _refreshData();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
-      _refreshData();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const double expandedHeight = 200.0;
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F0024),
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: expandedHeight,
-            floating: false,
-            pinned: true,
-            elevation: 0,
-            backgroundColor: primaryColor,
-            centerTitle: true,
-            leading: Padding(
-              padding: const EdgeInsets.only(left: 8.0),
-              child: _buildAppBarMenu(),
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 12.0),
-                child: _buildNotificationIcon(),
-              ),
-            ],
-            flexibleSpace: LayoutBuilder(
-              builder: (context, constraints) {
-                final double maxHeight = constraints.maxHeight;
-                final bool isCollapsed = maxHeight <= kToolbarHeight + 20;
-                final bool isExpanded = maxHeight >= expandedHeight - 10;
-                final bg = Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [primaryColor, darkColor],
-                    ),
-                  ),
-                );
-                if (isCollapsed) {
-                  return Stack(
-                    children: [
-                      bg,
-                      Align(
-                        alignment: Alignment.center,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Welcome, Patient',
-                            style: GoogleFonts.poppins(
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                if (isExpanded) {
-                  return Stack(
-                    children: [
-                      bg,
-                      Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.person, size: 60, color: Colors.white),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Welcome Back!',
-                              style: GoogleFonts.poppins(
-                                textStyle: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Explore your health dashboard',
-                              style: GoogleFonts.manrope(
-                                textStyle: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                final double t =
-                    ((maxHeight - kToolbarHeight) /
-                            (expandedHeight - kToolbarHeight))
-                        .clamp(0.0, 1.0);
-                return Stack(
-                  children: [
-                    bg,
-                    if (t > 0.25)
-                      Opacity(
-                        opacity: t,
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.person, size: 60, color: Colors.white),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Welcome Back!',
-                                style: GoogleFonts.poppins(
-                                  textStyle: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Explore your health dashboard',
-                                style: GoogleFonts.manrope(
-                                  textStyle: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    Align(
-                      alignment: Alignment.center,
-                      child: Opacity(
-                        opacity: 1.0 - t,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Welcome, Patient',
-                            style: GoogleFonts.poppins(
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Container(
-              width: double.infinity,
-              color: const Color(0xFF0F0024),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Search Bar
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Search bar – filters symptom cards
-                        TextField(
-                          controller: _searchCtrl,
-                          style: GoogleFonts.manrope(color: Colors.white),
-                          onChanged: (v) {
-                            setState(() {
-                              final query = v.trim().toLowerCase();
-                              if (query.isEmpty) {
-                                _filteredSymptoms = List.from(_allSymptoms);
-                              } else {
-                                _filteredSymptoms = _allSymptoms
-                                    .where(
-                                      (s) => s.toLowerCase().contains(query),
-                                    )
-                                    .toList();
-                              }
-                            });
-                          },
-                          decoration: InputDecoration(
-                            hintText: 'Search symptoms...',
-                            hintStyle: GoogleFonts.manrope(
-                              color: Colors.white70,
-                            ),
-                            filled: true,
-                            fillColor: const Color(0xFF1A0F32),
-                            prefixIcon: const Icon(
-                              Icons.search,
-                              color: Colors.white70,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Symptom cards section
-                        Text(
-                          'Select your symptoms',
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (_selectedSymptoms.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '${_selectedSymptoms.length} selected',
-                              style: GoogleFonts.manrope(
-                                color: Colors.white54,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 12),
-
-                        // Multi-select symptom cards in a single horizontal scrollable row
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: _filteredSymptoms.asMap().entries.map((
-                              entry,
-                            ) {
-                              final i = entry.key;
-                              final s = entry.value;
-                              final selected = _selectedSymptoms.contains(s);
-                              final speciality = _symptomToSpeciality[s] ?? '';
-                              return Padding(
-                                padding: EdgeInsets.only(
-                                  right: i < _filteredSymptoms.length - 1
-                                      ? 10
-                                      : 0,
-                                ),
-                                child: _SymptomCard(
-                                  symptom: s,
-                                  speciality: speciality,
-                                  selected: selected,
-                                  onTap: () {
-                                    setState(() {
-                                      if (selected) {
-                                        _selectedSymptoms.remove(s);
-                                      } else {
-                                        _selectedSymptoms.add(s);
-                                      }
-                                    });
-                                    // Reload doctors based on selection
-                                    final specs = _selectedSymptoms.isEmpty
-                                        ? doctypesymptom().symptoms.keys
-                                              .toList()
-                                        : _selectedSymptoms
-                                              .map(
-                                                (sym) =>
-                                                    _symptomToSpeciality[sym] ??
-                                                    '',
-                                              )
-                                              .where((sp) => sp.isNotEmpty)
-                                              .toSet()
-                                              .toList();
-                                    _loadDoctorsBySpecialities(specs);
-                                  },
-                                  primaryColor: primaryColor,
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        if (_filteredSymptoms.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Center(
-                              child: Text(
-                                'No symptoms match your search',
-                                style: GoogleFonts.manrope(
-                                  color: Colors.white38,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  // Doctors section with Free/Paid tabs — above Health News
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Doctors',
-                      style: GoogleFonts.poppins(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Tab switcher for Free / Paid doctors
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Simple segmented control instead of TabBar
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF111023),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () =>
-                                      setState(() => _doctorTabIndex = 0),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _doctorTabIndex == 0
-                                          ? primaryColor
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        'Free',
-                                        style: TextStyle(
-                                          color: _doctorTabIndex == 0
-                                              ? Colors.white
-                                              : Colors.white70,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () =>
-                                      setState(() => _doctorTabIndex = 1),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _doctorTabIndex == 1
-                                          ? primaryColor
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        'Paid',
-                                        style: TextStyle(
-                                          color: _doctorTabIndex == 1
-                                              ? Colors.white
-                                              : Colors.white70,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        // Horizontal scrollable list of doctors
-                        SizedBox(
-                          height: MediaQuery.of(context).size.width > 600 ? 220 : 200,
-                          child: _doctorsLoading
-                              ? const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(24),
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                )
-                              : Builder(
-                                  builder: (context) {
-                                    var filtered = _doctorTabIndex == 0
-                                        ? _doctors.where((d) =>
-                                            ((d['fee'] ?? 0) as num) == 0)
-                                        : _doctors.where((d) =>
-                                            ((d['fee'] ?? 0) as num) > 0);
-                                    filtered = filtered.where((d) =>
-                                        _isDoctorAvailable(
-                                            (d['availTime'] ?? '') as String));
-                                    final list = filtered.toList();
-                                    if (list.isEmpty) {
-                                      return Center(
-                                        child: Text(
-                                          _doctorTabIndex == 0
-                                              ? 'No free doctors available right now'
-                                              : 'No paid doctors available right now',
-                                          style: GoogleFonts.manrope(
-                                            color: Colors.white54,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                    final cardWidth = MediaQuery.of(context).size.width > 600 ? 160.0 : 140.0;
-                                    return ListView.separated(
-                                      scrollDirection: Axis.horizontal,
-                                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      itemCount: list.length,
-                                      separatorBuilder: (_, __) =>
-                                          const SizedBox(width: 8),
-                                      itemBuilder: (context, index) => SizedBox(
-                                        width: cardWidth,
-                                        child: _buildDoctorCard(list[index]),
-                                      ),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Health News Carousel
-                  _buildHealthNewsCarousel(),
-                  const SizedBox(height: 24),
-                  const SizedBox(height: 100), // Space for floating button
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ConsultaiPage()),
-          );
-        },
-        backgroundColor: primaryColor,
-        child: const Icon(Icons.chat_bubble, color: Colors.white),
-      ),
-    );
-  }
-
-  Widget _buildHealthNewsCarousel() {
-    final newsAsync = ref.watch(newsProvider);
-
-    return newsAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(color: primaryColor)),
-      ),
-      error: (error, stack) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(
-          child: Text(
-            "Failed to load news",
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      ),
-      data: (healthNews) {
-        if (healthNews.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Text(
-                "No health news available",
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Text(
-                'Health News',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-
-            CarouselSlider.builder(
-              itemCount: healthNews.length,
-              itemBuilder: (context, index, realIndex) {
-                final news = healthNews[index];
-                final imageUrl = news['image'];
-                final title = news['title'];
-                final url = news['url'];
-
-                return GestureDetector(
-                  onTap: () async {
-                    if (url != null && url.toString().startsWith('http')) {
-                      await launchUrl(
-                        Uri.parse(url),
-                        mode: LaunchMode.externalApplication,
-                      );
-                    }
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              color: primaryColor,
-                              child: const Icon(
-                                Icons.image,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [Colors.black87, Colors.transparent],
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 16,
-                            left: 16,
-                            right: 16,
-                            child: Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-              options: CarouselOptions(
-                height: 200,
-                autoPlay: true,
-                enlargeCenterPage: true,
-                viewportFraction: 0.9,
-                onPageChanged: (index, reason) {
-                  setState(() {
-                    _currentCarouselIndex = index;
-                  });
-                },
-              ),
-            ),
-            // Report analyser + history cards below the carousel
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildReportAnalyserCard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildHistoryCard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildBMICard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildErCheckinCard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildHealthIntelligenceCard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildAiAssistantCard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildFamilyCareCard(),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: _buildPostDischargeCard(),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildNotificationIcon() {
-    final unreadCount = _notifications.where((n) => n['read'] == false).length;
-    
-    return Stack(
-      alignment: Alignment.topRight,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.notifications_none, color: Colors.white),
-          onPressed: () => _showNotificationModal(),
-          padding: const EdgeInsets.all(8),
-        ),
-        if (unreadCount > 0)
-          Positioned(
-            right: 4,
-            top: 4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                unreadCount.toString(),
-                style: GoogleFonts.poppins(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-      ],
+    ConsultToast.show(
+      context,
+      '${notification['title'] ?? 'Alert'}: ${notification['message'] ?? ''}',
     );
   }
 
   void _showNotificationModal() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF080826),
+      backgroundColor: AppColors.bgSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) => Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header
             Row(
               children: [
                 Text(
                   'Notifications',
                   style: GoogleFonts.poppins(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
+                  icon: const Icon(LucideIcons.x, color: AppColors.textMuted),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            
-            // Notifications List
             if (_notifications.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(
-                  'No notifications yet',
-                  style: GoogleFonts.manrope(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: ConsultEmptyState(
+                  icon: LucideIcons.bell,
+                  title: 'No notifications yet',
+                  message: 'Consultation and status updates will appear here.',
                 ),
               )
             else
-              Expanded(
+              Flexible(
                 child: ListView.separated(
+                  shrinkWrap: true,
                   itemCount: _notifications.length,
-                  separatorBuilder: (_, __) => Divider(
-                    color: Colors.white10,
-                    height: 1,
-                  ),
-                  itemBuilder: (context, index) {
-                    final notif = _notifications[index];
-                    final isRead = notif['read'] == true;
-                    
-                    return Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isRead
-                            ? Colors.transparent
-                            : primaryColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
+                  separatorBuilder: (_, __) =>
+                      const Divider(color: AppColors.borderSubtle),
+                  itemBuilder: (_, idx) {
+                    final n = _notifications[idx];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.brandPrimary.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          LucideIcons.bell,
+                          size: 18,
+                          color: AppColors.accentTeal,
+                        ),
                       ),
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: primaryColor.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.notifications_active,
-                            color: primaryColor,
-                            size: 20,
-                          ),
+                      title: Text(
+                        (n['title'] ?? '').toString(),
+                        style: GoogleFonts.poppins(
+                          color: AppColors.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        title: Text(
-                          notif['title'] ?? '',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
+                      ),
+                      subtitle: Text(
+                        (n['message'] ?? '').toString(),
+                        style: GoogleFonts.manrope(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
                         ),
-                        subtitle: Text(
-                          notif['message'] ?? '',
-                          style: GoogleFonts.manrope(
-                            fontSize: 11,
-                            color: Colors.white70,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: !isRead
-                            ? Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: Colors.blue,
-                                  shape: BoxShape.circle,
-                                ),
-                              )
-                            : null,
                       ),
                     );
                   },
                 ),
               ),
-            const SizedBox(height: 16),
-            // Manual Refresh Button
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () {
-                  _fetchNotifications();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Refreshing notifications...'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Refresh'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                onPressed: _fetchNotifications,
+                icon: const Icon(LucideIcons.refreshCw, size: 16),
+                label: const Text('Refresh Notifications'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unreadCount =
+        _notifications.where((n) => n['read'] == false).length;
+
+    return ConsultOneShell(
+      activeRoute: AppRoutes.dashboard,
+      role: 'patient',
+      pageTitle: 'Dashboard',
+      userName: _patientName,
+      unreadNotifications: unreadCount,
+      onNotificationTap: _showNotificationModal,
+      headerActions: [
+        IconButton(
+          tooltip: 'Refresh dashboard',
+          icon: const Icon(
+            LucideIcons.refreshCw,
+            size: 18,
+            color: AppColors.textSecondary,
+          ),
+          onPressed: _refreshData,
+        ),
+      ],
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.brandPrimary,
+        foregroundColor: Colors.white,
+        onPressed: () =>
+            Navigator.of(context).pushNamed(AppRoutes.voiceAssistant),
+        icon: const Icon(LucideIcons.mic, size: 18),
+        label: const Text('Voice AI'),
+      ),
+      child: RefreshIndicator(
+        onRefresh: () async => _refreshData(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConsultMaxWidthContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildWelcomeCard(),
+                const SizedBox(height: 20),
+                _buildStatsGrid(unreadCount),
+                const SizedBox(height: 24),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 960;
+                    if (wide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              children: [
+                                _buildDoctorFinderSection(),
+                                const SizedBox(height: 24),
+                                _buildRecentActivitySection(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 2, child: _buildRightPanel()),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildDoctorFinderSection(),
+                        const SizedBox(height: 24),
+                        _buildRecentActivitySection(),
+                        const SizedBox(height: 24),
+                        _buildRightPanel(),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 72),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWelcomeCard() {
+    return ConsultCard(
+      padding: const EdgeInsets.all(20),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 560;
+          final textBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Welcome back, $_patientName',
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+              const SizedBox(height: 4),
+              Text(
+                'Select symptoms to find available doctors, track health reports, or check in to ER.',
+                style: GoogleFonts.manrope(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          );
 
-  Widget _buildAppBarMenu() {
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.menu, color: Colors.white),
-      onSelected: (value) async {
-        switch (value) {
-          case 'profile':
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PatientProfileScreen()),
+          final actions = Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.erCheckin),
+                icon: const Icon(LucideIcons.qrCode, size: 16),
+                label: const Text('QR / ER Check-In'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+                icon: const Icon(LucideIcons.activity, size: 16),
+                label: const Text('Health Timeline'),
+              ),
+            ],
+          );
+
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [textBlock, const SizedBox(height: 14), actions],
             );
-            break;
-          case 'contact':
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PatientHelpSupport()));
-            break;
-          case 'logout':
-            try {
-              await ref.read(authProvider.notifier).logout();
-            } catch (e) {
-              // ignore logout errors, proceed to clear local token anyway
-            }
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const StartPage()),
-              (route) => false,
-            );
-            break;
-        }
-      },
-      itemBuilder: (context) => [
-        const PopupMenuItem(value: 'profile', child: Text('Profile')),
-        const PopupMenuItem(value: 'contact', child: Text('Help and Support')),
-        const PopupMenuItem(value: 'logout', child: Text('Logout')),
-      ],
+          }
+          return Row(
+            children: [
+              Expanded(child: textBlock),
+              const SizedBox(width: 16),
+              actions,
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildReportAnalyserCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ReportAnalyzerPage()),
+  Widget _buildStatsGrid(int unreadCount) {
+    final consultCount = (_timelineCounts['consultations'] ?? 0).toString();
+    final recordCount =
+        (((_timelineCounts['medical_reports'] as num?)?.toInt() ?? 0) +
+                ((_timelineCounts['er_visits'] as num?)?.toInt() ?? 0))
+            .toString();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 900 ? 4 : 2;
+        return GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 126,
+          ),
+          children: [
+            ConsultStatCard(
+              label: 'Verified Doctors',
+              value: '${_doctors.length}',
+              helper: 'Matched to filters',
+              icon: LucideIcons.stethoscope,
+              accentColor: AppColors.accentTeal,
+            ),
+            ConsultStatCard(
+              label: 'Consultations',
+              value: consultCount,
+              helper: 'Booked consultations',
+              icon: LucideIcons.history,
+              accentColor: AppColors.brandPrimary,
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.history),
+            ),
+            ConsultStatCard(
+              label: 'Reports & ER',
+              value: recordCount,
+              helper: 'Unified timeline',
+              icon: LucideIcons.activity,
+              accentColor: AppColors.accentSky,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+            ),
+            ConsultStatCard(
+              label: 'Alerts',
+              value: '$unreadCount',
+              helper: 'Tap to inspect',
+              icon: LucideIcons.bell,
+              accentColor: unreadCount > 0
+                  ? AppColors.statusDanger
+                  : AppColors.textMuted,
+              onTap: _showNotificationModal,
+            ),
+          ],
         );
       },
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [const Color(0xFF6B5CE6), const Color(0xFF4ECDC4)],
-          ),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.analytics, color: Colors.white, size: 32),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Report Analyser',
-                    style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'AI-powered medical report analysis',
-                    style: GoogleFonts.manrope(
-                      fontSize: 14,
-                      color: Colors.white.withOpacity(0.9),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 20),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildHistoryCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const PatientHistory()));
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF111023),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.history, color: Colors.white, size: 28),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'View History',
-                    style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'See recent activity and patient history',
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
+  Widget _buildDoctorFinderSection() {
+    var filteredDocs = _doctorTabIndex == 0
+        ? _doctors.where((d) => ((d['fee'] ?? 0) as num) == 0)
+        : _doctors.where((d) => ((d['fee'] ?? 0) as num) > 0);
+    filteredDocs = filteredDocs.where(
+      (d) => _isDoctorAvailable((d['availTime'] ?? '') as String),
     );
-  }
+    final list = filteredDocs.toList();
 
-  Widget _buildErCheckinCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const ErCheckinScreen()),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFFFF4C6A).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF4C6A).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.local_hospital,
-                color: Color(0xFFFF4C6A),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ER Check-In & Monitoring',
-                    style: GoogleFonts.poppins(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Multilingual ER triage & live queue tracking (TE / HI / EN)',
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHealthIntelligenceCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PatientHealthHubScreen()),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF00D4AA).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF00D4AA).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.timeline,
-                color: Color(0xFF00D4AA),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Health Intelligence & Timeline',
-                    style: GoogleFonts.poppins(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Unified timeline, lab comparison & medical history',
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAiAssistantCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AiHealthcareAssistantScreen()),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF6C63FF).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.record_voice_over,
-                color: Color(0xFF9C96FF),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Voice AI Health Assistant',
-                    style: GoogleFonts.poppins(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Telugu • Hindi • English voice chat, symptoms & reports',
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFamilyCareCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const FamilyCareHubScreen()),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFFFFB020).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFB020).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.family_restroom,
-                color: Color(0xFFFFB020),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Family Care & Reminders',
-                    style: GoogleFonts.poppins(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Authorized family access, status alerts & nurse chat',
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPostDischargeCard() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PostDischargeScreen()),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0F32),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.assignment_turned_in,
-                color: Color(0xFF38BDF8),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Post-Discharge Recovery',
-                    style: GoogleFonts.poppins(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Follow-up check-ins, medication tracking & alerts',
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBMICard() {
-    return Row(
-      children: [
-        // BMI Calculator Card
-        Expanded(
-          child: GestureDetector(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BMICalculator()),
-              );
+    return ConsultCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const ConsultSectionHeader(title: 'Consult a Doctor'),
+          const SizedBox(height: 10),
+          ConsultSearchBar(
+            controller: _searchCtrl,
+            hintText: 'Filter symptoms (fever, chest pain, skin, headache...)',
+            onChanged: (v) {
+              setState(() {
+                final q = v.trim().toLowerCase();
+                _filteredSymptoms = q.isEmpty
+                    ? List.from(_allSymptoms)
+                    : _allSymptoms
+                        .where((s) => s.toLowerCase().contains(q))
+                        .toList();
+              });
             },
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF111023),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.06),
-                      borderRadius: BorderRadius.circular(10),
+            onClear: () => setState(() {
+              _searchCtrl.clear();
+              _filteredSymptoms = List.from(_allSymptoms);
+            }),
+          ),
+          const SizedBox(height: 12),
+          if (_filteredSymptoms.isNotEmpty)
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _filteredSymptoms.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final sym = _filteredSymptoms[i];
+                  final selected = _selectedSymptoms.contains(sym);
+                  return FilterChip(
+                    label: Text(sym),
+                    selected: selected,
+                    selectedColor: AppColors.brandPrimary,
+                    backgroundColor: AppColors.bgInput,
+                    side: BorderSide(
+                      color: selected
+                          ? AppColors.brandPrimary
+                          : AppColors.borderSubtle,
                     ),
-                    child: const Icon(Icons.calculate, color: Colors.white, size: 24),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'BMI',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Calculator',
-                    style: GoogleFonts.manrope(
+                    labelStyle: GoogleFonts.manrope(
+                      color:
+                          selected ? Colors.white : AppColors.textSecondary,
                       fontSize: 12,
-                      color: Colors.white70,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 14),
-                ],
+                    onSelected: (_) {
+                      setState(() {
+                        if (selected) {
+                          _selectedSymptoms.remove(sym);
+                        } else {
+                          _selectedSymptoms.add(sym);
+                        }
+                      });
+                      final specs = _selectedSymptoms.isEmpty
+                          ? doctypesymptom().symptoms.keys.toList()
+                          : _selectedSymptoms
+                              .map((s) => _symptomToSpeciality[s] ?? '')
+                              .where((sp) => sp.isNotEmpty)
+                              .toSet()
+                              .toList();
+                      _loadDoctorsBySpecialities(specs);
+                    },
+                  );
+                },
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        // AI Doctor Card
-        Expanded(
-          child: GestureDetector(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AICallScreen()),
-              );
-            },
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF111023),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.06),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.medical_services, color: Colors.white, size: 24),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'AI',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Doctor',
-                    style: GoogleFonts.manrope(
-                      fontSize: 12,
-                      color: Colors.white70,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 14),
-                ],
-              ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.bgInput,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                _feeTab('Free Consultations', 0),
+                _feeTab('Paid Specialists', 1),
+              ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 14),
+          if (_doctorsLoading)
+            const ConsultSkeletonList(count: 2, itemHeight: 74)
+          else if (list.isEmpty)
+            ConsultEmptyState(
+              icon: LucideIcons.stethoscope,
+              title: _doctorTabIndex == 0
+                  ? 'No free doctors available right now'
+                  : 'No paid specialists available right now',
+              message: 'Try clearing symptom filters or switch consultation type.',
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCols = constraints.maxWidth >= 560;
+                if (!twoCols) {
+                  return Column(
+                    children: list
+                        .map(
+                          (d) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _buildDoctorRowCard(d),
+                          ),
+                        )
+                        .toList(),
+                  );
+                }
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: list.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    mainAxisExtent: 128,
+                  ),
+                  itemBuilder: (_, idx) => _buildDoctorRowCard(list[idx]),
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _buildDoctorCard(Map<String, dynamic> doc) {
+  Widget _feeTab(String label, int idx) {
+    final active = _doctorTabIndex == idx;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _doctorTabIndex = idx),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? AppColors.brandPrimary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                color: active ? Colors.white : AppColors.textSecondary,
+                fontSize: 12.5,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDoctorRowCard(Map<String, dynamic> doc) {
     final docId = (doc['id'] ?? doc['_id'] ?? '') as String;
     final name = (doc['name'] as String?) ?? 'Doctor';
     final speciality = (doc['speciality'] as String?) ?? 'General';
     final fee = ((doc['fee'] as num?) ?? 0).toInt();
-    final licenceId = (doc['licenceId'] as String?) ?? '';
     final isFree = fee == 0;
 
-    // Colour based on free/paid — vivid & noticeable
-    const freeColor  = Color(0xFF00E5B8); // brighter teal
-    const paidColor  = Color(0xFF6C63FF); // vivid indigo-violet
-    final accentColor = isFree ? freeColor : paidColor;
-
-    return GestureDetector(
+    return ConsultCard(
+      backgroundColor: AppColors.bgInput,
+      padding: const EdgeInsets.all(12),
       onTap: () {
         if (docId.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please log in to book a consultation'),
-            ),
+          ConsultToast.show(
+            context,
+            'Please log in to book a consultation',
+            isError: true,
           );
           return;
         }
@@ -1755,297 +795,307 @@ class _PatientHomeState extends ConsumerState<PatientHome>
           ),
         );
       },
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              accentColor.withOpacity(0.13),
-              const Color(0xFF0C0B38),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accentColor.withOpacity(0.5), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: accentColor.withOpacity(0.2),
-              blurRadius: 16,
-              spreadRadius: 0,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
             children: [
-              // ── Top accent bar ─────────────────────────────────────────
-              Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [accentColor, accentColor.withOpacity(0.15)],
-                  ),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: (isFree
+                        ? AppColors.accentTeal
+                        : AppColors.brandPrimary)
+                    .withValues(alpha: 0.2),
+                child: Text(
+                  name.isNotEmpty ? name[0].toUpperCase() : 'D',
+                  style: GoogleFonts.poppins(
+                    color: isFree ? AppColors.accentTeal : AppColors.accentSky,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
                   ),
                 ),
               ),
-
-              Padding(
-                padding: const EdgeInsets.all(10),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // ── Avatar + Name ──────────────────────────────────
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                accentColor.withOpacity(0.8),
-                                accentColor.withOpacity(0.3),
-                              ],
-                            ),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: accentColor.withOpacity(0.4), width: 1.2),
-                          ),
-                          child: Center(
-                            child: Text(
-                              name.isNotEmpty ? name[0].toUpperCase() : '?',
-                              style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                name,
-                                style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  height: 1.1,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (licenceId.isNotEmpty)
-                                Text(
-                                  licenceId,
-                                  style: GoogleFonts.manrope(
-                                    color: accentColor.withOpacity(0.7),
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // ── Speciality badge ───────────────────────────────
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: accentColor.withOpacity(0.25), width: 0.8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.medical_services_rounded,
-                              size: 8, color: accentColor),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              speciality,
-                              style: GoogleFonts.manrope(
-                                color: accentColor,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        color: AppColors.textPrimary,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-
-                    const SizedBox(height: 10),
-
-                    // ── Fee + Book row ──────────────────────────────────
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Fee',
-                              style: GoogleFonts.manrope(
-                                color: Colors.white38,
-                                fontSize: 8,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                            Text(
-                              isFree ? 'FREE' : '₹$fee',
-                              style: GoogleFonts.poppins(
-                                color: accentColor,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                accentColor,
-                                accentColor.withOpacity(0.7),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accentColor.withOpacity(0.3),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            'Book',
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      speciality,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              ConsultStatusBadge(
+                label: isFree ? 'FREE' : '₹$fee',
+                color: isFree ? AppColors.accentTeal : AppColors.accentSky,
+              ),
+              Text(
+                'Book →',
+                style: GoogleFonts.manrope(
+                  color: AppColors.accentTeal,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
-}
 
-/// Multi-selectable symptom card (fetchable from search bar via soctype-symptom)
-class _SymptomCard extends StatelessWidget {
-  final String symptom;
-  final String speciality;
-  final bool selected;
-  final VoidCallback onTap;
-  final Color primaryColor;
-
-  const _SymptomCard({
-    required this.symptom,
-    required this.speciality,
-    required this.selected,
-    required this.onTap,
-    required this.primaryColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected
-              ? primaryColor.withOpacity(0.85)
-              : const Color(0xFF111023),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? primaryColor : Colors.white12,
-            width: selected ? 2 : 1,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: primaryColor.withOpacity(0.25),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
+  Widget _buildRecentActivitySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConsultSectionHeader(
+          title: 'Recent Health Activity',
+          actionLabel: 'Full Timeline',
+          onAction: () =>
+              Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              selected
-                  ? Icons.check_circle_rounded
-                  : Icons.medical_services_outlined,
-              size: 20,
-              color: selected ? Colors.white : Colors.white70,
+        const SizedBox(height: 10),
+        if (_recentActivity.isEmpty)
+          ConsultEmptyState(
+            icon: LucideIcons.activity,
+            title: 'No health timeline activity yet',
+            message:
+                'Consultations, ER check-ins, and uploaded reports appear chronologically here.',
+            actionLabel: 'Open Timeline',
+            onAction: () =>
+                Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+          )
+        else
+          ..._recentActivity.map((e) {
+            final type = (e['eventType'] ?? '').toString();
+            final dateStr =
+                (e['timestamp'] ?? '').toString().split('T').first;
+            final icon = type == 'consultation'
+                ? LucideIcons.stethoscope
+                : type == 'er_visit'
+                    ? LucideIcons.heartPulse
+                    : LucideIcons.fileSearch;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ConsultCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.healthIntelligence),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 18, color: AppColors.accentTeal),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (e['title'] ?? '').toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: AppColors.textPrimary,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${e['subtitle'] ?? ''} • $dateStr',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ConsultStatusBadge.fromStatus(
+                      (e['status'] ?? 'active').toString(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildRightPanel() {
+    final newsAsync = ref.watch(newsProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const ConsultSectionHeader(title: 'Quick Actions'),
+        const SizedBox(height: 10),
+        _quickTile(
+          LucideIcons.fileSearch,
+          'AI Report Analyzer',
+          'Upload lab PDF or image for instant summary',
+          () => Navigator.of(context).pushNamed(AppRoutes.reportAnalyzer),
+        ),
+        const SizedBox(height: 8),
+        _quickTile(
+          LucideIcons.mic,
+          'Voice AI Assistant (TE / HI / EN)',
+          'Speak symptoms or get reports explained simply',
+          () => Navigator.of(context).pushNamed(AppRoutes.voiceAssistant),
+        ),
+        const SizedBox(height: 8),
+        _quickTile(
+          LucideIcons.users,
+          'Family Care & Reminders',
+          'Share status updates & message nursing desk',
+          () => Navigator.of(context).pushNamed(AppRoutes.familyCare),
+        ),
+        const SizedBox(height: 8),
+        _quickTile(
+          LucideIcons.clipboardCheck,
+          'Post-Discharge Recovery',
+          'Log medications & submit daily check-ins',
+          () => Navigator.of(context).pushNamed(AppRoutes.postDischarge),
+        ),
+        const SizedBox(height: 20),
+        const ConsultSectionHeader(title: 'Health News'),
+        const SizedBox(height: 10),
+        newsAsync.when(
+          loading: () => const ConsultSkeletonList(count: 2, itemHeight: 68),
+          error: (_, __) => const ConsultCard(
+            child: Text(
+              'Health news feed temporarily unavailable.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
             ),
-            const SizedBox(width: 10),
-            Column(
+          ),
+          data: (articles) {
+            if (articles.isEmpty) {
+              return const ConsultCard(
+                child: Text(
+                  'No health news available right now.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                ),
+              );
+            }
+            return Column(
+              children: articles.take(3).map((n) {
+                final title = (n['title'] ?? '').toString();
+                final url = (n['url'] ?? '').toString();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ConsultCard(
+                    padding: const EdgeInsets.all(12),
+                    onTap: () async {
+                      if (url.startsWith('http')) {
+                        await launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.newspaper,
+                          size: 16,
+                          color: AppColors.accentSky,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textPrimary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _quickTile(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    return ConsultCard(
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: AppColors.brandPrimary.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: AppColors.accentTeal),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  symptom,
+                  title,
                   style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontSize: 14,
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (speciality.isNotEmpty)
-                  Text(
-                    speciality,
-                    style: GoogleFonts.manrope(
-                      color: Colors.white70,
-                      fontSize: 11,
-                    ),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
                   ),
+                ),
               ],
             ),
-          ],
-        ),
+          ),
+          const Icon(
+            LucideIcons.chevronRight,
+            size: 16,
+            color: AppColors.textMuted,
+          ),
+        ],
       ),
     );
   }

@@ -1,16 +1,20 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:frontend/config/app_config.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:frontend/config/app_config.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/patient/services/tokenstorage.dart';
 
 class ConsultAi extends StatefulWidget {
-  const ConsultAi({super.key});
+  final bool embedded;
+  const ConsultAi({super.key, this.embedded = false});
 
   @override
   State<ConsultAi> createState() => _ConsultAiState();
 }
 
-// Simple message model
 class _Msg {
   final bool isBot;
   final String text;
@@ -27,7 +31,7 @@ class _ConsultAiState extends State<ConsultAi> {
     _Msg(
       isBot: true,
       text:
-          'Hello! 👋 I\'m your Health Assistant.\n\nI can help you with:\n• Symptoms guidance\n• Medicine information\n• General health advice\n• When to consult a doctor\n\nHow can I assist you today?',
+          'Hello! I am ConsultAI.\n\nAsk about symptoms, medication information, preventive wellness, or when to consult a specialist.',
     ),
   ];
 
@@ -42,16 +46,24 @@ class _ConsultAiState extends State<ConsultAi> {
     _scrollToBottom();
 
     try {
+      final token = await TokenStorage.getToken();
       final res = await _dio.post(
         '${AppConfig.baseUrl}/home/gemini',
         data: {'prompt': text},
-        options: Options(contentType: Headers.jsonContentType),
+        options: Options(
+          contentType: Headers.jsonContentType,
+          headers: {
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token',
+          },
+        ),
       );
       final reply = (res.data['reply'] as String?) ?? 'No response received.';
       setState(() => _messages.add(_Msg(isBot: true, text: reply)));
     } catch (_) {
-      setState(() =>
-          _messages.add(_Msg(isBot: true, text: 'Server error. Please try again.')));
+      setState(() => _messages.add(
+            _Msg(isBot: true, text: 'Unable to reach ConsultAI right now. Please retry.'),
+          ));
     } finally {
       setState(() => _loading = false);
       _scrollToBottom();
@@ -61,8 +73,11 @@ class _ConsultAiState extends State<ConsultAi> {
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -76,50 +91,68 @@ class _ConsultAiState extends State<ConsultAi> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFEAF4FF),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.blue[400],
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.black, width: 2),
+    final content = Column(
+      children: [
+        if (widget.embedded)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: ConsultMaxWidthContainer(
+              padding: EdgeInsets.zero,
+              child: ConsultPageHeader(
+                breadcrumbs: ['ConsultOne AI', 'Patient Care', 'ConsultAI'],
+                title: 'ConsultAI Chat',
+                subtitle: 'Fast health guidance powered by ConsultOne AI',
+              ),
             ),
-            child: const Center(child: Text('👨\u200d⚕️', style: TextStyle(fontSize: 18))),
           ),
-          const SizedBox(width: 10),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ConsultAI',
-                style: GoogleFonts.manrope(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87)),
-            Text('Active',
-                style: GoogleFonts.manrope(
-                    fontSize: 11, color: Colors.green[600])),
-          ]),
-        ]),
-      ),
-      body: Column(children: [
         Expanded(
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            itemCount: _messages.length + (_loading ? 1 : 0),
-            itemBuilder: (ctx, i) {
-              if (i == _messages.length) return _typingBubble();
-              return _bubble(_messages[i]);
-            },
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: ListView.builder(
+                controller: _scroll,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                itemCount: _messages.length + (_loading ? 1 : 0),
+                itemBuilder: (_, i) {
+                  if (i == _messages.length) return _typingBubble();
+                  return _bubble(_messages[i]);
+                },
+              ),
+            ),
           ),
         ),
         _inputBar(),
-      ]),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Container(color: AppColors.bgPrimary, child: content);
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bgPrimary,
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.brandPrimary.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                LucideIcons.bot,
+                size: 18,
+                color: AppColors.accentTeal,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('ConsultAI'),
+          ],
+        ),
+      ),
+      body: content,
     );
   }
 
@@ -128,24 +161,25 @@ class _ConsultAiState extends State<ConsultAi> {
       alignment: m.isBot ? Alignment.centerLeft : Alignment.centerRight,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        decoration: BoxDecoration(
-          color: m.isBot ? Colors.blue[50] : Colors.blue[400],
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .07),
-                blurRadius: 4,
-                offset: const Offset(0, 2))
-          ],
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.72,
         ),
-        child: Text(m.text,
-            style: GoogleFonts.manrope(
-                fontSize: 14,
-                color: m.isBot ? Colors.grey[800] : Colors.white,
-                height: 1.5)),
+        decoration: BoxDecoration(
+          color: m.isBot ? AppColors.bgSurface : AppColors.brandPrimary,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: Border.all(
+            color: m.isBot ? AppColors.borderSubtle : Colors.transparent,
+          ),
+        ),
+        child: Text(
+          m.text,
+          style: GoogleFonts.manrope(
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
+            height: 1.5,
+          ),
+        ),
       ),
     );
   }
@@ -157,59 +191,65 @@ class _ConsultAiState extends State<ConsultAi> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(14)),
-        child: Text('Typing...',
-            style: GoogleFonts.manrope(
-                fontSize: 14,
-                color: Colors.grey[500],
-                fontStyle: FontStyle.italic)),
+          color: AppColors.bgSurface,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: Border.all(color: AppColors.borderSubtle),
+        ),
+        child: Text(
+          'ConsultAI is thinking...',
+          style: GoogleFonts.manrope(
+            fontSize: 13,
+            color: AppColors.textMuted,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
       ),
     );
   }
 
   Widget _inputBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-      decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE0E0E0)))),
-      child: Row(children: [
-        Expanded(
-          child: TextField(
-            controller: _input,
-            onSubmitted: (_) => _send(),
-            textInputAction: TextInputAction.send,
-            style: GoogleFonts.manrope(fontSize: 14, color: Colors.black87),
-            cursorColor: Colors.black87,
-            decoration: InputDecoration(
-              hintText: 'Ask health related question...',
-              hintStyle:
-                  GoogleFonts.manrope(fontSize: 14, color: Colors.grey[400]),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              filled: true,
-              fillColor: const Color(0xFFF5F5F5),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none),
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: const BoxDecoration(
+          color: AppColors.bgSecondary,
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _input,
+                    onSubmitted: (_) => _send(),
+                    textInputAction: TextInputAction.send,
+                    style: GoogleFonts.manrope(
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Ask a health-related question...',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                  onPressed: _send,
+                  child: const Icon(LucideIcons.send, size: 18),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        GestureDetector(
-          onTap: _send,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-                color: Colors.blue[400],
-                borderRadius: BorderRadius.circular(22)),
-            child: const Icon(Icons.send_rounded,
-                color: Colors.white, size: 20),
-          ),
-        ),
-      ]),
+      ),
     );
   }
 }

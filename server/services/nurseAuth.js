@@ -16,6 +16,7 @@ function createNurseToken(nurse) {
       name: nurse.name,
       hospitalId: nurse.hospital_id,
       role: "nurse",
+      isDemo: Boolean(nurse.is_demo),
     },
     getNurseJwtSecret(),
     { expiresIn: "12h" }

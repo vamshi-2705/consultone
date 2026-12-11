@@ -5,6 +5,7 @@ const ErAlert = require("../../model/erAlertModel");
 const { NurseModel } = require("../../model/nurseModel");
 const admin = require("../../configuration/firebase");
 const { logAudit } = require("../auditService");
+const { demoFilter } = require("../demoIsolation");
 
 const SEV_SCORES = {
   pending: 0,
@@ -144,12 +145,14 @@ async function checkNoResponse(hospitalId) {
 }
 
 /**
- * Returns full ER Nurse/Clinician dashboard data for a hospital.
+ * Returns full ER Nurse/Clinician dashboard data for a hospital (strictly scoped by isDemo).
  */
-async function getDashboardData(hospitalId) {
+async function getDashboardData(hospitalId, isDemo = false) {
+  const iso = demoFilter(isDemo);
   const waitingSessions = await ErSession.find({
     hospital_id: hospitalId,
     status: "waiting",
+    ...iso,
   })
     .sort({ severity_score: -1, createdAt: 1 })
     .lean();
@@ -164,6 +167,8 @@ async function getDashboardData(hospitalId) {
     ErAlert.find({
       hospital_id: hospitalId,
       acknowledged: false,
+      review_status: { $ne: "resolved" },
+      ...iso,
     })
       .populate("session_id", "patient_name checkInCode severity queue_position")
       .sort({ createdAt: -1 })
@@ -171,6 +176,7 @@ async function getDashboardData(hospitalId) {
     ErSession.find({
       hospital_id: hospitalId,
       createdAt: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+      ...iso,
     })
       .select("severity status")
       .lean(),
@@ -208,8 +214,10 @@ async function getDashboardData(hospitalId) {
 
   const stats = {
     totalToday: todaySessions.length,
+    totalWaiting: waitingSessions.length,
     waiting: todaySessions.filter((p) => p.status === "waiting").length,
     seenToday: todaySessions.filter((p) => p.status === "seen").length,
+    pendingAlerts: activeAlerts.length,
     critical: waitingSessions.filter((p) => p.severity === "critical").length,
     high: waitingSessions.filter((p) => p.severity === "high").length,
     medium: waitingSessions.filter((p) => p.severity === "medium").length,

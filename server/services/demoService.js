@@ -1,0 +1,271 @@
+const bcrypt = require("bcryptjs");
+const Patient = require("../model/patientModel");
+const { DoctorModel } = require("../model/doctorModel");
+const { NurseModel } = require("../model/nurseModel");
+const Admin = require("../model/adminModel");
+const { ensureDefaultHospital } = require("../model/hospitalModel");
+const ErSession = require("../model/erSessionModel");
+const ErTriage = require("../model/erTriageModel");
+const ErMessage = require("../model/erMessageModel");
+const ErConditionCheck = require("../model/erConditionCheckModel");
+const ErAlert = require("../model/erAlertModel");
+const CareEvent = require("../model/careEventModel");
+const CareTask = require("../model/careTaskModel");
+const Consultation = require("../model/consultationModel");
+const MedicalReport = require("../model/medicalReportModel");
+const ConsentRecord = require("../model/consentRecordModel");
+const ClinicalHandoff = require("../model/clinicalHandoffModel");
+const DischargePlan = require("../model/dischargePlanModel");
+const DischargeCheckin = require("../model/dischargeCheckinModel");
+const { ensureDefaultWorkflowRules, recordCareEvent } = require("./careLoopService");
+const { updateQueue } = require("./er/commanderAgent");
+
+const DEMO_PASS = process.env.DEMO_ACCOUNT_PASSWORD || "DemoPass@123";
+
+const DEMO_ACCOUNTS = {
+  patient: {
+    email: "demo.patient@consultone.demo",
+    name: "Aarav Verma (Demo Patient)",
+    phoneNo: "9876500001",
+  },
+  nurse: {
+    email: "demo.nurse@consultone.demo",
+    name: "Nurse Priya (Demo Station)",
+    phone: "9876500002",
+  },
+  doctor: {
+    email: "demo.doctor@consultone.demo",
+    name: "Dr Vikram Rao Demo",
+    phone: "9876500003",
+    licenceId: "DEMO-MED-2026",
+    speciality: "Cardiology",
+  },
+  admin: {
+    email: "demo.admin@consultone.demo",
+    name: "Hospital Director (Demo)",
+  },
+};
+
+function isDemoAllowed() {
+  if (process.env.NODE_ENV === "production") {
+    return process.env.ALLOW_DEMO_MODE === "true";
+  }
+  return process.env.ALLOW_DEMO_MODE !== "false";
+}
+
+/**
+ * Deletes ONLY records explicitly marked { is_demo: true }. Real patient and hospital records are untouched.
+ */
+async function resetDemoData({ preserveAccounts = true } = {}) {
+  const demoSessions = await ErSession.find({ is_demo: true }).select("_id").lean();
+  const demoSessionIds = demoSessions.map((s) => s._id);
+  const demoPlans = await DischargePlan.find({ is_demo: true }).select("_id").lean();
+  const demoPlanIds = demoPlans.map((p) => p._id);
+
+  await Promise.all([
+    ErSession.deleteMany({ is_demo: true }),
+    ErTriage.deleteMany({ session_id: { $in: demoSessionIds } }),
+    ErMessage.deleteMany({ session_id: { $in: demoSessionIds } }),
+    ErConditionCheck.deleteMany({ session_id: { $in: demoSessionIds } }),
+    ErAlert.deleteMany({ is_demo: true }),
+    CareEvent.deleteMany({ is_demo: true }),
+    CareTask.deleteMany({ is_demo: true }),
+    Consultation.deleteMany({ is_demo: true }),
+    MedicalReport.deleteMany({ is_demo: true }),
+    ConsentRecord.deleteMany({ is_demo: true }),
+    ClinicalHandoff.deleteMany({ is_demo: true }),
+    DischargePlan.deleteMany({ is_demo: true }),
+    DischargeCheckin.deleteMany({ plan_id: { $in: demoPlanIds } }),
+  ]);
+
+  if (!preserveAccounts) {
+    await Promise.all([
+      Patient.deleteMany({ is_demo: true }),
+      NurseModel.deleteMany({ is_demo: true }),
+      DoctorModel.deleteMany({ is_demo: true }),
+      Admin.deleteMany({ is_demo: true }),
+    ]);
+  }
+}
+
+/**
+ * Idempotently provisions all 4 demo accounts and clean baseline fictional scenario data.
+ */
+async function setupDemoEnvironment() {
+  const hospital = await ensureDefaultHospital();
+  await ensureDefaultWorkflowRules();
+  await resetDemoData({ preserveAccounts: true });
+
+  const hash = await bcrypt.hash(DEMO_PASS, 10);
+
+  const demoPatient = await Patient.findOneAndUpdate(
+    { email: DEMO_ACCOUNTS.patient.email },
+    {
+      $set: {
+        name: DEMO_ACCOUNTS.patient.name,
+        password: hash,
+        phoneNo: DEMO_ACCOUNTS.patient.phoneNo,
+        role: "patient",
+        is_demo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  const demoNurse = await NurseModel.findOneAndUpdate(
+    { email: DEMO_ACCOUNTS.nurse.email },
+    {
+      $set: {
+        hospital_id: hospital._id,
+        name: DEMO_ACCOUNTS.nurse.name,
+        password: hash,
+        phone: DEMO_ACCOUNTS.nurse.phone,
+        isActive: true,
+        is_demo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  const demoDoctor = await DoctorModel.findOneAndUpdate(
+    { email: DEMO_ACCOUNTS.doctor.email },
+    {
+      $set: {
+        name: DEMO_ACCOUNTS.doctor.name,
+        password: hash,
+        phone: DEMO_ACCOUNTS.doctor.phone,
+        licenceId: DEMO_ACCOUNTS.doctor.licenceId,
+        availTime: "24/7 Demo Shift",
+        fees: 0,
+        speciality: DEMO_ACCOUNTS.doctor.speciality,
+        experience: "10 years",
+        isVerified: true,
+        is_demo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  const demoAdmin = await Admin.findOneAndUpdate(
+    { email: DEMO_ACCOUNTS.admin.email },
+    {
+      $set: {
+        hospital_id: hospital._id,
+        name: DEMO_ACCOUNTS.admin.name,
+        password: hash,
+        isActive: true,
+        is_demo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  // Baseline fictional ER session already completed so Analytics starts with clean sample context
+  const sampleBaseline = await ErSession.create({
+    hospital_id: hospital._id,
+    patient_id: demoPatient._id,
+    patient_name: "Meera Nair (Simulated Demo)",
+    department: "Emergency",
+    checkInCode: `ER-D${Math.floor(100 + Math.random() * 899)}`,
+    language: "en",
+    severity: "low",
+    severity_score: 20,
+    ai_suggested_severity: "low",
+    ai_suggested_score: 20,
+    clinician_confirmed_severity: "low",
+    clinician_confirmed_by: demoNurse.name,
+    clinician_confirmed_at: new Date(),
+    status: "seen",
+    triage_complete: true,
+    nurse_notes: "[DEMO BASELINE] Initial fictional baseline check completed cleanly.",
+    is_demo: true,
+  });
+
+  await recordCareEvent({
+    hospitalId: hospital._id,
+    patientId: demoPatient._id,
+    sessionId: sampleBaseline._id,
+    eventType: "demo_environment_initialized",
+    sourceModule: "system",
+    actorId: String(demoAdmin._id),
+    actorRole: "admin",
+    title: "[DEMO] Isolated CareLoop Environment Ready",
+    description:
+      "Fictional demo patient environment initialized. Demo SLA deadline configured to 15 seconds for live escalation testing.",
+    severity: "info",
+    isDemo: true,
+  });
+
+  await updateQueue(hospital._id);
+
+  return {
+    demoSlaSeconds: Number(process.env.DEMO_SLA_SECONDS) || 15,
+    hospitalName: hospital.name,
+    accounts: [
+      { role: "patient", email: DEMO_ACCOUNTS.patient.email, passwordHint: "Configured demo password", name: demoPatient.name },
+      { role: "nurse", email: DEMO_ACCOUNTS.nurse.email, passwordHint: "Configured demo password", name: demoNurse.name },
+      { role: "doctor", email: DEMO_ACCOUNTS.doctor.email, passwordHint: "Configured demo password", name: demoDoctor.name },
+      { role: "admin", email: DEMO_ACCOUNTS.admin.email, passwordHint: "Configured demo password", name: demoAdmin.name },
+    ],
+  };
+}
+
+/**
+ * Fires a safe, clearly labelled simulated monitoring deterioration event for an active Demo ER session.
+ */
+async function simulateDemoMonitoringAlert({ sessionId = null, patientId = null, hospitalId = null }) {
+  const filter = { is_demo: true, status: "waiting" };
+  if (sessionId) filter._id = sessionId;
+  else if (patientId) filter.patient_id = patientId;
+  if (hospitalId) filter.hospital_id = hospitalId;
+
+  const session = await ErSession.findOne(filter).sort({ createdAt: -1 });
+  if (!session) {
+    throw new Error("No active waiting Demo ER session found. Check in via QR first.");
+  }
+
+  const checkDoc = await ErConditionCheck.create({
+    session_id: session._id,
+    reported_status: "worse",
+    previous_severity: session.severity || "medium",
+    new_severity: "critical",
+    escalated: true,
+    nurse_alerted: true,
+    clinician_reviewed: false,
+  });
+
+  session.ai_suggested_severity = "critical";
+  session.ai_suggested_score = 92;
+  session.severity = session.clinician_confirmed_severity || "critical";
+  session.severity_score = Math.max(session.severity_score || 0, 92);
+  session.last_check_in = new Date();
+  await session.save();
+  await updateQueue(session.hospital_id);
+
+  const result = await recordCareEvent({
+    hospitalId: session.hospital_id,
+    patientId: session.patient_id,
+    sessionId: session._id,
+    eventType: "er_condition_worsened",
+    sourceModule: "watcher",
+    actorId: session.patient_id ? String(session.patient_id) : String(session._id),
+    actorRole: "system",
+    title: "[SIMULATED DEMO] Watcher Deterioration Alert",
+    description:
+      "[SIMULATED DEMO EVENT — NOT A CLINICAL DIAGNOSIS] Simulated patient update reported increased dizziness and chest tightness (8/10).",
+    severity: "critical",
+    payload: { simulated: true, checkId: String(checkDoc._id) },
+    isDemo: true,
+  });
+
+  return { session, check: checkDoc, careLoop: result };
+}
+
+module.exports = {
+  DEMO_ACCOUNTS,
+  DEMO_PASS,
+  isDemoAllowed,
+  setupDemoEnvironment,
+  resetDemoData,
+  simulateDemoMonitoringAlert,
+};

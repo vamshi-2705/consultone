@@ -4,6 +4,11 @@ const MedicalReport = require("../model/medicalReportModel");
 const Consultation = require("../model/consultationModel");
 const ErSession = require("../model/erSessionModel");
 const ErTriage = require("../model/erTriageModel");
+const ErAlert = require("../model/erAlertModel");
+const CareEvent = require("../model/careEventModel");
+const CareTask = require("../model/careTaskModel");
+const DischargePlan = require("../model/dischargePlanModel");
+const DischargeCheckin = require("../model/dischargeCheckinModel");
 const {
   analyzeInlineMedia,
   extractJson,
@@ -294,33 +299,62 @@ ${getLanguageInstruction(language)}`;
  * Builds the unified chronological health timeline across Consultations, ER Visits, and Medical Reports.
  */
 async function buildPatientTimeline(patientId) {
-  const [patient, profile, consultations, erSessions, reports] =
-    await Promise.all([
-      Patient.findById(patientId)
-        .select("name email phoneNo createdAt")
-        .lean(),
-      PatientMedicalProfile.findOne({ patient_id: patientId }).lean(),
-      Consultation.find({ patient_id: patientId })
-        .populate("doctor_id", "name speciality")
-        .sort({ createdAt: -1 })
-        .lean(),
-      ErSession.find({ patient_id: patientId })
-        .populate("hospital_id", "name city")
-        .sort({ createdAt: -1 })
-        .lean(),
-      MedicalReport.find({ patient_id: patientId })
-        .sort({ report_date: -1, createdAt: -1 })
-        .lean(),
-    ]);
+  const [
+    patient,
+    profile,
+    consultations,
+    erSessions,
+    reports,
+    careEvents,
+    careTasks,
+    dischargePlans,
+    dischargeCheckins,
+  ] = await Promise.all([
+    Patient.findById(patientId)
+      .select("name email phoneNo createdAt")
+      .lean(),
+    PatientMedicalProfile.findOne({ patient_id: patientId }).lean(),
+    Consultation.find({ patient_id: patientId })
+      .populate("doctor_id", "name speciality")
+      .sort({ createdAt: -1 })
+      .lean(),
+    ErSession.find({ patient_id: patientId })
+      .populate("hospital_id", "name city")
+      .sort({ createdAt: -1 })
+      .lean(),
+    MedicalReport.find({ patient_id: patientId })
+      .sort({ report_date: -1, createdAt: -1 })
+      .lean(),
+    CareEvent.find({ patient_id: patientId })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean(),
+    CareTask.find({ patient_id: patientId })
+      .sort({ createdAt: -1 })
+      .limit(60)
+      .lean(),
+    DischargePlan.find({ patient_id: patientId })
+      .sort({ createdAt: -1 })
+      .lean(),
+    DischargeCheckin.find({ patient_id: patientId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean(),
+  ]);
 
   if (!patient) {
     return null;
   }
 
   const sessionIds = erSessions.map((s) => s._id);
-  const triages = sessionIds.length
-    ? await ErTriage.find({ session_id: { $in: sessionIds } }).lean()
-    : [];
+  const [triages, erAlerts] = await Promise.all([
+    sessionIds.length
+      ? ErTriage.find({ session_id: { $in: sessionIds } }).lean()
+      : [],
+    sessionIds.length
+      ? ErAlert.find({ session_id: { $in: sessionIds } }).sort({ createdAt: -1 }).lean()
+      : [],
+  ]);
   const triageBySession = new Map(
     triages.map((t) => [String(t.session_id), t])
   );
@@ -401,6 +435,101 @@ async function buildPatientTimeline(patientId) {
     });
   }
 
+  // Registration baseline event (if not already emitted via CareEvent)
+  const hasRegEvent = careEvents.some((e) => e.event_type === "patient_registered");
+  if (!hasRegEvent && patient.createdAt) {
+    events.push({
+      id: `reg:${patient._id}`,
+      eventType: "registration",
+      sourceModule: "system",
+      actorRole: "patient",
+      timestamp: patient.createdAt,
+      title: "Patient Registered on ConsultOne",
+      subtitle: `${patient.name} joined ConsultOne care coordination.`,
+      status: "completed",
+      severity: "low",
+      metadata: {},
+    });
+  }
+
+  // Normalized CareLoop events (excluding 1:1 raw duplicates rendered below)
+  const rawHandledTypes = new Set([
+    "er_checkin_created",
+    "consultation_created",
+    "medical_report_uploaded",
+    "discharge_checkin",
+    "discharge_warning_checkin",
+  ]);
+  for (const ce of careEvents) {
+    if (rawHandledTypes.has(ce.event_type)) continue;
+    events.push({
+      id: String(ce._id),
+      eventType: ce.event_type,
+      sourceModule: ce.source_module,
+      actorRole: ce.actor_role,
+      actorId: ce.actor_id,
+      auditRef: ce.audit_log_id ? String(ce.audit_log_id) : null,
+      timestamp: ce.createdAt,
+      title: ce.title,
+      subtitle: ce.description || ce.event_type.replace(/_/g, " "),
+      status: ce.status,
+      severity: ce.severity === "info" ? "low" : ce.severity,
+      metadata: ce.payload || {},
+    });
+  }
+
+  for (const al of erAlerts) {
+    events.push({
+      id: `alert:${al._id}`,
+      eventType: "alert",
+      sourceModule: al.source_module || "er",
+      actorRole: al.reviewed_by_role || "system",
+      timestamp: al.reviewed_at || al.createdAt,
+      title: `Clinical Alert (${al.alert_type.toUpperCase()})`,
+      subtitle: al.resolution_notes || al.review_notes || al.message,
+      status: al.review_status,
+      severity: al.alert_type === "critical" ? "high" : "moderate",
+      metadata: {
+        escalation_level: al.escalation_level || 0,
+        assigned_to_name: al.assigned_to_name || "",
+      },
+    });
+  }
+
+  for (const dp of dischargePlans) {
+    events.push({
+      id: `dp:${dp._id}`,
+      eventType: "discharge",
+      sourceModule: "discharge",
+      actorRole: "doctor",
+      timestamp: dp.createdAt,
+      title: "Discharge Plan Created",
+      subtitle: dp.diagnosis_summary,
+      status: dp.status,
+      severity: dp.status === "attention_needed" ? "high" : "low",
+      metadata: { medications: (dp.medications || []).length },
+    });
+  }
+
+  for (const dc of dischargeCheckins) {
+    events.push({
+      id: `dc:${dc._id}`,
+      eventType: "follow_up",
+      sourceModule: "discharge",
+      actorRole: "patient",
+      timestamp: dc.createdAt,
+      title: `Post-Discharge Check-In (${String(dc.overall_feeling).toUpperCase()})`,
+      subtitle: dc.reported_changes || `Pain ${dc.pain_score}/10 • Meds: ${dc.medication_adherence}`,
+      status: dc.escalation_triggered ? dc.escalation_status : "recorded",
+      severity: dc.escalation_triggered ? "high" : "low",
+      metadata: {
+        pain_score: dc.pain_score,
+        temperature_f: dc.temperature_f,
+        ai_risk_level: dc.ai_risk_level,
+      },
+    });
+  }
+
   events.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
   return {
@@ -420,6 +549,9 @@ async function buildPatientTimeline(patientId) {
       consultations: consultations.length,
       er_visits: erSessions.length,
       medical_reports: reports.length,
+      care_events: careEvents.length,
+      care_tasks: careTasks.length,
+      discharge_plans: dischargePlans.length,
     },
     timeline: events,
   };

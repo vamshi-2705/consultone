@@ -1,7 +1,7 @@
 const { ai } = require("../configuration/gemini");
 
 const DEFAULT_MODEL = "gemini-2.5-flash";
-const FALLBACK_MODELS = ["gemini-2.5-flash-lite", "gemini-2.0-flash"];
+const FALLBACK_MODELS = ["gemini-2.5-flash-lite"];
 
 function isTransientError(err) {
   const status = err?.status || err?.code;
@@ -9,7 +9,10 @@ function isTransientError(err) {
   return (
     status === 503 ||
     status === 429 ||
+    status === 404 ||
     msg.includes("503") ||
+    msg.includes("429") ||
+    msg.includes("RESOURCE_EXHAUSTED") ||
     msg.includes("UNAVAILABLE") ||
     msg.includes("high demand")
   );

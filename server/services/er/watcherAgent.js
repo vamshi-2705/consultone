@@ -1,8 +1,9 @@
 const ErSession = require("../../model/erSessionModel");
 const ErMessage = require("../../model/erMessageModel");
 const ErConditionCheck = require("../../model/erConditionCheckModel");
-const { generateText, getLanguageInstruction, extractJson } = require("../aiService");
-const { updateQueue, fireNurseAlert } = require("./commanderAgent");
+const { generateText, getLanguageInstruction, extractJson, isAiConfigured } = require("../aiService");
+const { updateQueue } = require("./commanderAgent");
+const { recordCareEvent } = require("../careLoopService");
 
 const WATCHER_SYSTEM_PROMPT = `You are WATCHER, the ER waiting room monitoring AI.
 The patient/family is responding to a check-in asking if their condition is Better, Same, or Worse.
@@ -57,11 +58,18 @@ async function handleWatcherResponse(sessionId, userMessage, language = "te") {
   });
 
   const systemPrompt = `${WATCHER_SYSTEM_PROMPT}\n\n${getLanguageInstruction(language)}`;
-  const rawReply = await generateText(systemPrompt, userMessage, history, {
-    temperature: 0.25,
-  });
-
-  const watcherData = extractJson(rawReply);
+  let rawReply = "";
+  let watcherData = null;
+  try {
+    if (isAiConfigured()) {
+      rawReply = await generateText(systemPrompt, userMessage, history, {
+        temperature: 0.25,
+      });
+      watcherData = extractJson(rawReply);
+    }
+  } catch (aiErr) {
+    console.warn("[WATCHER] AI unavailable, using deterministic rule detection:", aiErr.message);
+  }
   const lower = userMessage.toLowerCase();
 
   let reportedStatus = watcherData?.reported_status;
@@ -87,13 +95,14 @@ async function handleWatcherResponse(sessionId, userMessage, language = "te") {
   const escalated = watcherData?.escalate === true || reportedStatus === "worse";
   const session = await ErSession.findById(sessionId);
   const previousSeverity = session?.severity || "medium";
-  const newSeverity = escalated ? "critical" : previousSeverity;
+  // Safety: AI flags deterioration suggestion without silently replacing clinician confirmation
+  const newSeverity = escalated ? "high" : previousSeverity;
 
-  await ErConditionCheck.create({
+  const checkDoc = await ErConditionCheck.create({
     session_id: sessionId,
     reported_status: reportedStatus,
     previous_severity: previousSeverity,
-    new_severity: newSeverity,
+    new_severity: escalated ? "critical" : previousSeverity,
     escalated,
     nurse_alerted: escalated,
     clinician_reviewed: false,
@@ -101,19 +110,48 @@ async function handleWatcherResponse(sessionId, userMessage, language = "te") {
 
   if (escalated && session?.hospital_id) {
     await ErSession.findByIdAndUpdate(sessionId, {
-      severity: "critical",
-      severity_score: Math.max(session.severity_score || 0, 90),
+      ai_suggested_severity: "critical",
+      ai_suggested_score: 92,
+      // Respect clinician_confirmed_severity if already verified; otherwise bump queue review priority
+      severity: session.clinician_confirmed_severity || "critical",
+      severity_score: Math.max(session.severity_score || 0, 92),
       last_check_in: new Date(),
     });
     await updateQueue(session.hospital_id);
-    await fireNurseAlert(
-      sessionId,
-      "critical",
-      `Condition WORSENED for ${session.patient_name || "Guest"} (${previousSeverity} -> CRITICAL). Clinician review required.`,
-      session.hospital_id
-    );
+    await recordCareEvent({
+      hospitalId: session.hospital_id,
+      patientId: session.patient_id,
+      sessionId: session._id,
+      eventType: "er_condition_worsened",
+      sourceModule: "watcher",
+      actorId: session.patient_id ? String(session.patient_id) : null,
+      actorRole: session.patient_id ? "patient" : "anonymous",
+      title: "Watcher Flagged Patient Deterioration",
+      description: `Condition WORSENED for ${session.patient_name || "Guest"} (${previousSeverity} -> AI-flagged CRITICAL). Clinician review required: "${userMessage.slice(0, 120)}"`,
+      severity: "critical",
+      payload: { checkId: String(checkDoc._id), previousSeverity, reportedStatus },
+      idempotencyKey: `watcher-check:${checkDoc._id}`,
+      isDemo: Boolean(session.is_demo),
+    });
   } else {
     await ErSession.findByIdAndUpdate(sessionId, { last_check_in: new Date() });
+    if (session?.hospital_id) {
+      await recordCareEvent({
+        hospitalId: session.hospital_id,
+        patientId: session.patient_id,
+        sessionId: session._id,
+        eventType: "er_monitoring_checkin",
+        sourceModule: "watcher",
+        actorId: session.patient_id ? String(session.patient_id) : null,
+        actorRole: session.patient_id ? "patient" : "anonymous",
+        title: `Monitoring Check-In (${reportedStatus.toUpperCase()})`,
+        description: `Patient reported status: ${reportedStatus}.`,
+        severity: "low",
+        payload: { checkId: String(checkDoc._id), reportedStatus },
+        idempotencyKey: `watcher-check:${checkDoc._id}`,
+        isDemo: Boolean(session.is_demo),
+      });
+    }
   }
 
   const cleanReply =

@@ -28,6 +28,11 @@ const patientschema=new mongoose.Schema({
     balance:{
         type:Number,
         default:0
+    },
+    is_demo: {
+        type: Boolean,
+        default: false,
+        index: true
     }
 
 },{timestamps:true})
