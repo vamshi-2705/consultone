@@ -227,6 +227,20 @@ async function setupDemoEnvironment() {
     body: "You have patient-authorized access to status updates, timelines, and nurse messaging.",
   });
 
+  const demoAdmin = await Admin.findOneAndUpdate(
+    { email: DEMO_ACCOUNTS.admin.email },
+    {
+      $set: {
+        hospital_id: hospital._id,
+        name: DEMO_ACCOUNTS.admin.name,
+        password: hash,
+        isActive: true,
+        is_demo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
   // 1:1 Active Primary Nurse assignment + baseline NursingRecord + targeted Doctor handoff for demo
   await PatientNurseAssignment.create({
     hospital_id: hospital._id,
@@ -295,20 +309,6 @@ async function setupDemoEnvironment() {
     status: "submitted",
     is_demo: true,
   });
-
-  const demoAdmin = await Admin.findOneAndUpdate(
-    { email: DEMO_ACCOUNTS.admin.email },
-    {
-      $set: {
-        hospital_id: hospital._id,
-        name: DEMO_ACCOUNTS.admin.name,
-        password: hash,
-        isActive: true,
-        is_demo: true,
-      },
-    },
-    { upsert: true, returnDocument: "after" }
-  );
 
   // Baseline fictional ER session already completed so Analytics starts with clean sample context
   const sampleBaseline = await ErSession.create({
