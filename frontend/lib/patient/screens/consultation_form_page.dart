@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/config/app_config.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -29,11 +30,11 @@ class ConsultationFormPage extends StatefulWidget {
 }
 
 class _ConsultationFormPageState extends State<ConsultationFormPage> {
-  static const Color primaryColor = Color(0xFF1D1F8C);
-  static const Color darkBg = Color(0xFF0F0024);
-  static const Color surface = Color(0xFF1A0F32);
-  static const Color kEmergency = Color(0xFFFF4C6A);
-  static const Color kNormal = Color(0xFF00D4AA);
+  static const Color primaryColor = AppColors.brandPrimary;
+  static const Color darkBg = AppColors.bgPrimary;
+  static const Color surface = AppColors.bgSurface;
+  static const Color kEmergency = AppColors.statusDanger;
+  static const Color kNormal = AppColors.statusSuccess;
 
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
@@ -305,13 +306,22 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
-        backgroundColor: primaryColor,
+        backgroundColor: AppColors.bgSurface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
+        ),
         title: Text(
           'Consultation Form',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: Colors.white),
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -329,11 +339,18 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                   decoration: BoxDecoration(
                     color: surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: AppColors.borderSubtle),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x090F1E36),
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.person, color: Colors.white70, size: 22),
+                      const Icon(Icons.person, color: AppColors.brandPrimary, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -342,14 +359,17 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                             Text(
                               widget.doctorName,
                               style: GoogleFonts.poppins(
-                                color: Colors.white,
+                                color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                             ),
                             Text(
                               widget.doctorSpeciality,
-                              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+                              style: GoogleFonts.manrope(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -362,7 +382,10 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                 // Normal / Emergency toggle
                 Text(
                   'Type',
-                  style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -438,22 +461,26 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                 // Gender dropdown
                 Text(
                   'Gender',
-                  style: GoogleFonts.poppins(color: Colors.white70, fontSize: 14),
+                  style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(
                     color: surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: AppColors.borderStrong),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       value: _gender,
                       isExpanded: true,
-                      dropdownColor: const Color(0xFF1A0F32),
-                      style: GoogleFonts.manrope(color: Colors.white),
+                      dropdownColor: AppColors.bgSurface,
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary),
                       items: ['Male', 'Female', 'Other']
                           .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                           .toList(),
@@ -476,13 +503,16 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                 // Prescription upload
                 Text(
                   'Previous prescription (optional)',
-                  style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _isSubmitting ? null : _pickFile,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: primaryColor,
                     side: const BorderSide(color: primaryColor),
                     padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                   ),
@@ -497,7 +527,10 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       'Selected: $_pickedFileName',
-                      style: GoogleFonts.manrope(color: Colors.white54, fontSize: 12),
+                      style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 const SizedBox(height: 32),
@@ -510,20 +543,40 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white10)),
+                        decoration: BoxDecoration(
+                          color: surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.borderSubtle),
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('Wallet Balance', style: GoogleFonts.manrope(color: Colors.white70)),
+                              Text(
+                                'Wallet Balance',
+                                style: GoogleFonts.manrope(color: AppColors.textSecondary),
+                              ),
                               const SizedBox(height: 6),
-                              Text('₹$_walletBalance', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                              Text(
+                                '₹$_walletBalance',
+                                style: GoogleFonts.poppins(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
+                              ),
                             ]),
                             if (_walletBalance >= widget.fee && !_paymentDone)
                               ElevatedButton(
                                 onPressed: _payWithWallet,
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D1F8C)),
-                                child: Text('Pay with Wallet', style: GoogleFonts.manrope(color: Colors.white)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.brandPrimary,
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: Text(
+                                  'Pay with Wallet',
+                                  style: GoogleFonts.manrope(color: Colors.white),
+                                ),
                               ),
                           ],
                         ),
@@ -565,6 +618,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
                     onPressed: (_isSubmitting || (widget.fee > 0 && !_paymentDone)) ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -602,22 +656,40 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
       children: [
         Text(
           label,
-          style: GoogleFonts.poppins(color: Colors.white70, fontSize: 14),
+          style: GoogleFonts.poppins(
+            color: AppColors.textPrimary,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
-          style: GoogleFonts.manrope(color: Colors.white),
+          style: GoogleFonts.manrope(color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: GoogleFonts.manrope(color: Colors.white38),
-            prefixIcon: Icon(icon, color: Colors.white54, size: 22),
+            hintStyle: GoogleFonts.manrope(color: AppColors.textMuted),
+            prefixIcon: Icon(icon, color: AppColors.textMuted, size: 22),
             filled: true,
             fillColor: surface,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-            errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.borderStrong),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.borderStrong),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.statusDanger),
+            ),
           ),
           validator: validator,
         ),
@@ -646,11 +718,17 @@ class _TypeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bgColor = !enabled
-        ? Colors.white10
-        : (isSelected ? color.withOpacity(0.2) : const Color(0xFF1A0F32));
-    final borderColor = !enabled ? Colors.white10 : (isSelected ? color : Colors.white12);
-    final iconColor = !enabled ? Colors.white30 : (isSelected ? color : Colors.white54);
-    final textColor = !enabled ? Colors.white30 : (isSelected ? color : Colors.white70);
+        ? AppColors.bgSurfaceElevated
+        : (isSelected ? color.withOpacity(0.12) : AppColors.bgSurface);
+    final borderColor = !enabled
+        ? AppColors.borderSubtle
+        : (isSelected ? color : AppColors.borderStrong);
+    final iconColor = !enabled
+        ? AppColors.textMuted
+        : (isSelected ? color : AppColors.textSecondary);
+    final textColor = !enabled
+        ? AppColors.textMuted
+        : (isSelected ? color : AppColors.textPrimary);
 
     return Material(
       color: Colors.transparent,

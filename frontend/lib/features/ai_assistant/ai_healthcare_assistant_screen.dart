@@ -37,9 +37,9 @@ class _AiHealthcareAssistantScreenState
   static const Color kBg = AppColors.bgPrimary;
   static const Color kSurface = AppColors.bgSurface;
   static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
-  static const Color kTeal = Color(0xFF00D4AA);
-  static const Color kAmber = Color(0xFFFFB020);
-  static const Color kRed = Color(0xFFFF4C6A);
+  static const Color kTeal = AppColors.statusSuccess;
+  static const Color kAmber = AppColors.statusWarning;
+  static const Color kRed = AppColors.statusDanger;
 
   final AssistantApiService _api = AssistantApiService();
   final IntelligenceApiService _intelApi = IntelligenceApiService();
@@ -360,9 +360,9 @@ class _AiHealthcareAssistantScreenState
   Widget build(BuildContext context) {
     final tabBar = TabBar(
       controller: _tabCtrl,
-      indicatorColor: kTeal,
-      labelColor: Colors.white,
-      unselectedLabelColor: Colors.white54,
+      indicatorColor: kPrimary,
+      labelColor: kPrimary,
+      unselectedLabelColor: AppColors.textSecondary,
       tabs: const [
         Tab(icon: Icon(LucideIcons.mic, size: 17), text: 'Voice Chat'),
         Tab(icon: Icon(LucideIcons.clipboardCheck, size: 17), text: 'Symptoms'),
@@ -454,7 +454,9 @@ class _AiHealthcareAssistantScreenState
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: AppColors.bgSecondary,
+        backgroundColor: kSurface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -463,7 +465,7 @@ class _AiHealthcareAssistantScreenState
                   ? 'Doctor Clinical Copilot'
                   : 'AI Healthcare Assistant',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 16.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -472,7 +474,11 @@ class _AiHealthcareAssistantScreenState
               widget.isDoctor
                   ? 'Patient-context decision support'
                   : 'Voice & Chat in Telugu • Hindi • English',
-              style: GoogleFonts.manrope(color: kTeal, fontSize: 11.5),
+              style: GoogleFonts.manrope(
+                color: kPrimary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -483,7 +489,7 @@ class _AiHealthcareAssistantScreenState
               tooltip: _autoSpeak ? 'Voice playback ON' : 'Voice playback OFF',
               icon: Icon(
                 _autoSpeak ? LucideIcons.volume2 : LucideIcons.volumeX,
-                color: _autoSpeak ? kTeal : Colors.white54,
+                color: _autoSpeak ? kPrimary : AppColors.textMuted,
               ),
               onPressed: () {
                 setState(() => _autoSpeak = !_autoSpeak);
@@ -504,14 +510,14 @@ class _AiHealthcareAssistantScreenState
       decoration: BoxDecoration(
         color: kSurface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white24),
+        border: Border.all(color: AppColors.borderStrong),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: _language,
-          dropdownColor: kSurfaceLight,
+          dropdownColor: kSurface,
           style: GoogleFonts.poppins(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -555,9 +561,18 @@ class _AiHealthcareAssistantScreenState
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: isBot
-                          ? kTeal.withValues(alpha: 0.25)
+                          ? AppColors.borderSubtle
                           : Colors.transparent,
                     ),
+                    boxShadow: isBot
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x090F1E36),
+                              blurRadius: 10,
+                              offset: Offset(0, 2),
+                            ),
+                          ]
+                        : null,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +580,7 @@ class _AiHealthcareAssistantScreenState
                       Text(
                         m['content'] ?? '',
                         style: GoogleFonts.manrope(
-                          color: Colors.white,
+                          color: isBot ? AppColors.textPrimary : Colors.white,
                           fontSize: 13.5,
                           height: 1.45,
                         ),
@@ -580,7 +595,7 @@ class _AiHealthcareAssistantScreenState
                               child: Icon(
                                 Icons.volume_up,
                                 size: 16,
-                                color: kTeal,
+                                color: kPrimary,
                               ),
                             ),
                           ),
@@ -659,24 +674,31 @@ class _AiHealthcareAssistantScreenState
                   'Complaint: ${cs['chief_complaint']}'
                   '${(cs['duration'] ?? '').toString().isNotEmpty ? " • Duration: ${cs['duration']}" : ""}'
                   '${cs['severity'] != null ? " • Pain: ${cs['severity']}/10" : ""}',
-                  style: GoogleFonts.manrope(color: Colors.white, fontSize: 12.5),
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textPrimary,
+                    fontSize: 12.5,
+                  ),
                 ),
                 if ((cs['recommended_speciality'] ?? '').toString().isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       'Suggested Doctor: ${cs['recommended_speciality']}',
-                      style: GoogleFonts.manrope(color: kTeal, fontSize: 12),
+                      style: GoogleFonts.manrope(
+                        color: kPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 if ((cs['structured_summary'] ?? '').toString().isNotEmpty)
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
-                      icon: const Icon(Icons.copy, size: 15, color: kTeal),
+                      icon: const Icon(Icons.copy, size: 15, color: kPrimary),
                       label: const Text(
                         'Copy for Consultation Form',
-                        style: TextStyle(color: kTeal, fontSize: 12),
+                        style: TextStyle(color: kPrimary, fontSize: 12),
                       ),
                       onPressed: () {
                         Clipboard.setData(
@@ -698,7 +720,7 @@ class _AiHealthcareAssistantScreenState
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       'Describe how you are feeling (or tap the mic). I will organize your symptoms, urgency level, and recommended doctor speciality.',
-                      style: GoogleFonts.manrope(color: Colors.white60),
+                      style: GoogleFonts.manrope(color: AppColors.textSecondary),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -718,11 +740,14 @@ class _AiHealthcareAssistantScreenState
                         decoration: BoxDecoration(
                           color: isBot ? kSurface : kPrimary,
                           borderRadius: BorderRadius.circular(14),
+                          border: isBot
+                              ? Border.all(color: AppColors.borderSubtle)
+                              : null,
                         ),
                         child: Text(
                           m['content'] ?? '',
                           style: GoogleFonts.manrope(
-                            color: Colors.white,
+                            color: isBot ? AppColors.textPrimary : Colors.white,
                             fontSize: 13.5,
                           ),
                         ),
@@ -748,7 +773,7 @@ class _AiHealthcareAssistantScreenState
           Text(
             'Select Saved Medical Report',
             style: GoogleFonts.poppins(
-              color: kTeal,
+              color: kPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -758,8 +783,8 @@ class _AiHealthcareAssistantScreenState
             initialValue: _reports.any((r) => r['_id'] == _selectedReportId)
                 ? _selectedReportId
                 : null,
-            dropdownColor: kSurfaceLight,
-            style: const TextStyle(color: Colors.white),
+            dropdownColor: kSurface,
+            style: const TextStyle(color: AppColors.textPrimary),
             decoration: _inputDeco('Saved Report'),
             items: _reports
                 .map(
@@ -779,13 +804,13 @@ class _AiHealthcareAssistantScreenState
         TextField(
           controller: _rawReportCtrl,
           maxLines: 3,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Or paste report text directly (optional)'),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _reportQuestionCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Specific question (optional)'),
         ),
         const SizedBox(height: 12),
@@ -819,13 +844,13 @@ class _AiHealthcareAssistantScreenState
                     Text(
                       'Simple Explanation',
                       style: GoogleFonts.poppins(
-                        color: kTeal,
+                        color: kPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.volume_up, color: kTeal),
+                      icon: const Icon(Icons.volume_up, color: kPrimary),
                       onPressed: () => _speak(
                         (_reportExplanation?['simple_explanation'] ?? '')
                             .toString(),
@@ -836,7 +861,7 @@ class _AiHealthcareAssistantScreenState
                 Text(
                   (_reportExplanation?['simple_explanation'] ?? '').toString(),
                   style: GoogleFonts.manrope(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 13.5,
                     height: 1.5,
                   ),
@@ -851,6 +876,7 @@ class _AiHealthcareAssistantScreenState
                       decoration: BoxDecoration(
                         color: kSurfaceLight,
                         borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.borderSubtle),
                       ),
                       child: RichText(
                         text: TextSpan(
@@ -858,7 +884,7 @@ class _AiHealthcareAssistantScreenState
                             TextSpan(
                               text: '${m['name'] ?? ''}: ',
                               style: GoogleFonts.poppins(
-                                color: kTeal,
+                                color: kPrimary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 12.5,
                               ),
@@ -866,7 +892,7 @@ class _AiHealthcareAssistantScreenState
                             TextSpan(
                               text: (m['meaning'] ?? '').toString(),
                               style: GoogleFonts.manrope(
-                                color: Colors.white70,
+                                color: AppColors.textSecondary,
                                 fontSize: 12.5,
                               ),
                             ),
@@ -891,8 +917,8 @@ class _AiHealthcareAssistantScreenState
         if (_patients.isNotEmpty) ...[
           DropdownButtonFormField<String?>(
             initialValue: _selectedPatientId,
-            dropdownColor: kSurfaceLight,
-            style: const TextStyle(color: Colors.white),
+            dropdownColor: kSurface,
+            style: const TextStyle(color: AppColors.textPrimary),
             decoration: _inputDeco('Optional Patient Context'),
             items: [
               const DropdownMenuItem<String?>(
@@ -921,9 +947,13 @@ class _AiHealthcareAssistantScreenState
             ])
               ActionChip(
                 backgroundColor: kSurface,
+                side: const BorderSide(color: AppColors.borderSubtle),
                 label: Text(
                   preset,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
                 ),
                 onPressed: () => _sendDoctorAssist(preset),
               ),
@@ -936,7 +966,7 @@ class _AiHealthcareAssistantScreenState
               child: TextField(
                 controller: _docPromptCtrl,
                 maxLines: 2,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: AppColors.textPrimary),
                 decoration: _inputDeco('Ask clinical copilot...'),
               ),
             ),
@@ -944,6 +974,7 @@ class _AiHealthcareAssistantScreenState
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: kPrimary,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
               ),
               onPressed: () => _sendDoctorAssist(),
@@ -960,9 +991,11 @@ class _AiHealthcareAssistantScreenState
           final flags = List<String>.from(a['red_flags_to_rule_out'] ?? []);
           return Card(
             color: kSurface,
+            elevation: 0,
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: AppColors.borderSubtle),
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -972,7 +1005,7 @@ class _AiHealthcareAssistantScreenState
                   Text(
                     item['prompt'].toString(),
                     style: GoogleFonts.poppins(
-                      color: kTeal,
+                      color: kPrimary,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -980,7 +1013,10 @@ class _AiHealthcareAssistantScreenState
                   const SizedBox(height: 6),
                   Text(
                     (a['response_text'] ?? '').toString(),
-                    style: GoogleFonts.manrope(color: Colors.white, fontSize: 13),
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                    ),
                   ),
                   if (diffs.isNotEmpty)
                     _bulletGroup('Differentials', diffs, kAmber),
@@ -1014,7 +1050,10 @@ class _AiHealthcareAssistantScreenState
           ...items.map(
             (x) => Text(
               '• $x',
-              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12.5),
+              style: GoogleFonts.manrope(
+                color: AppColors.textSecondary,
+                fontSize: 12.5,
+              ),
             ),
           ),
         ],
@@ -1030,13 +1069,16 @@ class _AiHealthcareAssistantScreenState
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        color: kSurface,
+        decoration: const BoxDecoration(
+          color: kSurface,
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
         child: Row(
           children: [
             IconButton(
               icon: Icon(
                 _isListening ? Icons.stop_circle : Icons.mic,
-                color: _isListening ? kRed : kTeal,
+                color: _isListening ? kRed : kPrimary,
                 size: 28,
               ),
               onPressed: () => _toggleListen(ctrl, onSend),
@@ -1044,17 +1086,20 @@ class _AiHealthcareAssistantScreenState
             Expanded(
               child: TextField(
                 controller: ctrl,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: AppColors.textPrimary),
                 decoration: InputDecoration(
                   hintText: hint,
-                  hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                  hintStyle: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 13,
+                  ),
                   border: InputBorder.none,
                 ),
                 onSubmitted: (_) => onSend(),
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.send, color: kTeal),
+              icon: const Icon(Icons.send, color: kPrimary),
               onPressed: onSend,
             ),
           ],
@@ -1065,12 +1110,20 @@ class _AiHealthcareAssistantScreenState
 
   InputDecoration _inputDeco(String label) => InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Colors.white60, fontSize: 13),
+        labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         filled: true,
         fillColor: kSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: AppColors.borderStrong),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.borderStrong),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
         ),
       );
 

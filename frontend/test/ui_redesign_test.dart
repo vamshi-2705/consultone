@@ -9,6 +9,10 @@ import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/doctor/doctorHome/doctorhome.dart';
+import 'package:frontend/doctor/auth/doctor_signUp.dart';
+import 'package:frontend/doctor/docHistory/docHistory.dart';
+import 'package:frontend/doctor/doctorProfile/profile.dart';
+import 'package:frontend/doctor/doctorResponse/docChat.dart';
 import 'package:frontend/features/ai_assistant/ai_healthcare_assistant_screen.dart';
 import 'package:frontend/features/careloop/careloop_ops_screen.dart';
 import 'package:frontend/features/careloop/hospital_admin_dashboard_screen.dart';
@@ -23,7 +27,12 @@ import 'package:frontend/health_news/health_news_provider.dart';
 import 'package:frontend/nurse/nurse_home.dart';
 import 'package:frontend/nurse/nurse_signup.dart';
 import 'package:frontend/patient/patienthome.dart';
+import 'package:frontend/patient/profile/patient_profile.dart';
+import 'package:frontend/patient/screens/bmi_calculator.dart';
+import 'package:frontend/patient/screens/consultation_form_page.dart';
 import 'package:frontend/patient/screens/login_screen.dart';
+import 'package:frontend/patient/screens/patientHistory.dart';
+import 'package:frontend/patient/screens/patient_consultation_chat_screen.dart';
 import 'package:frontend/reportAnalyzer/report_analyzer.dart';
 import 'package:frontend/start_page.dart';
 
@@ -213,6 +222,18 @@ void main() {
       const PostDischargeScreen(embedded: true),
       const CareLoopOpsScreen(embedded: true),
       const PatientConsentHubScreen(embedded: true),
+      const DoctorSignupScreen(),
+      const BMICalculator(embedded: true),
+      const PatientProfileScreen(embedded: true),
+      const DoctorProfileScreen(embedded: true),
+      const PatientHistory(embedded: true),
+      const Dochistory(embedded: true),
+      const DocResponseScreen(),
+      const ConsultationFormPage(doctorId: 'test-doc-1'),
+      const PatientConsultationChatScreen(
+        consultationId: 'test-consult-1',
+        isEmergency: false,
+      ),
     ];
 
     for (final screen in screens) {

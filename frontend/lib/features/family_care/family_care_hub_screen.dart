@@ -20,9 +20,9 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
   static const Color kBg = AppColors.bgPrimary;
   static const Color kSurface = AppColors.bgSurface;
   static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
-  static const Color kTeal = Color(0xFF00D4AA);
-  static const Color kAmber = Color(0xFFFFB020);
-  static const Color kRed = Color(0xFFFF4C6A);
+  static const Color kTeal = AppColors.statusSuccess;
+  static const Color kAmber = AppColors.statusWarning;
+  static const Color kRed = AppColors.statusDanger;
 
   final FamilyCareApiService _api = FamilyCareApiService();
   late TabController _tabCtrl;
@@ -127,7 +127,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
           title: Text(
             'Authorize Family Member',
             style: GoogleFonts.poppins(
-              color: Colors.white,
+              color: AppColors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -138,41 +138,41 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               children: [
                 TextField(
                   controller: nameCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Caregiver Name'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: relCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Relation (Spouse, Parent, Child)'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: phoneCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Phone Number (optional)'),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   value: viewStatus,
-                  activeThumbColor: kTeal,
+                  activeThumbColor: kPrimary,
                   title: const Text('View Live Status & Alerts',
-                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   onChanged: (v) => setDlg(() => viewStatus = v),
                 ),
                 SwitchListTile(
                   value: msgNurse,
-                  activeThumbColor: kTeal,
+                  activeThumbColor: kPrimary,
                   title: const Text('Message Nursing Desk',
-                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   onChanged: (v) => setDlg(() => msgNurse = v),
                 ),
                 SwitchListTile(
                   value: manageRem,
-                  activeThumbColor: kTeal,
+                  activeThumbColor: kPrimary,
                   title: const Text('Manage Follow-up Reminders',
-                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   onChanged: (v) => setDlg(() => manageRem = v),
                 ),
               ],
@@ -184,7 +184,10 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Generate Invite Code',
                   style: TextStyle(color: Colors.white)),
@@ -227,11 +230,11 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: kSurface,
         title: const Text('Enter Family Invite Code',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: AppColors.textPrimary)),
         content: TextField(
           controller: codeCtrl,
           textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('e.g. FAM-AB12CD'),
         ),
         actions: [
@@ -240,7 +243,10 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kPrimary,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Connect', style: TextStyle(color: Colors.white)),
           ),
@@ -320,21 +326,21 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         builder: (ctx, setDlg) => AlertDialog(
           backgroundColor: kSurface,
           title: const Text('Add Follow-Up Reminder',
-              style: TextStyle(color: Colors.white)),
+              style: TextStyle(color: AppColors.textPrimary)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: titleCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Reminder Title'),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: type,
-                  dropdownColor: kSurfaceLight,
-                  style: const TextStyle(color: Colors.white),
+                  dropdownColor: kSurface,
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Type'),
                   items: const [
                     DropdownMenuItem(value: 'follow_up', child: Text('Follow-Up Visit')),
@@ -348,8 +354,8 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                 const SizedBox(height: 10),
                 DropdownButtonFormField<int>(
                   initialValue: daysAhead,
-                  dropdownColor: kSurfaceLight,
-                  style: const TextStyle(color: Colors.white),
+                  dropdownColor: kSurface,
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Schedule'),
                   items: const [
                     DropdownMenuItem(value: 0, child: Text('Today (in 2 hours)')),
@@ -362,7 +368,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                 const SizedBox(height: 10),
                 TextField(
                   controller: notesCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Notes (optional)'),
                 ),
               ],
@@ -374,7 +380,10 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: kPrimary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Save', style: TextStyle(color: Colors.white)),
             ),
@@ -412,9 +421,9 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
 
     final tabBar = TabBar(
       controller: _tabCtrl,
-      indicatorColor: kTeal,
-      labelColor: Colors.white,
-      unselectedLabelColor: Colors.white54,
+      indicatorColor: kPrimary,
+      labelColor: kPrimary,
+      unselectedLabelColor: AppColors.textSecondary,
       isScrollable: true,
       tabs: [
         Tab(text: unreadCount > 0 ? 'Status ($unreadCount)' : 'Status'),
@@ -512,14 +521,16 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: AppColors.bgSecondary,
+        backgroundColor: kSurface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Family Care Circle',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
@@ -528,19 +539,23 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               _activePatientId == _selfId
                   ? 'Viewing: My Care'
                   : 'Caring for: ${_statusData?['patient']?['name'] ?? 'Family Member'}',
-              style: GoogleFonts.manrope(color: kTeal, fontSize: 11.5),
+              style: GoogleFonts.manrope(
+                color: kPrimary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Accept Invite Code',
-            icon: const Icon(LucideIcons.qrCode, color: kTeal),
+            icon: const Icon(LucideIcons.qrCode, color: kPrimary),
             onPressed: _acceptInviteDialog,
           ),
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
+            icon: const Icon(LucideIcons.refreshCw, color: AppColors.textPrimary),
             onPressed: _loadAccessAndActivePatient,
           ),
         ],
@@ -553,7 +568,10 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
   Widget _buildPatientSwitcher() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      color: kSurface,
+      decoration: const BoxDecoration(
+        color: kSurface,
+        border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+      ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -563,7 +581,13 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               selected: _activePatientId == _selfId,
               selectedColor: kPrimary,
               backgroundColor: kSurfaceLight,
-              labelStyle: const TextStyle(color: Colors.white, fontSize: 12),
+              labelStyle: TextStyle(
+                color: _activePatientId == _selfId
+                    ? Colors.white
+                    : AppColors.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
               onSelected: (_) {
                 setState(() => _activePatientId = _selfId);
                 _loadActivePatientDetails();
@@ -578,10 +602,12 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                 child: ChoiceChip(
                   label: Text('${pat['name'] ?? 'Family'} (${link['relation']})'),
                   selected: _activePatientId == pid,
-                  selectedColor: kTeal,
+                  selectedColor: kPrimary,
                   backgroundColor: kSurfaceLight,
                   labelStyle: TextStyle(
-                    color: _activePatientId == pid ? Colors.black : Colors.white,
+                    color: _activePatientId == pid
+                        ? Colors.white
+                        : AppColors.textPrimary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -634,7 +660,10 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                     '${activeEr['hospitalName']} • Status: ${activeEr['status']}'
                     ' • Severity: ${activeEr['severity']}'
                     '${activeEr['queue_position'] != null ? " • Queue #${activeEr['queue_position']}" : ""}',
-                    style: GoogleFonts.manrope(color: Colors.white, fontSize: 13),
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
@@ -643,7 +672,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             Text(
               'Recent Consultations',
               style: GoogleFonts.poppins(
-                color: kTeal,
+                color: kPrimary,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -652,15 +681,23 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             ...consults.map(
               (c) => Card(
                 color: kSurface,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AppColors.borderSubtle),
+                ),
                 child: ListTile(
-                  leading: const Icon(Icons.medical_services, color: kTeal),
+                  leading: const Icon(Icons.medical_services, color: kPrimary),
                   title: Text(
                     'Dr. ${c['doctorName']}',
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: AppColors.textPrimary),
                   ),
                   subtitle: Text(
                     '${c['type']} • Status: ${c['status']}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
@@ -670,7 +707,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
           Text(
             'Status Notifications',
             style: GoogleFonts.poppins(
-              color: kTeal,
+              color: kPrimary,
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
             ),
@@ -682,10 +719,11 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               decoration: BoxDecoration(
                 color: kSurface,
                 borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderSubtle),
               ),
               child: Text(
                 'No status notifications yet.',
-                style: GoogleFonts.manrope(color: Colors.white54),
+                style: GoogleFonts.manrope(color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
             )
@@ -693,23 +731,31 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             ..._notifications.map((n) {
               final read = n['read'] == true;
               return Card(
-                color: read ? kSurface : kSurfaceLight,
+                color: read ? kSurface : AppColors.accentTealSoft,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AppColors.borderSubtle),
+                ),
                 child: ListTile(
                   leading: Icon(
                     Icons.notifications_active,
-                    color: read ? Colors.white38 : kAmber,
+                    color: read ? AppColors.textMuted : kAmber,
                   ),
                   title: Text(
                     n['title']?.toString() ?? '',
                     style: GoogleFonts.poppins(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontWeight: read ? FontWeight.w500 : FontWeight.w700,
                       fontSize: 13.5,
                     ),
                   ),
                   subtitle: Text(
                     n['body']?.toString() ?? '',
-                    style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12),
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
                   ),
                   trailing: read
                       ? null
@@ -721,7 +767,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                             await _loadActivePatientDetails();
                           },
                           child: const Text('Read',
-                              style: TextStyle(color: kTeal)),
+                              style: TextStyle(color: kPrimary)),
                         ),
                 ),
               );
@@ -741,7 +787,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       'Send a direct question or update to the on-duty nursing station.',
-                      style: GoogleFonts.manrope(color: Colors.white54),
+                      style: GoogleFonts.manrope(color: AppColors.textSecondary),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -764,11 +810,13 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                           maxWidth: MediaQuery.of(context).size.width * 0.78,
                         ),
                         decoration: BoxDecoration(
-                          color: isStaff ? kSurfaceLight : kPrimary,
+                          color: isStaff ? kSurface : kPrimary,
                           borderRadius: BorderRadius.circular(14),
                           border: m['urgent'] == true
                               ? Border.all(color: kRed)
-                              : null,
+                              : (isStaff
+                                  ? Border.all(color: AppColors.borderSubtle)
+                                  : null),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -776,7 +824,9 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                             Text(
                               '${m['sender_name'] ?? ''}${m['urgent'] == true ? ' • URGENT' : ''}',
                               style: GoogleFonts.poppins(
-                                color: m['urgent'] == true ? kRed : kTeal,
+                                color: m['urgent'] == true
+                                    ? kRed
+                                    : (isStaff ? kPrimary : AppColors.accentTealSoft),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -785,7 +835,8 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                             Text(
                               m['message']?.toString() ?? '',
                               style: GoogleFonts.manrope(
-                                color: Colors.white,
+                                color:
+                                    isStaff ? AppColors.textPrimary : Colors.white,
                                 fontSize: 13.5,
                               ),
                             ),
@@ -799,31 +850,35 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         SafeArea(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            color: kSurface,
+            decoration: const BoxDecoration(
+              color: kSurface,
+              border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+            ),
             child: Row(
               children: [
                 IconButton(
                   tooltip: 'Mark Urgent',
                   icon: Icon(
                     Icons.priority_high,
-                    color: _urgentMsg ? kRed : Colors.white38,
+                    color: _urgentMsg ? kRed : AppColors.textMuted,
                   ),
                   onPressed: () => setState(() => _urgentMsg = !_urgentMsg),
                 ),
                 Expanded(
                   child: TextField(
                     controller: _msgCtrl,
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: AppColors.textPrimary),
                     decoration: const InputDecoration(
                       hintText: 'Message nursing station...',
-                      hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
+                      hintStyle:
+                          TextStyle(color: AppColors.textMuted, fontSize: 13),
                       border: InputBorder.none,
                     ),
                     onSubmitted: (_) => _sendNurseMessage(),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.send, color: kTeal),
+                  icon: const Icon(Icons.send, color: kPrimary),
                   onPressed: _sendNurseMessage,
                 ),
               ],
@@ -841,6 +896,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
             backgroundColor: kPrimary,
+            foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
           icon: const Icon(Icons.add_alarm, color: Colors.white),
@@ -857,10 +913,11 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             decoration: BoxDecoration(
               color: kSurface,
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Text(
               'No follow-up reminders scheduled yet.',
-              style: GoogleFonts.manrope(color: Colors.white54),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
           )
@@ -870,11 +927,16 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             final dueStr = (r['due_at'] ?? '').toString().split('T').first;
             return Card(
               color: kSurface,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: AppColors.borderSubtle),
+              ),
               child: ListTile(
                 leading: Checkbox(
                   value: done,
-                  activeColor: kTeal,
-                  side: const BorderSide(color: Colors.white54),
+                  activeColor: kPrimary,
+                  side: const BorderSide(color: AppColors.borderStrong),
                   onChanged: (v) async {
                     await _api.updateReminderStatus(
                       r['_id'].toString(),
@@ -886,16 +948,19 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                 title: Text(
                   r['title']?.toString() ?? '',
                   style: GoogleFonts.poppins(
-                    color: done ? Colors.white38 : Colors.white,
+                    color: done ? AppColors.textMuted : AppColors.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
                   ),
                 ),
                 subtitle: Text(
                   '${r['reminder_type']} • Due: $dueStr${(r['notes'] ?? '').toString().isNotEmpty ? "\n${r['notes']}" : ""}',
-                  style: GoogleFonts.manrope(color: Colors.white60, fontSize: 12),
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
                 trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.white38),
+                  icon: const Icon(Icons.delete_outline, color: AppColors.textMuted),
                   onPressed: () async {
                     await _api.deleteReminder(r['_id'].toString());
                     await _loadActivePatientDetails();
@@ -918,6 +983,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: kPrimary,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 icon: const Icon(Icons.person_add, color: Colors.white),
@@ -930,11 +996,12 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             Expanded(
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: kTeal),
+                  foregroundColor: kPrimary,
+                  side: const BorderSide(color: kPrimary),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                icon: const Icon(Icons.qr_code, color: kTeal),
-                label: const Text('Enter Code', style: TextStyle(color: kTeal)),
+                icon: const Icon(Icons.qr_code, color: kPrimary),
+                label: const Text('Enter Code', style: TextStyle(color: kPrimary)),
                 onPressed: _acceptInviteDialog,
               ),
             ),
@@ -944,7 +1011,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         Text(
           'Authorized Caregivers For My Account',
           style: GoogleFonts.poppins(
-            color: kTeal,
+            color: kPrimary,
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
@@ -956,10 +1023,11 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             decoration: BoxDecoration(
               color: kSurface,
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Text(
               'No family caregivers invited yet. Generate a code to share status updates securely.',
-              style: GoogleFonts.manrope(color: Colors.white54),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
           )
@@ -969,16 +1037,22 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
             final status = l['status']?.toString() ?? 'pending';
             return Card(
               color: kSurface,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: AppColors.borderSubtle),
+              ),
               child: ListTile(
                 title: Text(
                   '${l['caregiver_name']} (${l['relation']})',
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                 ),
                 subtitle: Text(
                   'Code: $code • Status: ${status.toUpperCase()}',
                   style: TextStyle(
                     color: status == 'active' ? kTeal : kAmber,
                     fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 trailing: Row(
@@ -986,7 +1060,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                   children: [
                     IconButton(
                       tooltip: 'Copy Invite Code',
-                      icon: const Icon(Icons.copy, color: kTeal, size: 18),
+                      icon: const Icon(Icons.copy, color: kPrimary, size: 18),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: code));
                         _showSnack('Copied $code', kTeal);
@@ -1008,12 +1082,20 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
 
   InputDecoration _inputDeco(String label) => InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Colors.white60, fontSize: 13),
+        labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         filled: true,
         fillColor: kSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: AppColors.borderStrong),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.borderStrong),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
         ),
       );
 

@@ -35,9 +35,9 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
   static const Color kBg = AppColors.bgPrimary;
   static const Color kSurface = AppColors.bgSurface;
   static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
-  static const Color kTeal = Color(0xFF00D4AA);
-  static const Color kAmber = Color(0xFFFFB020);
-  static const Color kRed = Color(0xFFFF4C6A);
+  static const Color kTeal = AppColors.brandPrimary;
+  static const Color kAmber = AppColors.statusWarning;
+  static const Color kRed = AppColors.statusDanger;
 
   final IntelligenceApiService _api = IntelligenceApiService();
   late TabController _tabCtrl;
@@ -245,7 +245,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           title: Text(
             textOnly ? 'Enter Report Text' : 'Upload Report: $fileName',
             style: GoogleFonts.poppins(
-              color: Colors.white,
+              color: AppColors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -256,14 +256,14 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
               children: [
                 TextField(
                   controller: titleCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Report Title (e.g. Lipid Panel)'),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: category,
-                  dropdownColor: kSurfaceLight,
-                  style: const TextStyle(color: Colors.white),
+                  dropdownColor: kSurface,
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Category'),
                   items: const [
                     DropdownMenuItem(value: 'lab', child: Text('Lab Report')),
@@ -281,7 +281,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                   TextField(
                     controller: textCtrl,
                     maxLines: 5,
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: AppColors.textPrimary),
                     decoration: _inputDeco(
                       'Paste lab values (e.g. Hemoglobin 11.8 g/dL, HbA1c 6.4%)',
                     ),
@@ -405,7 +405,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
         title: Text(
           'AI Clinical Consultation Summary',
           style: GoogleFonts.poppins(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -469,7 +469,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           const SizedBox(height: 2),
           Text(
             text,
-            style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+            style:
+                GoogleFonts.manrope(color: AppColors.textSecondary, fontSize: 13),
           ),
         ],
       ),
@@ -506,7 +507,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 Text(
                   event['title'] ?? 'Consultation',
                   style: GoogleFonts.poppins(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -514,7 +515,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 const SizedBox(height: 8),
                 Text(
                   'Problem: ${event['subtitle'] ?? 'N/A'}',
-                  style: GoogleFonts.manrope(color: Colors.white70),
+                  style: GoogleFonts.manrope(color: AppColors.textSecondary),
                 ),
                 if ((meta['doctorTextResponse'] ?? '').toString().isNotEmpty)
                   Padding(
@@ -595,7 +596,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
               Text(
                 event['title'] ?? 'Medical Report',
                 style: GoogleFonts.poppins(
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                 ),
@@ -610,7 +611,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                   ),
                   child: Text(
                     meta['patient_summary'].toString(),
-                    style: GoogleFonts.manrope(color: Colors.white, fontSize: 13),
+                    style: GoogleFonts.manrope(
+                        color: AppColors.textPrimary, fontSize: 13),
                   ),
                 ),
               const SizedBox(height: 14),
@@ -631,7 +633,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 Text(
                   'Clinical Extraction',
                   style: GoogleFonts.poppins(
-                    color: Colors.white70,
+                    color: AppColors.textSecondary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -639,7 +641,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 const SizedBox(height: 6),
                 Text(
                   meta['extracted_text'].toString(),
-                  style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+                  style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary, fontSize: 13),
                 ),
               ],
             ],
@@ -665,7 +668,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             Text(
               event['title'] ?? 'ER Visit',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -673,7 +676,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             const SizedBox(height: 8),
             Text(
               'Complaint: ${event['subtitle'] ?? 'N/A'}',
-              style: GoogleFonts.manrope(color: Colors.white70),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary),
             ),
             Text(
               'Severity: ${event['severity'] ?? 'N/A'} | Status: ${event['status'] ?? 'N/A'}',
@@ -684,7 +687,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(
                   meta['clinical_summary'].toString(),
-                  style: GoogleFonts.manrope(color: Colors.white),
+                  style: GoogleFonts.manrope(color: AppColors.textPrimary),
                 ),
               ),
           ],
@@ -701,7 +704,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             ? kRed
             : status == 'low'
                 ? kAmber
-                : Colors.white54;
+                : AppColors.textMuted;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -719,7 +722,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 Text(
                   m['name']?.toString() ?? 'Metric',
                   style: GoogleFonts.poppins(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -728,7 +731,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                   Text(
                     'Ref: ${m['reference_range']}',
                     style: GoogleFonts.manrope(
-                      color: Colors.white54,
+                      color: AppColors.textMuted,
                       fontSize: 11,
                     ),
                   ),
@@ -738,7 +741,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           Text(
             '${m['value'] ?? ''} ${m['unit'] ?? ''}'.trim(),
             style: GoogleFonts.poppins(
-              color: Colors.white,
+              color: AppColors.textPrimary,
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -771,8 +774,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
     final tabBar = TabBar(
       controller: _tabCtrl,
       indicatorColor: kTeal,
-      labelColor: Colors.white,
-      unselectedLabelColor: Colors.white54,
+      labelColor: AppColors.brandPrimary,
+      unselectedLabelColor: AppColors.textMuted,
       tabs: const [
         Tab(icon: Icon(LucideIcons.activity, size: 18), text: 'Timeline'),
         Tab(icon: Icon(LucideIcons.fileSearch, size: 18), text: 'Reports'),
@@ -901,7 +904,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             Text(
               'Health Intelligence',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
@@ -917,7 +920,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           if (widget.isStaffView && _activePatientId != null)
             IconButton(
               tooltip: 'Switch Patient',
-              icon: const Icon(LucideIcons.users, color: Colors.white),
+              icon: const Icon(LucideIcons.users, color: AppColors.textSecondary),
               onPressed: () {
                 setState(() {
                   _activePatientId = null;
@@ -929,7 +932,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             ),
           if (!showingPicker)
             IconButton(
-              icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
+              icon: const Icon(LucideIcons.refreshCw, color: AppColors.textSecondary),
               onPressed: _loadAllData,
             ),
         ],
@@ -947,7 +950,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
         children: [
           TextField(
             controller: _searchCtrl,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: AppColors.textPrimary),
             decoration: _inputDeco('Search patient by name, email or phone')
                 .copyWith(
               suffixIcon: IconButton(
@@ -960,7 +963,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           const SizedBox(height: 14),
           Text(
             'Select a patient to view timeline & clinical intelligence',
-            style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+            style: GoogleFonts.manrope(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 10),
           Expanded(
@@ -970,7 +973,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                     ? Center(
                         child: Text(
                           'No matching patients found.',
-                          style: GoogleFonts.manrope(color: Colors.white54),
+                          style: GoogleFonts.manrope(color: AppColors.textMuted),
                         ),
                       )
                     : ListView.builder(
@@ -982,10 +985,11 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                             margin: const EdgeInsets.only(bottom: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
+                              side: const BorderSide(color: AppColors.borderSubtle),
                             ),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: kPrimary,
+                                backgroundColor: AppColors.navBackground,
                                 child: Text(
                                   (p['name'] ?? 'P')
                                       .toString()
@@ -997,14 +1001,14 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                               title: Text(
                                 p['name']?.toString() ?? 'Patient',
                                 style: GoogleFonts.poppins(
-                                  color: Colors.white,
+                                  color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               subtitle: Text(
                                 '${p['email'] ?? ''} • ${p['phoneNo'] ?? ''}',
                                 style: GoogleFonts.manrope(
-                                  color: Colors.white60,
+                                  color: AppColors.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -1039,20 +1043,20 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: kSurface,
         title: const Text('Record Clinical Action on Timeline',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: AppColors.textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: titleCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textPrimary),
               decoration: const InputDecoration(labelText: 'Action Title'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: descCtrl,
               maxLines: 3,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textPrimary),
               decoration: const InputDecoration(
                   labelText: 'Clinical Review / Advice Notes'),
             ),
@@ -1134,13 +1138,14 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                     child: ChoiceChip(
                       label: Text(item.$2),
                       selected: _timelineFilter == item.$1,
-                      selectedColor: kPrimary,
+                      selectedColor: AppColors.navBackground,
                       backgroundColor: kSurface,
                       labelStyle: TextStyle(
                         color: _timelineFilter == item.$1
                             ? Colors.white
-                            : Colors.white70,
+                            : AppColors.textSecondary,
                         fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                       onSelected: (_) =>
                           setState(() => _timelineFilter = item.$1),
@@ -1155,11 +1160,12 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
               padding: const EdgeInsets.all(28),
               decoration: BoxDecoration(
                 color: kSurface,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderSubtle),
               ),
               child: Text(
                 'No health events yet. Upload a medical report or complete a consultation to build your timeline.',
-                style: GoogleFonts.manrope(color: Colors.white60),
+                style: GoogleFonts.manrope(color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
             )
@@ -1191,7 +1197,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             ),
             Text(
               label,
-              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary, fontSize: 11),
             ),
           ],
         ),
@@ -1222,7 +1228,10 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
     return Card(
       color: kSurface,
       margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.borderSubtle),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: () => _showEventSheet(e),
@@ -1234,7 +1243,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
+                  color: accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: accent, size: 22),
@@ -1258,7 +1267,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                         Text(
                           dateStr,
                           style: GoogleFonts.manrope(
-                            color: Colors.white54,
+                            color: AppColors.textMuted,
                             fontSize: 11,
                           ),
                         ),
@@ -1268,7 +1277,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                     Text(
                       e['title']?.toString() ?? '',
                       style: GoogleFonts.poppins(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1279,7 +1288,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.manrope(
-                        color: Colors.white70,
+                        color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
@@ -1331,7 +1340,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
             backgroundColor: kTeal,
-            foregroundColor: Colors.black,
+            foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
           icon: const Icon(Icons.compare_arrows),
@@ -1354,10 +1363,11 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
             decoration: BoxDecoration(
               color: kSurface,
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Text(
               'No saved reports yet. Upload lab results or discharge summaries to extract metrics and track changes over time.',
-              style: GoogleFonts.manrope(color: Colors.white60),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
           )
@@ -1388,7 +1398,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
               Text(
                 'Historical Report Comparison',
                 style: GoogleFonts.poppins(
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1398,7 +1408,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           const SizedBox(height: 8),
           Text(
             comp['comparison_summary']?.toString() ?? '',
-            style: GoogleFonts.manrope(color: Colors.white, fontSize: 13),
+            style: GoogleFonts.manrope(color: AppColors.textPrimary, fontSize: 13),
           ),
           if (trends.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1426,7 +1436,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                       child: Text(
                         '${t['metric']} ${t['unit'] ?? ''}'.trim(),
                         style: GoogleFonts.manrope(
-                          color: Colors.white70,
+                          color: AppColors.textSecondary,
                           fontSize: 12,
                         ),
                       ),
@@ -1451,7 +1461,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   '• $o',
-                  style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12),
+                  style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary, fontSize: 12),
                 ),
               ),
             ),
@@ -1478,8 +1489,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? kTeal : Colors.transparent,
-          width: 1.5,
+          color: selected ? kTeal : AppColors.borderSubtle,
+          width: selected ? 1.5 : 1,
         ),
       ),
       child: Padding(
@@ -1492,7 +1503,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 Checkbox(
                   value: selected,
                   activeColor: kTeal,
-                  side: const BorderSide(color: Colors.white54),
+                  side: const BorderSide(color: AppColors.borderStrong),
                   onChanged: (v) {
                     setState(() {
                       if (v == true) {
@@ -1510,7 +1521,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                       Text(
                         r['title']?.toString() ?? 'Report',
                         style: GoogleFonts.poppins(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1526,7 +1537,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                  icon: const Icon(Icons.delete_outline,
+                      color: AppColors.textMuted),
                   onPressed: () => _deleteReport(id),
                 ),
               ],
@@ -1536,7 +1548,8 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
                 padding: const EdgeInsets.only(top: 6, bottom: 8),
                 child: Text(
                   r['patient_summary'].toString(),
-                  style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12.5),
+                  style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary, fontSize: 12.5),
                 ),
               ),
             if (metrics.isNotEmpty)
@@ -1603,7 +1616,7 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
         Text(
           'Medical History Profile',
           style: GoogleFonts.poppins(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -1611,32 +1624,32 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
         const SizedBox(height: 12),
         TextField(
           controller: _bloodCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Blood Group (e.g. O+, A+)'),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _allergiesCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Allergies (comma separated)'),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _conditionsCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Chronic Conditions (comma separated)'),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _surgeriesCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Past Surgeries (comma separated)'),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _familyCtrl,
           maxLines: 2,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Family History Notes'),
         ),
         const SizedBox(height: 16),
@@ -1662,14 +1675,20 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
           final m = entry.value;
           return Card(
             color: kSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppColors.borderSubtle),
+            ),
             child: ListTile(
               title: Text(
                 m['name']?.toString() ?? '',
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(
+                    color: AppColors.textPrimary, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 '${m['dosage'] ?? ''} • ${m['frequency'] ?? ''}',
-                style: const TextStyle(color: Colors.white60, fontSize: 12),
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 12),
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.close, color: kRed),
@@ -1691,19 +1710,19 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
         const SizedBox(height: 8),
         TextField(
           controller: _ecNameCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Contact Name'),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _ecRelCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Relation (e.g. Spouse, Parent)'),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _ecPhoneCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: _inputDeco('Phone Number'),
         ),
         const SizedBox(height: 20),
@@ -1732,25 +1751,26 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kSurface,
-        title: const Text('Add Medication', style: TextStyle(color: Colors.white)),
+        title: const Text('Add Medication',
+            style: TextStyle(color: AppColors.textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textPrimary),
               decoration: _inputDeco('Medication Name'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: doseCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textPrimary),
               decoration: _inputDeco('Dosage (e.g. 500mg)'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: freqCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textPrimary),
               decoration: _inputDeco('Frequency (e.g. Once daily)'),
             ),
           ],
@@ -1780,12 +1800,17 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
 
   InputDecoration _inputDeco(String label) => InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Colors.white60, fontSize: 13),
+        labelStyle:
+            const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         filled: true,
-        fillColor: kSurface,
+        fillColor: AppColors.bgInput,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.borderSubtle),
         ),
       );
 

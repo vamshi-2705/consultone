@@ -41,21 +41,21 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAvGKyHq6y2stBx1Qc3yaKCqaIgwehcW48',
-    appId: '1:1088345598382:web:9f43ea4a9fcf07ddd5803f',
-    messagingSenderId: '1088345598382',
-    projectId: 'consultone-7e371',
-    authDomain: 'consultone-7e371.firebaseapp.com',
-    storageBucket: 'consultone-7e371.firebasestorage.app',
-    measurementId: 'G-YF82D11K0Z',
+    apiKey: 'AIzaSyBuqQBzO978gh1NJxzYawF5ME-dc5ENqEQ',
+    appId: '1:116595278830:web:90dbe1bf3d0834493a44ff',
+    messagingSenderId: '116595278830',
+    projectId: 'add-android-app-d7a3f',
+    authDomain: 'add-android-app-d7a3f.firebaseapp.com',
+    storageBucket: 'add-android-app-d7a3f.firebasestorage.app',
+    measurementId: 'G-5KBL1227CC',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBZcfoRgLSLFXo34rvHXVyE7A0vOkhO2wk',
-    appId: '1:1088345598382:android:0c79637b64f0d8f4d5803f',
-    messagingSenderId: '1088345598382',
-    projectId: 'consultone-7e371',
-    storageBucket: 'consultone-7e371.firebasestorage.app',
+    apiKey: 'AIzaSyCblq1LC255yhla_x_5la2KaI7BrKfeESo',
+    appId: '1:116595278830:android:997e94b89043f3f53a44ff',
+    messagingSenderId: '116595278830',
+    projectId: 'add-android-app-d7a3f',
+    storageBucket: 'add-android-app-d7a3f.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

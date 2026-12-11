@@ -8,6 +8,7 @@ import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:frontend/features/family_care/family_care_api_service.dart';
 import 'package:frontend/features/post_discharge/discharge_api_service.dart';
@@ -24,6 +25,7 @@ class NurseHome extends ConsumerStatefulWidget {
 class _NurseHomeState extends ConsumerState<NurseHome> {
   final ApiService _api = ApiService();
   final ErApiService _erApi = ErApiService();
+  final CareLoopApiService _careLoopApi = CareLoopApiService();
   final FamilyCareApiService _familyApi = FamilyCareApiService();
   final DischargeApiService _dischargeApi = DischargeApiService();
 
@@ -31,6 +33,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
   Map<String, dynamic> _erStats = {};
   List<Map<String, dynamic>> _erAlerts = [];
   List<Map<String, dynamic>> _erPatients = [];
+  List<Map<String, dynamic>> _careTasks = [];
+  List<Map<String, dynamic>> _careAlerts = [];
   int _familyUnread = 0;
   int _dischargeEscalations = 0;
 
@@ -72,15 +76,26 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
       }
 
       final profileFuture = _api.get('/nurse/profile', token: token);
-      final erFuture = _erApi.getDashboard().catchError((_) => <String, dynamic>{});
-      final threadsFuture = _familyApi.getNurseThreads().catchError((_) => <Map<String, dynamic>>[]);
-      final dischargeFuture = _dischargeApi.getStaffEscalations().catchError((_) => <String, dynamic>{});
+      final erFuture =
+          _erApi.getDashboard().catchError((_) => <String, dynamic>{});
+      final threadsFuture = _familyApi
+          .getNurseThreads()
+          .catchError((_) => <Map<String, dynamic>>[]);
+      final dischargeFuture = _dischargeApi
+          .getStaffEscalations()
+          .catchError((_) => <String, dynamic>{});
+      final tasksFuture =
+          _careLoopApi.getTasks().catchError((_) => <Map<String, dynamic>>[]);
+      final alertsFuture =
+          _careLoopApi.getAlerts().catchError((_) => <Map<String, dynamic>>[]);
 
       final results = await Future.wait([
         profileFuture,
         erFuture,
         threadsFuture,
         dischargeFuture,
+        tasksFuture,
+        alertsFuture,
       ]);
 
       if (!mounted) return;
@@ -88,6 +103,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
       final erRes = results[1] as Map<String, dynamic>;
       final threads = results[2] as List<Map<String, dynamic>>;
       final dischargeRes = results[3] as Map<String, dynamic>;
+      final tasks = results[4] as List<Map<String, dynamic>>;
+      final careAlerts = results[5] as List<Map<String, dynamic>>;
 
       final unreadSum = threads.fold<int>(
         0,
@@ -110,6 +127,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
         _erPatients = (erRes['patients'] as List<dynamic>? ?? [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
+        _careTasks = tasks;
+        _careAlerts = careAlerts;
         _familyUnread = unreadSum;
         _dischargeEscalations = pendingDischarge;
         _loading = false;
@@ -134,6 +153,34 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
     } catch (_) {}
   }
 
+  Future<void> _acknowledgeTask(String taskId) async {
+    try {
+      await _careLoopApi.acknowledgeTask(taskId);
+      if (!mounted) return;
+      ConsultToast.show(context, 'Task acknowledged', isSuccess: true);
+      _loadDashboard(silent: true);
+    } catch (e) {
+      if (!mounted) return;
+      ConsultToast.show(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _acknowledgeAlert(String alertId) async {
+    try {
+      await _careLoopApi.reviewAlert(
+        alertId,
+        action: 'acknowledge',
+        reviewNotes: 'Acknowledged from Nurse Operations Dashboard',
+      );
+      if (!mounted) return;
+      ConsultToast.show(context, 'Alert acknowledged', isSuccess: true);
+      _loadDashboard(silent: true);
+    } catch (e) {
+      if (!mounted) return;
+      ConsultToast.show(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final nurseName = (_nurse?['name'] ?? 'Nurse').toString();
@@ -146,14 +193,14 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
     return ConsultOneShell(
       activeRoute: AppRoutes.dashboard,
       role: 'nurse',
-      pageTitle: 'Nurse Station',
+      pageTitle: 'Nurse Operations',
       userName: nurseName,
       unreadNotifications: pendingAlertsCount + _familyUnread,
       onNotificationTap: () =>
           Navigator.of(context).pushNamed(AppRoutes.erDashboard),
       headerActions: [
         IconButton(
-          tooltip: 'Refresh overview',
+          tooltip: 'Refresh operations',
           icon: const Icon(
             LucideIcons.refreshCw,
             size: 18,
@@ -185,25 +232,48 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildWelcomeCard(nurseName, hospitalName),
-                          const SizedBox(height: 20),
+                          _buildShiftHeader(nurseName, hospitalName),
+                          if (pendingAlertsCount > 0) ...[
+                            const SizedBox(height: 14),
+                            ConsultInlineAlert(
+                              title:
+                                  '$pendingAlertsCount Active Escalation Alert(s)',
+                              message:
+                                  'Pending ER/monitoring alerts require nurse review within SLA deadlines.',
+                              severity: ConsultAlertSeverity.error,
+                              trailing: TextButton(
+                                onPressed: () => Navigator.of(context)
+                                    .pushNamed(AppRoutes.erDashboard),
+                                child: const Text('Open ER Desk →'),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
                           _buildKpiGrid(),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 22),
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              final wide = constraints.maxWidth >= 900;
+                              final wide = constraints.maxWidth >= 960;
                               if (wide) {
                                 return Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                      flex: 3,
-                                      child: _buildLiveMonitoringPreview(),
+                                      flex: 7,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          _buildWaitingQueueTable(),
+                                          const SizedBox(height: 22),
+                                          _buildCareTasksTable(),
+                                        ],
+                                      ),
                                     ),
                                     const SizedBox(width: 20),
                                     Expanded(
-                                      flex: 2,
-                                      child: _buildAlertsAndQuickActions(),
+                                      flex: 4,
+                                      child: _buildAlertsAndQuickOperations(),
                                     ),
                                   ],
                                 );
@@ -211,9 +281,11 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _buildLiveMonitoringPreview(),
-                                  const SizedBox(height: 20),
-                                  _buildAlertsAndQuickActions(),
+                                  _buildWaitingQueueTable(),
+                                  const SizedBox(height: 22),
+                                  _buildCareTasksTable(),
+                                  const SizedBox(height: 22),
+                                  _buildAlertsAndQuickOperations(),
                                 ],
                               );
                             },
@@ -226,26 +298,32 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
     );
   }
 
-  Widget _buildWelcomeCard(String name, String hospitalName) {
+  Widget _buildShiftHeader(String name, String hospitalName) {
     return ConsultCard(
       padding: const EdgeInsets.all(20),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
+          final compact = constraints.maxWidth < 760;
           final textCol = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const ConsultStatusBadge(
+                label: 'SHIFT TRIAGE & CARELOOP',
+                color: AppColors.brandPrimary,
+                icon: LucideIcons.activity,
+              ),
+              const SizedBox(height: 10),
               Text(
                 'Welcome, $name',
                 style: GoogleFonts.poppins(
-                  fontSize: 20,
+                  fontSize: 20.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                '$hospitalName • Live emergency triage, family desk & recovery follow-ups',
+                '$hospitalName • Live emergency triage queue, CareLoop task SLAs, and family care notifications.',
                 style: GoogleFonts.manrope(
                   fontSize: 13.5,
                   color: AppColors.textSecondary,
@@ -262,13 +340,13 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                 onPressed: () =>
                     Navigator.of(context).pushNamed(AppRoutes.erDashboard),
                 icon: const Icon(LucideIcons.heartPulse, size: 16),
-                label: const Text('Open ER Queue'),
+                label: const Text('Open ER Desk'),
               ),
               OutlinedButton.icon(
                 onPressed: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.familyCareDesk),
-                icon: const Icon(LucideIcons.users, size: 16),
-                label: const Text('Family Desk'),
+                    Navigator.of(context).pushNamed(AppRoutes.careloopOps),
+                icon: const Icon(LucideIcons.gitBranch, size: 16),
+                label: const Text('CareLoop Ops'),
               ),
             ],
           );
@@ -295,6 +373,10 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
     final waiting = (_erStats['totalWaiting'] ?? 0).toString();
     final alerts = (_erStats['pendingAlerts'] as num?)?.toInt() ?? 0;
     final critical = (_erStats['critical'] ?? 0).toString();
+    final openTasksCount = _careTasks
+        .where((t) =>
+            t['status'] != 'completed' && t['status'] != 'cancelled')
+        .length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -306,7 +388,7 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
             crossAxisCount: cols,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 126,
+            mainAxisExtent: 112,
           ),
           children: [
             ConsultStatCard(
@@ -319,32 +401,33 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                   Navigator.of(context).pushNamed(AppRoutes.erDashboard),
             ),
             ConsultStatCard(
-              label: 'Pending ER Alerts',
+              label: 'Pending Alerts',
               value: '$alerts',
               helper: alerts > 0 ? 'Requires nurse review' : 'All alerts clear',
               icon: LucideIcons.triangleAlert,
               accentColor:
-                  alerts > 0 ? AppColors.statusDanger : AppColors.accentTeal,
+                  alerts > 0 ? AppColors.statusDanger : AppColors.statusSuccess,
               onTap: () =>
                   Navigator.of(context).pushNamed(AppRoutes.erDashboard),
             ),
             ConsultStatCard(
-              label: 'Family Unread',
-              value: '$_familyUnread',
-              helper: 'Family-to-nurse desk',
-              icon: LucideIcons.messageSquare,
+              label: 'Open Care Tasks',
+              value: '$openTasksCount',
+              helper: 'Assigned CareLoop queue',
+              icon: LucideIcons.listChecks,
               accentColor: AppColors.statusWarning,
               onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.familyCareDesk),
+                  Navigator.of(context).pushNamed(AppRoutes.careloopOps),
             ),
             ConsultStatCard(
-              label: 'Post-Discharge',
-              value: '$_dischargeEscalations',
-              helper: 'Flagged escalations',
-              icon: LucideIcons.clipboardCheck,
-              accentColor: AppColors.accentSky,
+              label: 'Family & Discharge',
+              value: '${_familyUnread + _dischargeEscalations}',
+              helper:
+                  '$_familyUnread unread • $_dischargeEscalations escalations',
+              icon: LucideIcons.users,
+              accentColor: AppColors.statusInfo,
               onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.postDischarge),
+                  Navigator.of(context).pushNamed(AppRoutes.familyCareDesk),
             ),
           ],
         );
@@ -352,140 +435,330 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
     );
   }
 
-  Widget _buildLiveMonitoringPreview() {
+  Widget _buildWaitingQueueTable() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConsultSectionHeader(
-          title: 'Active ER Monitoring Queue',
-          actionLabel: 'Open Full ER Desk',
+          title: 'ER Patient Waiting Queue (${_erPatients.length})',
+          actionLabel: 'Full ER Desk',
           onAction: () =>
               Navigator.of(context).pushNamed(AppRoutes.erDashboard),
         ),
         const SizedBox(height: 10),
-        if (_erPatients.isEmpty)
-          ConsultEmptyState(
-            icon: LucideIcons.heartPulse,
-            title: 'No patients waiting in ER',
-            message:
-                'Walk-in QR check-ins and triaged patients will appear here automatically.',
-            actionLabel: 'Open ER Dashboard',
-            onAction: () =>
-                Navigator.of(context).pushNamed(AppRoutes.erDashboard),
-          )
-        else
-          ..._erPatients.take(5).map((p) {
-            final sev = (p['severity'] ?? 'low').toString();
-            final name = (p['patient_name'] ?? 'Guest Patient').toString();
-            final code = (p['checkInCode'] ?? '').toString();
-            final pos = p['queue_position'];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: ConsultCard(
-                onTap: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.erDashboard),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor:
-                          AppColors.brandPrimary.withValues(alpha: 0.2),
-                      child: Text(
-                        pos != null ? '#$pos' : 'ER',
-                        style: GoogleFonts.poppins(
-                          color: AppColors.accentTeal,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+        ConsultDataTable<Map<String, dynamic>>(
+          rows: _erPatients.take(8).toList(),
+          emptyIcon: LucideIcons.heartPulse,
+          emptyTitle: 'No patients waiting in ER',
+          emptyMessage:
+              'Walk-in QR check-ins and triaged patients will appear here automatically.',
+          onRowTap: (_) =>
+              Navigator.of(context).pushNamed(AppRoutes.erDashboard),
+          columns: [
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Pos',
+              flex: 1,
+              cellBuilder: (_, p) {
+                final pos = p['queue_position'];
+                return Text(
+                  pos != null ? '#$pos' : 'ER',
+                  style: GoogleFonts.poppins(
+                    color: AppColors.brandPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                );
+              },
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Patient',
+              flex: 3,
+              cellBuilder: (_, p) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (p['patient_name'] ?? 'Guest Patient').toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: GoogleFonts.poppins(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            'Code: $code • Score: ${p['priority_score'] ?? 0}',
-                            style: GoogleFonts.manrope(
-                              color: AppColors.textSecondary,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
+                  ),
+                  Text(
+                    'Code: ${p['checkInCode'] ?? '—'}',
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textMuted,
+                      fontSize: 11.5,
                     ),
-                    ConsultStatusBadge.fromStatus(sev),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Priority Score',
+              flex: 2,
+              cellBuilder: (_, p) => Text(
+                '${p['priority_score'] ?? 0}',
+                style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Severity',
+              flex: 2,
+              cellBuilder: (_, p) => ConsultStatusBadge.fromStatus(
+                (p['severity'] ?? 'low').toString(),
+              ),
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Action',
+              flex: 2,
+              alignment: Alignment.centerRight,
+              cellBuilder: (_, __) => TextButton(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.erDashboard),
+                child: const Text('Triage →'),
+              ),
+            ),
+          ],
+          mobileRowBuilder: (_, p) {
+            final sev = (p['severity'] ?? 'low').toString();
+            final pos = p['queue_position'];
+            return Row(
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: AppColors.navBackground,
+                  child: Text(
+                    pos != null ? '#$pos' : 'ER',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (p['patient_name'] ?? 'Guest Patient').toString(),
+                        style: GoogleFonts.poppins(
+                          color: AppColors.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'Code: ${p['checkInCode'] ?? '—'} • Score: ${p['priority_score'] ?? 0}',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ConsultStatusBadge.fromStatus(sev),
+              ],
             );
-          }),
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildAlertsAndQuickActions() {
+  Widget _buildCareTasksTable() {
+    final openTasks = _careTasks
+        .where((t) =>
+            t['status'] != 'completed' && t['status'] != 'cancelled')
+        .take(6)
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConsultSectionHeader(
-          title: 'Escalation Alerts',
-          actionLabel: 'Review',
+          title: 'Assigned CareLoop Tasks (${openTasks.length})',
+          actionLabel: 'All Tasks',
+          onAction: () =>
+              Navigator.of(context).pushNamed(AppRoutes.careloopOps),
+        ),
+        const SizedBox(height: 10),
+        ConsultDataTable<Map<String, dynamic>>(
+          rows: openTasks,
+          emptyIcon: LucideIcons.circleCheck,
+          emptyTitle: 'No open CareLoop tasks',
+          emptyMessage:
+              'Workflow-triggered nursing tasks and SLA check-ins appear here.',
+          columns: [
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Task',
+              flex: 4,
+              cellBuilder: (_, t) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (t['title'] ?? 'Care Task').toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    (t['rule_code'] ?? t['department'] ?? 'CareLoop')
+                        .toString(),
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Priority',
+              flex: 2,
+              cellBuilder: (_, t) => ConsultStatusBadge.fromStatus(
+                (t['priority'] ?? 'medium').toString(),
+              ),
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Status',
+              flex: 2,
+              cellBuilder: (_, t) => ConsultStatusBadge.fromStatus(
+                (t['status'] ?? 'pending').toString(),
+              ),
+            ),
+            ConsultTableColumn<Map<String, dynamic>>(
+              label: 'Action',
+              flex: 2,
+              alignment: Alignment.centerRight,
+              cellBuilder: (_, t) {
+                final id = (t['_id'] ?? '').toString();
+                final status = (t['status'] ?? '').toString();
+                if (status == 'pending' && id.isNotEmpty) {
+                  return ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                    onPressed: () => _acknowledgeTask(id),
+                    child: const Text('Ack', style: TextStyle(fontSize: 12)),
+                  );
+                }
+                return TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.careloopOps),
+                  child: const Text('Open →'),
+                );
+              },
+            ),
+          ],
+          mobileRowBuilder: (_, t) {
+            final id = (t['_id'] ?? '').toString();
+            final status = (t['status'] ?? 'pending').toString();
+            return Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (t['title'] ?? 'Care Task').toString(),
+                        style: GoogleFonts.poppins(
+                          color: AppColors.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          ConsultStatusBadge.fromStatus(
+                            (t['priority'] ?? 'medium').toString(),
+                          ),
+                          ConsultStatusBadge.fromStatus(status),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (status == 'pending' && id.isNotEmpty)
+                  ElevatedButton(
+                    onPressed: () => _acknowledgeTask(id),
+                    child: const Text('Ack'),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAlertsAndQuickOperations() {
+    final activeCareAlerts = _careAlerts
+        .where((a) => (a['review_status'] ?? '') != 'resolved')
+        .toList();
+    final combinedAlerts = _erAlerts.isNotEmpty ? _erAlerts : activeCareAlerts;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConsultSectionHeader(
+          title: 'Active & Escalation Alerts',
+          actionLabel: 'ER Desk',
           onAction: () =>
               Navigator.of(context).pushNamed(AppRoutes.erDashboard),
         ),
         const SizedBox(height: 10),
-        if (_erAlerts.isEmpty)
-          const ConsultCard(
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.circleCheck,
-                  size: 18,
-                  color: AppColors.accentTeal,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'No pending ER review alerts.',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
+        if (combinedAlerts.isEmpty)
+          const ConsultInlineAlert(
+            message: 'No pending ER or SLA alerts right now.',
+            severity: ConsultAlertSeverity.success,
           )
         else
-          ..._erAlerts.take(3).map((a) {
-            final msg = (a['message'] ?? a['alert_type'] ?? 'Alert').toString();
+          ...combinedAlerts.take(4).map((a) {
+            final msg =
+                (a['message'] ?? a['alert_type'] ?? 'Alert').toString();
             final sev = (a['severity'] ?? 'high').toString();
+            final id = (a['_id'] ?? '').toString();
+            final acked = a['acknowledged'] == true;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: ConsultCard(
-                borderColor: AppColors.statusDanger.withValues(alpha: 0.5),
-                onTap: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.erDashboard),
-                child: Row(
+                borderColor: AppColors.statusDanger.withValues(alpha: 0.35),
+                padding: const EdgeInsets.all(14),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      LucideIcons.triangleAlert,
-                      size: 18,
-                      color: AppColors.statusDanger,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          LucideIcons.triangleAlert,
+                          size: 17,
+                          color: AppColors.statusDanger,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
                             msg,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -495,10 +768,26 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          ConsultStatusBadge.fromStatus(sev),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        ConsultStatusBadge.fromStatus(sev),
+                        if (!acked && id.isNotEmpty)
+                          TextButton(
+                            onPressed: () => _acknowledgeAlert(id),
+                            child: const Text('Acknowledge'),
+                          )
+                        else
+                          TextButton(
+                            onPressed: () => Navigator.of(context)
+                                .pushNamed(AppRoutes.erDashboard),
+                            child: const Text('Review →'),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -506,21 +795,37 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
             );
           }),
         const SizedBox(height: 18),
-        const ConsultSectionHeader(title: 'Quick Operations'),
+        const ConsultSectionHeader(title: 'Clinical Nursing Desks'),
         const SizedBox(height: 10),
         _quickActionTile(
-          icon: LucideIcons.activity,
-          title: 'Patient Health Records',
-          subtitle: 'Timeline, lab comparison & medical history',
+          icon: LucideIcons.users,
+          title: 'Family Care Desk',
+          subtitle: '$_familyUnread unread family message(s)',
           onTap: () =>
-              Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+              Navigator.of(context).pushNamed(AppRoutes.familyCareDesk),
         ),
         const SizedBox(height: 8),
         _quickActionTile(
           icon: LucideIcons.clipboardCheck,
           title: 'Post-Discharge Monitor',
-          subtitle: 'Check-ins, medication adherence & escalations',
+          subtitle: '$_dischargeEscalations flagged recovery alert(s)',
           onTap: () => Navigator.of(context).pushNamed(AppRoutes.postDischarge),
+        ),
+        const SizedBox(height: 8),
+        _quickActionTile(
+          icon: LucideIcons.activity,
+          title: 'Patient Health Records',
+          subtitle: 'Timeline, lab comparison & observations',
+          onTap: () =>
+              Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+        ),
+        const SizedBox(height: 8),
+        _quickActionTile(
+          icon: LucideIcons.arrowLeftRight,
+          title: 'AI Clinical Handoff',
+          subtitle: 'Prepare & acknowledge shift handovers',
+          onTap: () =>
+              Navigator.of(context).pushNamed(AppRoutes.clinicalHandoff),
         ),
       ],
     );
@@ -533,17 +838,17 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
     required VoidCallback onTap,
   }) {
     return ConsultCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(13),
       onTap: onTap,
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: AppColors.brandPrimary.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.accentTeal.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             ),
-            child: Icon(icon, size: 18, color: AppColors.accentTeal),
+            child: Icon(icon, size: 17, color: AppColors.brandPrimary),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -16,84 +16,366 @@ class StartPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: ConsultCard(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        'assets/images/logo.png',
-                        height: 84,
-                        width: 84,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          height: 84,
-                          width: 84,
-                          color: AppColors.brandPrimary,
-                          child: const Icon(
-                            LucideIcons.stethoscope,
-                            size: 38,
-                            color: Colors.white,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 860;
+            return Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(wide ? 32 : 20),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 980 : 460),
+                  child: wide
+                      ? IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 6, child: _buildCommandHero()),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                flex: 5,
+                                child: _buildAccessCard(context),
+                              ),
+                            ],
                           ),
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildCompactHeader(),
+                            const SizedBox(height: 16),
+                            _buildAccessCard(context),
+                          ],
+                        ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactHeader() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.navBackground,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/images/logo.png',
+              height: 46,
+              width: 46,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                height: 46,
+                width: 46,
+                color: AppColors.accentTeal,
+                child: const Icon(
+                  LucideIcons.activity,
+                  size: 24,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ConsultOne AI',
+                  style: GoogleFonts.poppins(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  'Clinical Operations Command Center',
+                  style: GoogleFonts.manrope(
+                    fontSize: 12.5,
+                    color: const Color(0xFF5EEAD4),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommandHero() {
+    return Container(
+      padding: const EdgeInsets.all(30),
+      decoration: BoxDecoration(
+        color: AppColors.navBackground,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        border: Border.all(color: AppColors.navBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      height: 44,
+                      width: 44,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        height: 44,
+                        width: 44,
+                        color: AppColors.accentTeal,
+                        child: const Icon(
+                          LucideIcons.activity,
+                          size: 22,
+                          color: Colors.white,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ConsultOne AI',
+                        style: GoogleFonts.poppins(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        'CLINICAL OPERATIONS COMMAND CENTER',
+                        style: GoogleFonts.manrope(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.9,
+                          color: const Color(0xFF5EEAD4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 26),
+              Text(
+                'Coordinated Care From Arrival to Recovery',
+                style: GoogleFonts.poppins(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                  color: Colors.white,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'One shared clinical workspace uniting Patient care journeys, Nurse ER triage, Doctor handoffs, and Hospital Operations telemetry.',
+                style: GoogleFonts.manrope(
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: const Color(0xFFCBD5E1),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _heroFeatureRow(
+                LucideIcons.gitBranch,
+                'CareLoop Orchestration',
+                'Rule-driven nurse tasks, SLA deadlines, and automated escalations.',
+              ),
+              const SizedBox(height: 12),
+              _heroFeatureRow(
+                LucideIcons.shieldCheck,
+                'Consent-Governed Timeline',
+                'Role-isolated access across records, ER check-ins, and AI briefs.',
+              ),
+              const SizedBox(height: 12),
+              _heroFeatureRow(
+                LucideIcons.heartPulse,
+                '4 Role Workspaces',
+                'Dedicated clinical tools for Patients, Nurses, Doctors, and Admins.',
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.navSurface,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: AppColors.navBorder),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  LucideIcons.lock,
+                  size: 14,
+                  color: Color(0xFF5EEAD4),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Protected clinical portal with full audit logging',
+                    style: GoogleFonts.manrope(
+                      fontSize: 11.5,
+                      color: const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroFeatureRow(IconData icon, String title, String subtitle) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: AppColors.navSurface,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            border: Border.all(color: AppColors.navBorder),
+          ),
+          child: Icon(icon, size: 15, color: const Color(0xFF5EEAD4)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: GoogleFonts.manrope(
+                  fontSize: 12,
+                  color: AppColors.navTextMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAccessCard(BuildContext context) {
+    return ConsultCard(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: AppColors.accentTeal.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+                child: const Icon(
+                  LucideIcons.stethoscope,
+                  size: 20,
+                  color: AppColors.brandPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      'ConsultOne AI',
+                      'Welcome to ConsultOne',
                       style: GoogleFonts.poppins(
-                        fontSize: 26,
+                        fontSize: 19,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 6),
                     Text(
-                      'Clinical consultations, ER monitoring, health intelligence & family care',
-                      textAlign: TextAlign.center,
+                      'Access your clinical workspace or register a new account',
                       style: GoogleFonts.manrope(
-                        fontSize: 13.5,
+                        fontSize: 12.5,
                         color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(LucideIcons.logIn, size: 18),
-                        label: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
-                          child: Text('Sign In'),
-                        ),
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed(AppRoutes.login),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        icon: const Icon(LucideIcons.userPlus, size: 18),
-                        label: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
-                          child: Text('Create Account'),
-                        ),
-                        onPressed: () => _showRolePicker(context),
                       ),
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            icon: const Icon(LucideIcons.logIn, size: 17),
+            label: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 3),
+              child: Text('Sign In'),
+            ),
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            icon: const Icon(LucideIcons.userPlus, size: 17),
+            label: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 3),
+              child: Text('Create Account'),
+            ),
+            onPressed: () => _showRolePicker(context),
+          ),
+          const SizedBox(height: 22),
+          const Divider(color: AppColors.borderSubtle),
+          const SizedBox(height: 14),
+          Text(
+            'SUPPORTED PORTALS',
+            style: GoogleFonts.manrope(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
+              color: AppColors.textMuted,
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              ConsultStatusBadge(label: 'Patient', color: AppColors.brandPrimary),
+              ConsultStatusBadge(label: 'Nurse', color: AppColors.statusInfo),
+              ConsultStatusBadge(label: 'Doctor', color: AppColors.brandNavy),
+              ConsultStatusBadge(label: 'Admin', color: AppColors.statusWarning),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -103,7 +385,7 @@ class StartPage extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.bgSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
@@ -189,10 +471,10 @@ class StartPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.brandPrimary.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.accentTeal.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             ),
-            child: Icon(icon, size: 20, color: AppColors.accentTeal),
+            child: Icon(icon, size: 20, color: AppColors.brandPrimary),
           ),
           const SizedBox(width: 14),
           Expanded(

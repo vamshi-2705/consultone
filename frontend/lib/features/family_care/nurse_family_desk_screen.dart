@@ -16,10 +16,8 @@ class NurseFamilyDeskScreen extends StatefulWidget {
 class _NurseFamilyDeskScreenState extends State<NurseFamilyDeskScreen> {
   static const Color kPrimary = AppColors.brandPrimary;
   static const Color kBg = AppColors.bgPrimary;
-  static const Color kSurface = AppColors.bgSurface;
-  static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
-  static const Color kTeal = Color(0xFF00D4AA);
-  static const Color kRed = Color(0xFFFF4C6A);
+  static const Color kTeal = AppColors.brandPrimary;
+  static const Color kRed = AppColors.statusDanger;
 
   final FamilyCareApiService _api = FamilyCareApiService();
   bool _loading = true;
@@ -163,7 +161,7 @@ class _NurseFamilyDeskScreenState extends State<NurseFamilyDeskScreen> {
                                                           ?.toString() ??
                                                       'Patient',
                                                   style: GoogleFonts.poppins(
-                                                    color: Colors.white,
+                                                    color: AppColors.textPrimary,
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
@@ -173,7 +171,8 @@ class _NurseFamilyDeskScreenState extends State<NurseFamilyDeskScreen> {
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: GoogleFonts.manrope(
-                                                    color: Colors.white70,
+                                                    color:
+                                                        AppColors.textSecondary,
                                                     fontSize: 12,
                                                   ),
                                                 ),
@@ -237,10 +236,10 @@ class _NurseThreadChatScreen extends StatefulWidget {
 }
 
 class _NurseThreadChatScreenState extends State<_NurseThreadChatScreen> {
-  static const Color kPrimary = Color(0xFF1D1F8C);
-  static const Color kBg = Color(0xFF0F0024);
-  static const Color kSurface = Color(0xFF1A0F32);
-  static const Color kTeal = Color(0xFF00D4AA);
+  static const Color kPrimary = AppColors.navBackground;
+  static const Color kBg = AppColors.bgPrimary;
+  static const Color kSurface = AppColors.bgSurface;
+  static const Color kTeal = AppColors.brandPrimary;
 
   final FamilyCareApiService _api = FamilyCareApiService();
   final TextEditingController _msgCtrl = TextEditingController();
@@ -284,13 +283,12 @@ class _NurseThreadChatScreenState extends State<_NurseThreadChatScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: kSurface,
         title: const Text('Send Status Notification',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: AppColors.textPrimary)),
         content: TextField(
           controller: ctrl,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
           decoration: const InputDecoration(
             hintText: 'e.g. Vitals stable, awaiting lab results',
-            hintStyle: TextStyle(color: Colors.white38),
           ),
         ),
         actions: [
@@ -328,11 +326,14 @@ class _NurseThreadChatScreenState extends State<_NurseThreadChatScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: kBg,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: kSurface,
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
         title: Text(
           'Family: ${widget.patientName}',
-          style: GoogleFonts.poppins(color: Colors.white, fontSize: 16),
+          style: GoogleFonts.poppins(
+              color: AppColors.textPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.w600),
         ),
         actions: [
           IconButton(
@@ -365,14 +366,19 @@ class _NurseThreadChatScreenState extends State<_NurseThreadChatScreen> {
                           decoration: BoxDecoration(
                             color: isStaff ? kPrimary : kSurface,
                             borderRadius: BorderRadius.circular(14),
+                            border: isStaff
+                                ? null
+                                : Border.all(color: AppColors.borderSubtle),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 m['sender_name']?.toString() ?? '',
-                                style: const TextStyle(
-                                  color: kTeal,
+                                style: TextStyle(
+                                  color: isStaff
+                                      ? const Color(0xFF5EEAD4)
+                                      : kTeal,
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -380,7 +386,11 @@ class _NurseThreadChatScreenState extends State<_NurseThreadChatScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 m['message']?.toString() ?? '',
-                                style: const TextStyle(color: Colors.white),
+                                style: TextStyle(
+                                  color: isStaff
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
+                                ),
                               ),
                             ],
                           ),
@@ -392,16 +402,18 @@ class _NurseThreadChatScreenState extends State<_NurseThreadChatScreen> {
           SafeArea(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: kSurface,
+              decoration: const BoxDecoration(
+                color: kSurface,
+                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _msgCtrl,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: AppColors.textPrimary),
                       decoration: const InputDecoration(
                         hintText: 'Reply to family...',
-                        hintStyle: TextStyle(color: Colors.white38),
                         border: InputBorder.none,
                       ),
                       onSubmitted: (_) => _send(),

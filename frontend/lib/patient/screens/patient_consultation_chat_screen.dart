@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/app_route_observer.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -45,12 +46,12 @@ class _PatientConsultationChatScreenState
     extends ConsumerState<PatientConsultationChatScreen>
     with RouteAware, WidgetsBindingObserver {
   // ── Colours
-  static const Color primaryColor = Color(0xFF1D1F8C);
-  static const Color darkBg = Color(0xFF0F0024);
-  static const Color surface = Color(0xFF1A0F32);
-  static const Color kEmergency = Color(0xFFFF4C6A);
-  static const Color kNormal = Color(0xFF00D4AA);
-  static const Color kAccentBright = Color(0xFF3D40CC);
+  static const Color primaryColor = AppColors.brandPrimary;
+  static const Color darkBg = AppColors.bgPrimary;
+  static const Color surface = AppColors.bgSurface;
+  static const Color kEmergency = AppColors.statusDanger;
+  static const Color kNormal = AppColors.statusSuccess;
+  static const Color kAccentBright = AppColors.brandPrimary;
 
   final ApiService _api = ApiService();
 
@@ -210,12 +211,15 @@ class _PatientConsultationChatScreenState
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A0F32),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: AppColors.bgSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.borderSubtle),
+        ),
         title: Text(
           'Call Doctor',
           style: GoogleFonts.poppins(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w600,
             fontSize: 18,
           ),
@@ -226,7 +230,7 @@ class _PatientConsultationChatScreenState
             Text(
               'Your call will be connected via a masked number for privacy.',
               style: GoogleFonts.manrope(
-                color: Colors.white70,
+                color: AppColors.textSecondary,
                 fontSize: 14,
               ),
               textAlign: TextAlign.center,
@@ -235,16 +239,16 @@ class _PatientConsultationChatScreenState
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF080826),
+                color: AppColors.bgPrimary,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF1D1F8C).withOpacity(0.5)),
+                border: Border.all(color: AppColors.brandPrimary.withOpacity(0.3)),
               ),
               child: Column(
                 children: [
                   Text(
                     'Doctor\'s Masked Number',
                     style: GoogleFonts.manrope(
-                      color: Colors.white54,
+                      color: AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -252,7 +256,7 @@ class _PatientConsultationChatScreenState
                   Text(
                     maskedNumber,
                     style: GoogleFonts.poppins(
-                      color: const Color(0xFF1D1F8C),
+                      color: AppColors.brandPrimary,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 2,
@@ -269,7 +273,7 @@ class _PatientConsultationChatScreenState
             child: Text(
               'Cancel',
               style: GoogleFonts.poppins(
-                color: Colors.white70,
+                color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -294,7 +298,7 @@ class _PatientConsultationChatScreenState
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF4C6A),
+              backgroundColor: AppColors.statusDanger,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -357,25 +361,28 @@ class _PatientConsultationChatScreenState
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            backgroundColor: const Color(0xFF1A0F32),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            backgroundColor: AppColors.bgSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.borderSubtle),
+            ),
             title: Text(
               'Video Call Error',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
             content: Text(
               errorMsg,
-              style: GoogleFonts.manrope(color: Colors.white70),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(
                   'OK',
-                  style: GoogleFonts.poppins(color: const Color(0xFF1D1F8C)),
+                  style: GoogleFonts.poppins(color: AppColors.brandPrimary),
                 ),
               ),
               ElevatedButton(
@@ -384,7 +391,8 @@ class _PatientConsultationChatScreenState
                   _handleVideoCall(); // Retry
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1D1F8C),
+                  backgroundColor: AppColors.brandPrimary,
+                  foregroundColor: Colors.white,
                 ),
                 child: Text(
                   'Retry',
@@ -417,7 +425,7 @@ class _PatientConsultationChatScreenState
       appBar: _buildAppBar(),
       body: _loading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF1D1F8C)))
+              child: CircularProgressIndicator(color: AppColors.brandPrimary))
           : widget.isDoctor
               ? _buildDoctorView()
               : _buildPatientView(),
@@ -425,9 +433,15 @@ class _PatientConsultationChatScreenState
   }
 
   AppBar _buildAppBar() => AppBar(
-        backgroundColor: primaryColor,
+        backgroundColor: AppColors.bgSurface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -437,7 +451,7 @@ class _PatientConsultationChatScreenState
                   ? 'Emergency Consultation'
                   : 'Consultation Submitted'),
           style: GoogleFonts.poppins(
-              fontWeight: FontWeight.w600, color: Colors.white),
+              fontWeight: FontWeight.w600, color: AppColors.textPrimary),
         ),
         actions: [
           PopupMenuButton<String>(
@@ -458,7 +472,7 @@ class _PatientConsultationChatScreenState
                 ),
               ),
             ],
-            icon: const Icon(Icons.more_vert, color: Colors.white),
+            icon: const Icon(Icons.more_vert, color: AppColors.textPrimary),
           ),
         ],
       );
@@ -551,8 +565,10 @@ class _PatientConsultationChatScreenState
               Center(
                 child: Text(
                   'Call connects via a masked number. Video opens in your browser.',
-                  style:
-                      GoogleFonts.manrope(color: Colors.white38, fontSize: 11),
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -579,7 +595,14 @@ class _PatientConsultationChatScreenState
         decoration: BoxDecoration(
           color: surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: AppColors.borderSubtle),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x090F1E36),
+              blurRadius: 10,
+              offset: Offset(0, 2),
+            ),
+          ],
         ),
         child: Row(children: [
           CircleAvatar(
@@ -599,12 +622,12 @@ class _PatientConsultationChatScreenState
               children: [
                 Text(widget.doctorName,
                     style: GoogleFonts.poppins(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 16)),
                 Text(widget.doctorSpeciality,
-                    style:
-                        GoogleFonts.manrope(color: Colors.white70, fontSize: 13)),
+                    style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary, fontSize: 13)),
               ],
             ),
           ),
@@ -615,7 +638,7 @@ class _PatientConsultationChatScreenState
   Widget _typeBadge(bool emergency) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: (emergency ? kEmergency : kNormal).withOpacity(0.2),
+          color: (emergency ? kEmergency : kNormal).withOpacity(0.12),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: emergency ? kEmergency : kNormal),
         ),
@@ -630,7 +653,7 @@ class _PatientConsultationChatScreenState
       );
 
   Widget _statusBanner(bool responded) {
-    final color = responded ? kNormal : const Color(0xFFFFA726);
+    final color = responded ? kNormal : AppColors.statusWarning;
     final icon =
         responded ? Icons.check_circle : Icons.hourglass_top_rounded;
     final title =
@@ -651,9 +674,16 @@ class _PatientConsultationChatScreenState
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
+          color: AppColors.bgSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.4)),
+          border: Border.all(color: color.withOpacity(0.45)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x090F1E36),
+              blurRadius: 10,
+              offset: Offset(0, 2),
+            ),
+          ],
         ),
         child: Row(children: [
           Icon(icon, color: color, size: 40),
@@ -664,13 +694,13 @@ class _PatientConsultationChatScreenState
               children: [
                 Text(title,
                     style: GoogleFonts.poppins(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 15)),
                 const SizedBox(height: 4),
                 Text(sub,
-                    style:
-                        GoogleFonts.manrope(color: Colors.white70, fontSize: 13)),
+                    style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary, fontSize: 13)),
               ],
             ),
           ),
@@ -713,7 +743,7 @@ class _PatientConsultationChatScreenState
             style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600, fontSize: 14)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF7B2FBE),
+          backgroundColor: AppColors.brandNavy,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 14),
           shape:
@@ -752,11 +782,11 @@ class _PatientConsultationChatScreenState
                 style: GoogleFonts.poppins(
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white)),
+                    color: AppColors.textPrimary)),
             const SizedBox(height: 4),
             Text('Review the patient form and send your response.',
-                style:
-                    GoogleFonts.manrope(fontSize: 13, color: Colors.white54)),
+                style: GoogleFonts.manrope(
+                    fontSize: 13, color: AppColors.textSecondary)),
             const SizedBox(height: 24),
 
             // ── Patient form card (expandable)
@@ -766,15 +796,14 @@ class _PatientConsultationChatScreenState
                 duration: const Duration(milliseconds: 250),
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0C0B38),
+                  color: AppColors.bgSurface,
                   borderRadius: BorderRadius.circular(18),
-                  border:
-                      Border.all(color: const Color(0x331D1F8C), width: 1.1),
-                  boxShadow: [
+                  border: Border.all(color: AppColors.borderSubtle, width: 1.1),
+                  boxShadow: const [
                     BoxShadow(
-                      color: primaryColor.withOpacity(0.22),
-                      blurRadius: 22,
-                      offset: const Offset(0, 6),
+                      color: Color(0x090F1E36),
+                      blurRadius: 10,
+                      offset: Offset(0, 2),
                     ),
                   ],
                 ),
@@ -794,11 +823,11 @@ class _PatientConsultationChatScreenState
                         style: GoogleFonts.poppins(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white)),
+                            color: AppColors.textPrimary)),
                     const SizedBox(height: 4),
                     Text('Age $age  •  $gender',
                         style: GoogleFonts.manrope(
-                            fontSize: 13, color: Colors.white54)),
+                            fontSize: 13, color: AppColors.textSecondary)),
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -807,13 +836,13 @@ class _PatientConsultationChatScreenState
                           'Tap to ${_formExpanded ? "collapse" : "view form details"}',
                           style: GoogleFonts.manrope(
                               fontSize: 12,
-                              color: kAccentBright.withOpacity(0.8)),
+                              color: AppColors.brandPrimary),
                         ),
                         Icon(
                           _formExpanded
                               ? Icons.keyboard_arrow_up
                               : Icons.keyboard_arrow_down,
-                          color: Colors.white54,
+                          color: AppColors.textMuted,
                           size: 20,
                         ),
                       ],
@@ -821,7 +850,7 @@ class _PatientConsultationChatScreenState
 
                     // Expandable detail section
                     if (_formExpanded) ...[
-                      const Divider(color: Colors.white12, height: 24),
+                      const Divider(color: AppColors.borderSubtle, height: 24),
                       _infoRow(Icons.description_rounded, 'Problem', problem),
                       if (patientFileUrl != null &&
                           patientFileUrl.isNotEmpty) ...[
@@ -838,10 +867,10 @@ class _PatientConsultationChatScreenState
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: kAccentBright.withOpacity(0.1),
+                              color: AppColors.accentTealSoft,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                  color: kAccentBright.withOpacity(0.3)),
+                                  color: AppColors.brandPrimary.withOpacity(0.3)),
                             ),
                             child: Row(children: [
                               Icon(Icons.attach_file_rounded,
@@ -850,10 +879,11 @@ class _PatientConsultationChatScreenState
                               Expanded(
                                 child: Text('Patient document — tap to view',
                                     style: GoogleFonts.manrope(
-                                        fontSize: 12, color: Colors.white70)),
+                                        fontSize: 12,
+                                        color: AppColors.textPrimary)),
                               ),
                               const Icon(Icons.open_in_new,
-                                  size: 14, color: Colors.white38),
+                                  size: 14, color: AppColors.textMuted),
                             ]),
                           ),
                         ),
@@ -879,14 +909,14 @@ class _PatientConsultationChatScreenState
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C0B38),
+                color: AppColors.bgSurface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0x331D1F8C), width: 1.1),
-                boxShadow: [
+                border: Border.all(color: AppColors.borderSubtle, width: 1.1),
+                boxShadow: const [
                   BoxShadow(
-                    color: primaryColor.withOpacity(0.22),
-                    blurRadius: 22,
-                    offset: const Offset(0, 6),
+                    color: Color(0x090F1E36),
+                    blurRadius: 10,
+                    offset: Offset(0, 2),
                   ),
                 ],
               ),
@@ -953,7 +983,10 @@ class _PatientConsultationChatScreenState
             ),
             Text(
               text,
-              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12.5),
+              style: GoogleFonts.manrope(
+                color: AppColors.textSecondary,
+                fontSize: 12.5,
+              ),
             ),
           ],
         ),
@@ -966,6 +999,13 @@ class _PatientConsultationChatScreenState
         color: surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kNormal.withValues(alpha: 0.35)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x090F1E36),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -978,7 +1018,7 @@ class _PatientConsultationChatScreenState
                 child: Text(
                   'AI Consultation Summary',
                   style: GoogleFonts.poppins(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1006,7 +1046,10 @@ class _PatientConsultationChatScreenState
           ] else
             Text(
               'Tap Generate for a structured clinical summary & action plan from this consultation.',
-              style: GoogleFonts.manrope(color: Colors.white54, fontSize: 12),
+              style: GoogleFonts.manrope(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
             ),
         ],
       ),
@@ -1020,29 +1063,32 @@ class _PatientConsultationChatScreenState
               style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white)),
+                  color: AppColors.textPrimary)),
           const SizedBox(height: 6),
           Text(
               'Upload the prescription and write what the patient should do and avoid.',
-              style: GoogleFonts.manrope(fontSize: 12, color: Colors.white54)),
+              style: GoogleFonts.manrope(
+                  fontSize: 12, color: AppColors.textSecondary)),
           const SizedBox(height: 18),
 
           // Notes input
           Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF080826),
+              color: AppColors.bgPrimary,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0x331D1F8C)),
+              border: Border.all(color: AppColors.borderStrong),
             ),
             child: TextField(
               controller: _notesCtrl,
               maxLines: 5,
-              style: GoogleFonts.manrope(color: Colors.white, fontSize: 13),
+              style: GoogleFonts.manrope(
+                color: AppColors.textPrimary,
+                fontSize: 13,
+              ),
               decoration: InputDecoration(
                 hintText:
                     'Type your instructions (what to do / what not to do)...',
-                hintStyle:
-                    GoogleFonts.manrope(color: Colors.white.withOpacity(0.3)),
+                hintStyle: GoogleFonts.manrope(color: AppColors.textMuted),
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.all(14),
               ),
@@ -1054,7 +1100,7 @@ class _PatientConsultationChatScreenState
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              side: const BorderSide(color: Color(0x551D1F8C)),
+              side: const BorderSide(color: AppColors.borderStrong),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30)),
             ),
@@ -1064,7 +1110,10 @@ class _PatientConsultationChatScreenState
               _prescriptionFileName == null
                   ? 'Upload prescription'
                   : _prescriptionFileName!,
-              style: GoogleFonts.manrope(fontSize: 12, color: Colors.white),
+              style: GoogleFonts.manrope(
+                fontSize: 12,
+                color: AppColors.textPrimary,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1091,9 +1140,10 @@ class _PatientConsultationChatScreenState
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 backgroundColor: kAccentBright,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(30)),
-                elevation: 6,
+                elevation: 2,
               ),
               onPressed: _isSubmitting ? null : _submitDoctorResponse,
               icon: _isSubmitting
@@ -1120,12 +1170,13 @@ class _PatientConsultationChatScreenState
           const SizedBox(height: 12),
           Text('Response sent!',
               style: GoogleFonts.poppins(
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.w600,
                   fontSize: 16)),
           const SizedBox(height: 6),
           Text('You have already responded to this consultation.',
-              style: GoogleFonts.manrope(color: Colors.white54, fontSize: 13),
+              style: GoogleFonts.manrope(
+                  color: AppColors.textSecondary, fontSize: 13),
               textAlign: TextAlign.center),
         ],
       );
@@ -1144,14 +1195,14 @@ class _PatientConsultationChatScreenState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF0C0B38),
+        color: AppColors.bgSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: kNormal.withOpacity(0.3), width: 1.1),
-        boxShadow: [
+        border: Border.all(color: kNormal.withOpacity(0.35), width: 1.1),
+        boxShadow: const [
           BoxShadow(
-            color: kNormal.withOpacity(0.1),
-            blurRadius: 22,
-            offset: const Offset(0, 6),
+            color: Color(0x090F1E36),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -1173,7 +1224,7 @@ class _PatientConsultationChatScreenState
           if (hasNotes) ...[
             Text('Instructions',
                 style: GoogleFonts.poppins(
-                    color: Colors.white70,
+                    color: AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                     letterSpacing: 0.5)),
@@ -1182,14 +1233,14 @@ class _PatientConsultationChatScreenState
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.black26,
+                color: AppColors.bgPrimary,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: kNormal.withOpacity(0.2)),
+                border: Border.all(color: kNormal.withOpacity(0.25)),
               ),
               child: Text(
                 doctorNotes,
                 style: GoogleFonts.manrope(
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   fontSize: 14,
                   height: 1.6,
                 ),
@@ -1202,7 +1253,7 @@ class _PatientConsultationChatScreenState
             if (hasNotes) const SizedBox(height: 16),
             Text('Prescription',
                 style: GoogleFonts.poppins(
-                    color: Colors.white70,
+                    color: AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                     letterSpacing: 0.5)),
@@ -1217,7 +1268,7 @@ class _PatientConsultationChatScreenState
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: kNormal.withOpacity(0.1),
+                  color: AppColors.statusSuccessSoft,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: kNormal.withOpacity(0.4)),
                 ),
@@ -1230,16 +1281,17 @@ class _PatientConsultationChatScreenState
                       children: [
                         Text('View Prescription',
                             style: GoogleFonts.poppins(
-                                color: Colors.white,
+                                color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13)),
                         Text('Tap to open document',
                             style: GoogleFonts.manrope(
-                                color: Colors.white54, fontSize: 11)),
+                                color: AppColors.textSecondary, fontSize: 11)),
                       ],
                     ),
                   ),
-                  const Icon(Icons.open_in_new, color: Colors.white54, size: 18),
+                  const Icon(Icons.open_in_new,
+                      color: AppColors.textMuted, size: 18),
                 ]),
               ),
             ),
@@ -1253,22 +1305,23 @@ class _PatientConsultationChatScreenState
         padding:
             const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.06),
+          color: AppColors.bgSurfaceElevated,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0x331D1F8C)),
+          border: Border.all(color: AppColors.borderSubtle),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 12, color: kNormal),
           const SizedBox(width: 4),
           Text(label,
-              style: GoogleFonts.inter(fontSize: 11, color: Colors.white70)),
+              style: GoogleFonts.inter(
+                  fontSize: 11, color: AppColors.textSecondary)),
         ]),
       );
 
   Widget _infoRow(IconData icon, String label, String value) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 16, color: Colors.white38),
+          Icon(icon, size: 16, color: AppColors.textMuted),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1276,11 +1329,11 @@ class _PatientConsultationChatScreenState
                   style: GoogleFonts.oswald(
                       fontSize: 10,
                       letterSpacing: 1.5,
-                      color: Colors.white38)),
+                      color: AppColors.textMuted)),
               const SizedBox(height: 2),
               Text(value,
                   style: GoogleFonts.manrope(
-                      fontSize: 13, color: Colors.white)),
+                      fontSize: 13, color: AppColors.textPrimary)),
             ]),
           ),
         ]),

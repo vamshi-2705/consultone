@@ -12,6 +12,7 @@ import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/doctor/services/fcm_api.dart';
+import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:frontend/features/post_discharge/discharge_api_service.dart';
 import 'package:frontend/firebase_api.dart';
@@ -31,6 +32,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
     with RouteAware, WidgetsBindingObserver {
   final ApiService _api = ApiService();
   final ErApiService _erApi = ErApiService();
+  final CareLoopApiService _careLoopApi = CareLoopApiService();
   final DischargeApiService _dischargeApi = DischargeApiService();
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -41,6 +43,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
   List<Map<String, dynamic>> _allCases = [];
   Map<String, dynamic> _erStats = {};
   List<Map<String, dynamic>> _erAlerts = [];
+  List<Map<String, dynamic>> _handoffs = [];
   int _dischargeEscalations = 0;
   Timer? _pollTimer;
 
@@ -124,7 +127,12 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
         _api.get('/doctor/cases/emergency', token: token),
         _api.get('/doctor/profile', token: token).catchError((_) => {}),
         _erApi.getDashboard().catchError((_) => <String, dynamic>{}),
-        _dischargeApi.getStaffEscalations().catchError((_) => <String, dynamic>{}),
+        _dischargeApi
+            .getStaffEscalations()
+            .catchError((_) => <String, dynamic>{}),
+        _careLoopApi
+            .getHandoffs()
+            .catchError((_) => <Map<String, dynamic>>[]),
       ]);
 
       final normalRaw = results[0] is List ? results[0] as List<dynamic> : [];
@@ -135,9 +143,11 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
       ];
       merged.sort((a, b) {
         final aTime =
-            DateTime.tryParse(a['createdAt']?.toString() ?? '') ?? DateTime(2000);
+            DateTime.tryParse(a['createdAt']?.toString() ?? '') ??
+                DateTime(2000);
         final bTime =
-            DateTime.tryParse(b['createdAt']?.toString() ?? '') ?? DateTime(2000);
+            DateTime.tryParse(b['createdAt']?.toString() ?? '') ??
+                DateTime(2000);
         return bTime.compareTo(aTime);
       });
 
@@ -149,6 +159,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
               : profileMap;
       final erRes = results[3] as Map<String, dynamic>;
       final disRes = results[4] as Map<String, dynamic>;
+      final handoffs = results[5] as List<Map<String, dynamic>>;
       final escList = List<dynamic>.from(disRes['escalations'] ?? []);
       final pendingEsc = escList
           .where((e) =>
@@ -167,15 +178,51 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
         _erAlerts = (erRes['alerts'] as List<dynamic>? ?? [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
+        _handoffs = handoffs;
         _dischargeEscalations = pendingEsc;
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _casesError = e.toString().replaceFirst('Exception: ', ''));
+        setState(
+            () => _casesError = e.toString().replaceFirst('Exception: ', ''));
       }
     } finally {
       if (mounted) setState(() => _casesLoading = false);
     }
+  }
+
+  String _formattedDoctorHeading() {
+    final trimmed = _doctorName.trim();
+    if (RegExp(r'^dr\.?\s', caseSensitive: false).hasMatch(trimmed)) {
+      return 'Welcome back, $trimmed';
+    }
+    return 'Welcome back, Dr. $trimmed';
+  }
+
+  void _openConsultationChat(Map<String, dynamic> patient) {
+    final isEmergency =
+        (patient['type'] as String? ?? '').toLowerCase() == 'emergency';
+    final consultId = patient['_id'] as String? ?? '';
+    if (consultId.isEmpty) return;
+
+    final doctorName = (patient['doctor_id'] is Map)
+        ? (patient['doctor_id'] as Map)['name'] as String? ?? ''
+        : '';
+    final doctorSpec = (patient['doctor_id'] is Map)
+        ? (patient['doctor_id'] as Map)['speciality'] as String? ?? ''
+        : '';
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PatientConsultationChatScreen(
+          consultationId: consultId,
+          doctorName: doctorName,
+          doctorSpeciality: doctorSpec,
+          isEmergency: isEmergency,
+          isDoctor: true,
+        ),
+      ),
+    );
   }
 
   @override
@@ -187,14 +234,14 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
     return ConsultOneShell(
       activeRoute: AppRoutes.dashboard,
       role: 'doctor',
-      pageTitle: 'Doctor Dashboard',
+      pageTitle: 'Doctor Clinical Workspace',
       userName: _doctorName,
       unreadNotifications: emergencyCount + erAlertsCount,
       onNotificationTap: () =>
           Navigator.of(context).pushNamed(AppRoutes.erDashboard),
       headerActions: [
         IconButton(
-          tooltip: 'Refresh dashboard',
+          tooltip: 'Refresh workspace',
           icon: const Icon(
             LucideIcons.refreshCw,
             size: 18,
@@ -219,10 +266,23 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildWelcomeCard(),
-                const SizedBox(height: 20),
+                _buildWorkspaceHeader(),
+                if (emergencyCount > 0 || erAlertsCount > 0) ...[
+                  const SizedBox(height: 14),
+                  ConsultInlineAlert(
+                    title: 'Priority Clinical Attention Required',
+                    message:
+                        '$emergencyCount emergency consultation(s) and $erAlertsCount ER escalation alert(s) awaiting review.',
+                    severity: ConsultAlertSeverity.error,
+                    trailing: TextButton(
+                      onPressed: () => setState(() => _selectedTabIndex = 1),
+                      child: const Text('Filter Emergency'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
                 _buildStatsGrid(),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 960;
@@ -230,9 +290,9 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(flex: 3, child: _buildPendingCasesSection()),
+                          Expanded(flex: 7, child: _buildPendingCasesSection()),
                           const SizedBox(width: 20),
-                          Expanded(flex: 2, child: _buildRightColumn()),
+                          Expanded(flex: 4, child: _buildRightColumn()),
                         ],
                       );
                     }
@@ -255,26 +315,32 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
     );
   }
 
-  Widget _buildWelcomeCard() {
+  Widget _buildWorkspaceHeader() {
     return ConsultCard(
       padding: const EdgeInsets.all(20),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
+          final compact = constraints.maxWidth < 760;
           final greeting = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const ConsultStatusBadge(
+                label: 'CLINICAL REVIEW DESK',
+                color: AppColors.brandNavy,
+                icon: LucideIcons.stethoscope,
+              ),
+              const SizedBox(height: 10),
               Text(
-                'Welcome back, Dr. $_doctorName',
+                _formattedDoctorHeading(),
                 style: GoogleFonts.poppins(
-                  fontSize: 20,
+                  fontSize: 20.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'Review active patient consultations, clinical timelines, and emergency escalations.',
+                'Review active patient consultations, clinical timelines, shift handoffs, and emergency escalations.',
                 style: GoogleFonts.manrope(
                   fontSize: 13.5,
                   color: AppColors.textSecondary,
@@ -295,9 +361,9 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
               ),
               OutlinedButton.icon(
                 onPressed: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.erDashboard),
-                icon: const Icon(LucideIcons.heartPulse, size: 16),
-                label: const Text('ER Queue'),
+                    Navigator.of(context).pushNamed(AppRoutes.clinicalHandoff),
+                icon: const Icon(LucideIcons.arrowLeftRight, size: 16),
+                label: const Text('Handoffs'),
               ),
             ],
           );
@@ -325,6 +391,8 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
     final emergCount = _allCases.where((c) => c['type'] == 'emergency').length;
     final erWaiting = (_erStats['totalWaiting'] as num?)?.toInt() ?? 0;
     final erAlerts = (_erStats['pendingAlerts'] as num?)?.toInt() ?? 0;
+    final pendingHandoffs =
+        _handoffs.where((h) => h['status'] != 'acknowledged').length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -336,15 +404,15 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
             crossAxisCount: cols,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 126,
+            mainAxisExtent: 112,
           ),
           children: [
             ConsultStatCard(
-              label: 'Normal Pending',
+              label: 'Normal Consultations',
               value: '$normalCount',
               helper: 'Awaiting response',
               icon: LucideIcons.stethoscope,
-              accentColor: AppColors.accentTeal,
+              accentColor: AppColors.brandPrimary,
               onTap: () => setState(() => _selectedTabIndex = 2),
             ),
             ConsultStatCard(
@@ -354,26 +422,27 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
               icon: LucideIcons.triangleAlert,
               accentColor: emergCount > 0
                   ? AppColors.statusDanger
-                  : AppColors.textMuted,
+                  : AppColors.statusSuccess,
               onTap: () => setState(() => _selectedTabIndex = 1),
             ),
             ConsultStatCard(
-              label: 'ER Queue',
+              label: 'ER Escalations',
               value: '$erWaiting',
               helper: '$erAlerts pending ER alerts',
               icon: LucideIcons.heartPulse,
-              accentColor: AppColors.brandPrimary,
+              accentColor: AppColors.statusWarning,
               onTap: () =>
                   Navigator.of(context).pushNamed(AppRoutes.erDashboard),
             ),
             ConsultStatCard(
-              label: 'Post-Discharge',
-              value: '$_dischargeEscalations',
-              helper: 'Escalations to review',
+              label: 'Handoffs & Follow-Up',
+              value: '${pendingHandoffs + _dischargeEscalations}',
+              helper:
+                  '$pendingHandoffs handoffs • $_dischargeEscalations discharge',
               icon: LucideIcons.clipboardCheck,
-              accentColor: AppColors.accentSky,
+              accentColor: AppColors.statusInfo,
               onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.postDischarge),
+                  Navigator.of(context).pushNamed(AppRoutes.clinicalHandoff),
             ),
           ],
         );
@@ -401,143 +470,127 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConsultSectionHeader(
-          title: 'Pending Consultations',
-          actionLabel: 'Case History',
+          title: 'Active Consultation Queue (${filtered.length})',
+          actionLabel: 'Resolved History',
           onAction: () => Navigator.of(context).pushNamed(AppRoutes.history),
         ),
         const SizedBox(height: 10),
-        ConsultSearchBar(
-          controller: _searchCtrl,
-          hintText: 'Search patient name or symptoms...',
-          onChanged: (_) => setState(() {}),
-          onClear: () => setState(() => _searchCtrl.clear()),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.bgSurface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
-          child: Row(
+        ConsultCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
             children: [
-              _tabPill('All (${_allCases.length})', 0),
-              _tabPill(
-                'Emergency (${_allCases.where((c) => c['type'] == 'emergency').length})',
-                1,
+              ConsultSearchBar(
+                controller: _searchCtrl,
+                hintText: 'Search patient name or clinical concern...',
+                onChanged: (_) => setState(() {}),
+                onClear: () => setState(() => _searchCtrl.clear()),
               ),
-              _tabPill(
-                'Normal (${_allCases.where((c) => c['type'] == 'normal').length})',
-                2,
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.bgSurfaceElevated,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    _tabPill('All (${_allCases.length})', 0),
+                    _tabPill(
+                      'Emergency (${_allCases.where((c) => c['type'] == 'emergency').length})',
+                      1,
+                    ),
+                    _tabPill(
+                      'Normal (${_allCases.where((c) => c['type'] == 'normal').length})',
+                      2,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         if (_casesLoading)
           const ConsultSkeletonList(count: 3)
         else if (_casesError != null)
           ConsultErrorState(message: _casesError!, onRetry: _loadDashboard)
-        else if (filtered.isEmpty)
-          const ConsultEmptyState(
-            icon: LucideIcons.inbox,
-            title: 'No pending consultations',
-            message:
-                'New normal and emergency consultation requests will appear here.',
-          )
         else
-          ...filtered.map(_buildCaseCard),
-      ],
-    );
-  }
-
-  Widget _tabPill(String label, int index) {
-    final active = _selectedTabIndex == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _selectedTabIndex = index),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? AppColors.brandPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.manrope(
-                color: active ? Colors.white : AppColors.textSecondary,
-                fontSize: 12,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCaseCard(Map<String, dynamic> patient) {
-    final isEmergency =
-        (patient['type'] as String? ?? '').toLowerCase() == 'emergency';
-    final consultId = patient['_id'] as String? ?? '';
-    final patientName = patient['full_name'] as String? ?? 'Patient';
-    final problem = patient['Problem'] as String? ?? 'Consultation';
-    final doctorName = (patient['doctor_id'] is Map)
-        ? (patient['doctor_id'] as Map)['name'] as String? ?? ''
-        : '';
-    final doctorSpec = (patient['doctor_id'] is Map)
-        ? (patient['doctor_id'] as Map)['speciality'] as String? ?? ''
-        : '';
-    final dateStr = (patient['createdAt'] ?? '').toString().split('T').first;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: ConsultCard(
-        borderColor: isEmergency
-            ? AppColors.statusDanger.withValues(alpha: 0.45)
-            : AppColors.borderSubtle,
-        onTap: consultId.isEmpty
-            ? null
-            : () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PatientConsultationChatScreen(
-                      consultationId: consultId,
-                      doctorName: doctorName,
-                      doctorSpeciality: doctorSpec,
-                      isEmergency: isEmergency,
-                      isDoctor: true,
-                    ),
+          ConsultDataTable<Map<String, dynamic>>(
+            rows: filtered,
+            emptyIcon: LucideIcons.inbox,
+            emptyTitle: 'No pending consultations',
+            emptyMessage:
+                'New normal and emergency consultation requests will appear here.',
+            onRowTap: _openConsultationChat,
+            columns: [
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Patient',
+                flex: 3,
+                cellBuilder: (_, p) => Text(
+                  (p['full_name'] ?? 'Patient').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: (isEmergency
-                        ? AppColors.statusDanger
-                        : AppColors.accentTeal)
-                    .withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(
-                isEmergency
-                    ? LucideIcons.triangleAlert
-                    : LucideIcons.stethoscope,
-                size: 18,
-                color:
-                    isEmergency ? AppColors.statusDanger : AppColors.accentTeal,
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Clinical Concern',
+                flex: 4,
+                cellBuilder: (_, p) => Text(
+                  (p['Problem'] ?? 'Consultation').toString(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Priority',
+                flex: 2,
+                cellBuilder: (_, p) {
+                  final isEmerg =
+                      (p['type'] as String? ?? '').toLowerCase() ==
+                          'emergency';
+                  return ConsultStatusBadge.fromStatus(
+                    isEmerg ? 'emergency' : 'normal',
+                  );
+                },
+              ),
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Date',
+                flex: 2,
+                cellBuilder: (_, p) => Text(
+                  (p['createdAt'] ?? '').toString().split('T').first,
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Action',
+                flex: 2,
+                alignment: Alignment.centerRight,
+                cellBuilder: (_, p) => TextButton(
+                  onPressed: () => _openConsultationChat(p),
+                  child: const Text('Review →'),
+                ),
+              ),
+            ],
+            mobileRowBuilder: (_, p) {
+              final isEmerg =
+                  (p['type'] as String? ?? '').toLowerCase() == 'emergency';
+              final dateStr =
+                  (p['createdAt'] ?? '').toString().split('T').first;
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -545,22 +598,22 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                     children: [
                       Expanded(
                         child: Text(
-                          patientName,
+                          (p['full_name'] ?? 'Patient').toString(),
                           style: GoogleFonts.poppins(
                             color: AppColors.textPrimary,
-                            fontSize: 14.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                       ConsultStatusBadge.fromStatus(
-                        isEmergency ? 'emergency' : 'normal',
+                        isEmerg ? 'emergency' : 'normal',
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    problem,
+                    (p['Problem'] ?? 'Consultation').toString(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.manrope(
@@ -582,17 +635,45 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                       Text(
                         'Review Case →',
                         style: GoogleFonts.manrope(
-                          color: AppColors.accentTeal,
+                          color: AppColors.brandPrimary,
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                 ],
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _tabPill(String label, int index) {
+    final active = _selectedTabIndex == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _selectedTabIndex = index),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: active ? AppColors.navBackground : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                color: active ? Colors.white : AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -604,6 +685,80 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConsultSectionHeader(
+          title: 'Shift Handoffs (${_handoffs.length})',
+          actionLabel: 'Verify',
+          onAction: () =>
+              Navigator.of(context).pushNamed(AppRoutes.clinicalHandoff),
+        ),
+        const SizedBox(height: 10),
+        if (_handoffs.isEmpty)
+          ConsultCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () =>
+                Navigator.of(context).pushNamed(AppRoutes.clinicalHandoff),
+            child: Row(
+              children: [
+                const Icon(
+                  LucideIcons.arrowLeftRight,
+                  size: 17,
+                  color: AppColors.brandPrimary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No shift handoffs generated yet. Tap to prepare or verify.',
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ..._handoffs.take(3).map((h) {
+            final label = (h['shift_label'] ?? 'Shift Handover').toString();
+            final dept = (h['department'] ?? 'Hospital-Wide').toString();
+            final status = (h['status'] ?? 'generated').toString();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ConsultCard(
+                padding: const EdgeInsets.all(13),
+                onTap: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.clinicalHandoff),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: GoogleFonts.poppins(
+                              color: AppColors.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            dept,
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ConsultStatusBadge.fromStatus(status),
+                  ],
+                ),
+              ),
+            );
+          }),
+        const SizedBox(height: 20),
+        ConsultSectionHeader(
           title: 'Monitoring Alerts',
           actionLabel: 'ER Desk',
           onAction: () =>
@@ -611,23 +766,9 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
         ),
         const SizedBox(height: 10),
         if (_erAlerts.isEmpty)
-          const ConsultCard(
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.circleCheck,
-                  size: 18,
-                  color: AppColors.accentTeal,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'No pending ER alerts right now.',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
+          const ConsultInlineAlert(
+            message: 'No pending ER monitoring alerts.',
+            severity: ConsultAlertSeverity.success,
           )
         else
           ..._erAlerts.take(3).map(
@@ -635,7 +776,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                   padding: const EdgeInsets.only(bottom: 8),
                   child: ConsultCard(
                     borderColor:
-                        AppColors.statusDanger.withValues(alpha: 0.45),
+                        AppColors.statusDanger.withValues(alpha: 0.35),
                     onTap: () => Navigator.of(context)
                         .pushNamed(AppRoutes.erDashboard),
                     child: Row(
@@ -654,6 +795,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                             style: GoogleFonts.manrope(
                               color: AppColors.textPrimary,
                               fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -663,12 +805,12 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                 ),
               ),
         const SizedBox(height: 20),
-        const ConsultSectionHeader(title: 'Clinical Workspace'),
+        const ConsultSectionHeader(title: 'Clinical Workspace Tools'),
         const SizedBox(height: 10),
         _quickTool(
           LucideIcons.activity,
           'Patient Health Intelligence',
-          'Timelines, lab comparisons & profiles',
+          'Timelines, observations & lab comparisons',
           () => Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
         ),
         const SizedBox(height: 8),
@@ -726,7 +868,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
                         const Icon(
                           LucideIcons.newspaper,
                           size: 16,
-                          color: AppColors.accentSky,
+                          color: AppColors.statusInfo,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -759,17 +901,17 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
     VoidCallback onTap,
   ) {
     return ConsultCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(13),
       onTap: onTap,
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: AppColors.brandPrimary.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.accentTeal.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             ),
-            child: Icon(icon, size: 17, color: AppColors.accentTeal),
+            child: Icon(icon, size: 17, color: AppColors.brandPrimary),
           ),
           const SizedBox(width: 12),
           Expanded(

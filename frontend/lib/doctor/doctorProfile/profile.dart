@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/patient/services/apiservice.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 
-const Color _primaryColor = Color(0xFF1D1F8C);
-const Color _darkColor = Color(0xFF080826);
-const Color _cardColor = Color(0xFF1A0F2E);
+const Color _primaryColor = AppColors.brandPrimary;
 
 class DoctorProfileScreen extends StatefulWidget {
   final VoidCallback? onProfileUpdated;
@@ -111,11 +111,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: _cardColor,
+              backgroundColor: AppColors.bgSurface,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Text(
                 'Edit Profile',
-                style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
+                style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary, fontWeight: FontWeight.w600),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -123,34 +124,35 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   children: [
                     TextField(
                       controller: nameCtrl,
-                      style: GoogleFonts.manrope(color: Colors.white),
-                      decoration: InputDecoration(labelText: 'Name', labelStyle: GoogleFonts.manrope(color: Colors.white70), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)), focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor))),
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Name'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: phoneCtrl,
                       keyboardType: TextInputType.phone,
-                      style: GoogleFonts.manrope(color: Colors.white),
-                      decoration: InputDecoration(labelText: 'Phone', labelStyle: GoogleFonts.manrope(color: Colors.white70), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)), focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor))),
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Phone'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: specCtrl,
-                      style: GoogleFonts.manrope(color: Colors.white),
-                      decoration: InputDecoration(labelText: 'Speciality', labelStyle: GoogleFonts.manrope(color: Colors.white70), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)), focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor))),
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Speciality'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: availCtrl,
-                      style: GoogleFonts.manrope(color: Colors.white),
-                      decoration: InputDecoration(labelText: 'Availability Time', labelStyle: GoogleFonts.manrope(color: Colors.white70), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)), focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor))),
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary),
+                      decoration:
+                          const InputDecoration(labelText: 'Availability Time'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: feesCtrl,
                       keyboardType: TextInputType.number,
-                      style: GoogleFonts.manrope(color: Colors.white),
-                      decoration: InputDecoration(labelText: 'Fees (₹)', labelStyle: GoogleFonts.manrope(color: Colors.white70), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)), focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _primaryColor))),
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Fees (₹)'),
                     ),
                   ],
                 ),
@@ -158,10 +160,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
               actions: [
                 TextButton(
                   onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-                  child: Text('Cancel', style: GoogleFonts.manrope(color: Colors.redAccent)),
+                  child: Text('Cancel',
+                      style: GoogleFonts.manrope(color: AppColors.statusDanger)),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
                   onPressed: isSubmitting
                       ? null
                       : () async {
@@ -178,8 +180,17 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           }
                         },
                   child: isSubmitting
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
-                      : Text('Save', style: GoogleFonts.manrope(color: Colors.white, fontWeight: FontWeight.w600)),
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor:
+                                  AlwaysStoppedAnimation(Colors.white)))
+                      : Text('Save',
+                          style: GoogleFonts.manrope(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600)),
                 ),
               ],
             );
@@ -192,21 +203,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0024),
+      backgroundColor: AppColors.bgPrimary,
       appBar: widget.embedded
           ? null
           : AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
               centerTitle: true,
               title: Text(
                 'My Profile',
-                style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600),
+                style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary, fontWeight: FontWeight.w600),
               ),
               actions: [
                 if (!_loading && _profile != null)
                   IconButton(
-                    icon: const Icon(Icons.edit, color: Colors.white),
+                    icon: const Icon(Icons.edit, color: AppColors.textPrimary),
                     onPressed: _showEditDialog,
                     tooltip: 'Edit Profile',
                   ),
@@ -215,79 +225,102 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _primaryColor))
           : _error != null
-              ? Center(child: Text(_error!, style: GoogleFonts.manrope(color: Colors.white)))
+              ? Center(
+                  child: Text(_error!,
+                      style: GoogleFonts.manrope(color: AppColors.textPrimary)))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Column(
-                    children: [
-                      /// 🔷 PROFILE HEADER CARD
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [_primaryColor, _darkColor], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))],
+                  child: ConsultMaxWidthContainer(
+                    maxWidth: 820,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 16),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(22),
+                          decoration: BoxDecoration(
+                            color: AppColors.navBackground,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            children: [
+                              const CircleAvatar(
+                                  radius: 40,
+                                  backgroundColor: AppColors.navSurface,
+                                  child: Icon(Icons.person,
+                                      size: 44, color: Colors.white)),
+                              const SizedBox(height: 12),
+                              Text(
+                                _profile?['name'] ?? 'Doctor',
+                                style: GoogleFonts.poppins(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _profile?['speciality'] ?? 'Specialist',
+                                style: GoogleFonts.manrope(
+                                    fontSize: 14,
+                                    color: const Color(0xFF5EEAD4)),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Column(
+                        const SizedBox(height: 16),
+                        _buildInfoCard(
+                          title: "Contact Information",
                           children: [
-                            const CircleAvatar(radius: 45, backgroundColor: Colors.white24, child: Icon(Icons.person, size: 50, color: Colors.white)),
-                            const SizedBox(height: 14),
-                            Text(
-                              _profile?['name'] ?? 'Doctor',
-                              style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _profile?['speciality'] ?? 'Specialist',
-                              style: GoogleFonts.manrope(fontSize: 15, color: Colors.white70),
-                            ),
+                            ProfileTile(
+                                icon: Icons.email_outlined,
+                                title: "Email",
+                                value: _profile?['email'] ?? "N/A"),
+                            const SizedBox(height: 12),
+                            ProfileTile(
+                                icon: Icons.phone_outlined,
+                                title: "Phone",
+                                value: _profile?['phone'] ?? "N/A"),
                           ],
                         ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      /// 🔷 PERSONAL INFO CARD
-                      _buildInfoCard(
-                        title: "Contact Information",
-                        children: [
-                          ProfileTile(icon: Icons.email_outlined, title: "Email", value: _profile?['email'] ?? "N/A"),
-                          const SizedBox(height: 12),
-                          ProfileTile(icon: Icons.phone_outlined, title: "Phone", value: _profile?['phone'] ?? "N/A"),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      /// 🔷 PROFESSIONAL INFO CARD
-                      _buildInfoCard(
-                        title: "Professional Details",
-                        children: [
-                          ProfileTile(icon: Icons.badge_outlined, title: "Licence ID", value: _profile?['licenceId'] ?? "N/A"),
-                          const SizedBox(height: 12),
-                          ProfileTile(icon: Icons.access_time_outlined, title: "Sitting Time", value: _profile?['availTime'] ?? "N/A"),
-                          const SizedBox(height: 12),
-                          ProfileTile(icon: Icons.currency_rupee, title: "Consultation Fees", value: "₹${_profile?['fees'] ?? 0}"),
-                        ],
-                      ),
-
-                      const SizedBox(height: 30),
-                    ],
+                        const SizedBox(height: 14),
+                        _buildInfoCard(
+                          title: "Professional Details",
+                          children: [
+                            ProfileTile(
+                                icon: Icons.badge_outlined,
+                                title: "Licence ID",
+                                value: _profile?['licenceId'] ?? "N/A"),
+                            const SizedBox(height: 12),
+                            ProfileTile(
+                                icon: Icons.access_time_outlined,
+                                title: "Sitting Time",
+                                value: _profile?['availTime'] ?? "N/A"),
+                            const SizedBox(height: 12),
+                            ProfileTile(
+                                icon: Icons.currency_rupee,
+                                title: "Consultation Fees",
+                                value: "₹${_profile?['fees'] ?? 0}"),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
                 ),
     );
   }
 
   Widget _buildInfoCard({required String title, required List<Widget> children}) {
-    return Container(
-      width: double.infinity,
+    return ConsultCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: _cardColor, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 6))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white70)),
+          Text(title,
+              style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary)),
           const SizedBox(height: 14),
           ...children,
         ],
@@ -309,17 +342,27 @@ class ProfileTile extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: _primaryColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(
+              color: _primaryColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, color: _primaryColor, size: 20),
         ),
         const SizedBox(width: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: GoogleFonts.manrope(fontSize: 12, color: Colors.white60)),
-            const SizedBox(height: 4),
-            Text(value, style: GoogleFonts.manrope(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
-          ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: GoogleFonts.manrope(
+                      fontSize: 12, color: AppColors.textMuted)),
+              const SizedBox(height: 2),
+              Text(value,
+                  style: GoogleFonts.manrope(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary)),
+            ],
+          ),
         )
       ],
     );

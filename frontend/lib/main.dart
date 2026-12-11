@@ -37,7 +37,7 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'ConsultOne AI',
-      theme: AppTheme.buildDarkTheme(),
+      theme: AppTheme.buildClinicalTheme(),
       navigatorObservers: [routeObserver],
       onGenerateRoute: AppRouter.onGenerateRoute,
       home: const SplashScreen(),

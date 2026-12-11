@@ -9,8 +9,8 @@ import 'package:frontend/patient/providers/auth_provider.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 
-/// Shared responsive SaaS shell with collapsible desktop sidebar, mobile slide-out
-/// drawer, consistent top header bar, notification indicator, and profile menu.
+/// Shared responsive Clinical Operations Command shell with a deep navy
+/// collapsible left navigation rail, mobile drawer, and crisp warm-white top bar.
 class ConsultOneShell extends ConsumerStatefulWidget {
   final String activeRoute;
   final String role;
@@ -114,7 +114,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
               ? null
               : Drawer(
                   width: 272,
-                  backgroundColor: AppColors.bgSecondary,
+                  backgroundColor: AppColors.navBackground,
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.zero,
                   ),
@@ -131,13 +131,13 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
             children: [
               if (isDesktop)
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
-                  width: _collapsed ? 72 : 250,
+                  width: _collapsed ? 72 : 252,
                   decoration: const BoxDecoration(
-                    color: AppColors.bgSecondary,
+                    color: AppColors.navBackground,
                     border: Border(
-                      right: BorderSide(color: AppColors.borderSubtle),
+                      right: BorderSide(color: AppColors.navBorder),
                     ),
                   ),
                   child: SafeArea(
@@ -202,6 +202,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                       color: AppColors.textPrimary,
                       fontSize: isCompact ? 15 : 16.5,
                       fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
@@ -213,18 +214,18 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.brandPrimary.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(999),
+                      color: AppColors.accentTeal.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                       border: Border.all(
-                        color: AppColors.brandPrimary.withValues(alpha: 0.4),
+                        color: AppColors.accentTeal.withValues(alpha: 0.28),
                       ),
                     ),
                     child: Text(
                       _roleBadgeLabel(),
                       style: GoogleFonts.manrope(
-                        color: AppColors.accentTeal,
+                        color: AppColors.brandPrimary,
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -236,10 +237,10 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.statusWarning.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
+                        color: AppColors.statusWarningSoft,
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                         border: Border.all(
-                          color: AppColors.statusWarning.withValues(alpha: 0.5),
+                          color: AppColors.statusWarning.withValues(alpha: 0.35),
                         ),
                       ),
                       child: Text(
@@ -265,7 +266,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                   tooltip: 'Notifications',
                   icon: const Icon(
                     LucideIcons.bell,
-                    size: 20,
+                    size: 19,
                     color: AppColors.textSecondary,
                   ),
                   onPressed: widget.onNotificationTap,
@@ -298,7 +299,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
           const SizedBox(width: 4),
           PopupMenuButton<String>(
             tooltip: 'Account menu',
-            color: AppColors.bgSurfaceElevated,
+            color: AppColors.bgSurface,
             offset: const Offset(0, 48),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -330,8 +331,9 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                     Text(
                       _roleBadgeLabel(),
                       style: GoogleFonts.manrope(
-                        color: AppColors.accentTeal,
+                        color: AppColors.brandPrimary,
                         fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -343,7 +345,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                   value: 'profile',
                   child: Row(
                     children: [
-                      Icon(LucideIcons.user, size: 16),
+                      Icon(LucideIcons.user, size: 16, color: AppColors.textSecondary),
                       SizedBox(width: 10),
                       Text('Profile'),
                     ],
@@ -353,7 +355,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                   value: 'support',
                   child: Row(
                     children: [
-                      Icon(LucideIcons.lifeBuoy, size: 16),
+                      Icon(LucideIcons.lifeBuoy, size: 16, color: AppColors.textSecondary),
                       SizedBox(width: 10),
                       Text('Help & Support'),
                     ],
@@ -372,17 +374,20 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                     SizedBox(width: 10),
                     Text(
                       'Sign Out',
-                      style: TextStyle(color: AppColors.statusDanger),
+                      style: TextStyle(
+                        color: AppColors.statusDanger,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: BorderRadius.circular(999),
+                color: AppColors.bgSurfaceElevated,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 border: Border.all(color: AppColors.borderSubtle),
               ),
               child: Row(
@@ -390,12 +395,12 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                 children: [
                   CircleAvatar(
                     radius: 13,
-                    backgroundColor: AppColors.brandPrimary,
+                    backgroundColor: AppColors.brandNavy,
                     child: Text(
                       displayName.substring(0, 1).toUpperCase(),
                       style: GoogleFonts.poppins(
                         color: Colors.white,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -403,7 +408,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                   if (!isCompact) ...[
                     const SizedBox(width: 8),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
+                      constraints: const BoxConstraints(maxWidth: 120),
                       child: Text(
                         displayName,
                         overflow: TextOverflow.ellipsis,
@@ -437,12 +442,12 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
   }) {
     return Column(
       children: [
-        // Brand Header
+        // Deep Navy Brand Header
         Container(
           height: 60,
           padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 10 : 14),
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+            border: Border(bottom: BorderSide(color: AppColors.navBorder)),
           ),
           child: Row(
             mainAxisAlignment: isCollapsed
@@ -454,7 +459,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                   child: Row(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(7),
                         child: Image.asset(
                           'assets/images/logo.png',
                           width: 30,
@@ -463,9 +468,9 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                           errorBuilder: (_, __, ___) => Container(
                             width: 30,
                             height: 30,
-                            color: AppColors.brandPrimary,
+                            color: AppColors.accentTeal,
                             child: const Icon(
-                              LucideIcons.stethoscope,
+                              LucideIcons.activity,
                               size: 16,
                               color: Colors.white,
                             ),
@@ -474,14 +479,31 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                       ),
                       const SizedBox(width: 10),
                       Flexible(
-                        child: Text(
-                          'ConsultOne AI',
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            color: AppColors.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ConsultOne AI',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: AppColors.navTextPrimary,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                              ),
+                            ),
+                            Text(
+                              'Clinical Command',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.manrope(
+                                color: const Color(0xFF5EEAD4),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -497,7 +519,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                           ? LucideIcons.panelLeftOpen
                           : LucideIcons.panelLeftClose,
                       size: 18,
-                      color: AppColors.textSecondary,
+                      color: AppColors.navTextMuted,
                     ),
                     onPressed: () => setState(() => _collapsed = !_collapsed),
                   ),
@@ -514,11 +536,11 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
               for (final group in groups) ...[
                 if (!isCollapsed)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
+                    padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
                     child: Text(
                       group.title.toUpperCase(),
                       style: GoogleFonts.manrope(
-                        color: AppColors.textMuted,
+                        color: AppColors.navTextMuted,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
@@ -528,7 +550,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                 else
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 6),
-                    child: Divider(height: 1, color: AppColors.borderSubtle),
+                    child: Divider(height: 1, color: AppColors.navBorder),
                   ),
                 for (final item in group.items)
                   _buildNavItemTile(item, isCollapsed),
@@ -541,13 +563,14 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+            border: Border(top: BorderSide(color: AppColors.navBorder)),
           ),
           child: Tooltip(
             message: isCollapsed ? 'Sign Out' : '',
             child: InkWell(
               onTap: _confirmLogout,
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              hoverColor: AppColors.navSurface,
               child: Container(
                 padding: EdgeInsets.symmetric(
                   horizontal: isCollapsed ? 0 : 12,
@@ -560,15 +583,15 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                   children: [
                     const Icon(
                       LucideIcons.logOut,
-                      size: 18,
-                      color: AppColors.statusDanger,
+                      size: 17,
+                      color: Color(0xFFFCA5A5),
                     ),
                     if (!isCollapsed) ...[
                       const SizedBox(width: 10),
                       Text(
                         'Sign Out',
                         style: GoogleFonts.manrope(
-                          color: AppColors.statusDanger,
+                          color: const Color(0xFFFCA5A5),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -586,55 +609,73 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
 
   Widget _buildNavItemTile(NavItem item, bool isCollapsed) {
     final active = widget.activeRoute == item.route;
-    final tile = Material(
-      color: active
-          ? AppColors.brandPrimary.withValues(alpha: 0.22)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      child: InkWell(
-        onTap: () => _navigateTo(item.route),
+    final tile = Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        color: active ? AppColors.navActive : Colors.transparent,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        hoverColor: AppColors.bgSurfaceElevated.withValues(alpha: 0.6),
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: EdgeInsets.symmetric(
-            horizontal: isCollapsed ? 0 : 12,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-            border: active
-                ? Border.all(
-                    color: AppColors.brandPrimary.withValues(alpha: 0.5),
-                  )
-                : null,
-          ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        child: InkWell(
+          onTap: () => _navigateTo(item.route),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          hoverColor: AppColors.navSurface,
           child: Row(
-            mainAxisAlignment:
-                isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              Icon(
-                item.icon,
-                size: 18,
-                color: active ? AppColors.accentTeal : AppColors.textSecondary,
-              ),
-              if (!isCollapsed) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.manrope(
-                      color: active
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    ),
+              if (!isCollapsed)
+                Container(
+                  width: 3,
+                  height: 22,
+                  margin: const EdgeInsets.only(left: 2),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? const Color(0xFF2DD4BF)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ],
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCollapsed ? 0 : 10,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: isCollapsed
+                        ? MainAxisAlignment.center
+                        : MainAxisAlignment.start,
+                    children: [
+                      Icon(
+                        item.icon,
+                        size: 17,
+                        color: active
+                            ? const Color(0xFF5EEAD4)
+                            : AppColors.navTextMuted,
+                      ),
+                      if (!isCollapsed) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.manrope(
+                              color: active
+                                  ? AppColors.navTextPrimary
+                                  : const Color(0xFFCBD5E1),
+                              fontSize: 13,
+                              fontWeight:
+                                  active ? FontWeight.w600 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -28,9 +29,8 @@ class ConsultationFormPopup extends StatefulWidget {
 }
 
 class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
-  static const Color primaryColor = Color(0xFF1D1F8C);
-  static const Color darkBg = Color(0xFF0F0024);
-  static const Color surface = Color(0xFF1A0F32);
+  static const Color primaryColor = AppColors.brandPrimary;
+  static const Color surface = AppColors.bgSurface;
 
   final ApiService _api = ApiService();
   bool _loading = true;
@@ -78,7 +78,14 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
         decoration: BoxDecoration(
           color: surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white10, width: 1),
+          border: Border.all(color: AppColors.borderSubtle, width: 1),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x140F1E36),
+              blurRadius: 20,
+              offset: Offset(0, 6),
+            ),
+          ],
         ),
         child: _loading
             ? _buildLoadingState()
@@ -101,7 +108,7 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
             Text(
               'Loading form...',
               style: GoogleFonts.poppins(
-                color: Colors.white70,
+                color: AppColors.textSecondary,
                 fontSize: 14,
               ),
             ),
@@ -127,7 +134,7 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
             Text(
               'Failed to load form',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -139,7 +146,7 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                 _error ?? 'Unknown error',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.manrope(
-                  color: Colors.white70,
+                  color: AppColors.textSecondary,
                   fontSize: 13,
                 ),
               ),
@@ -153,7 +160,10 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                 });
                 _fetchConsultationForm();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: Colors.white,
+              ),
               child: const Text('Retry'),
             ),
           ],
@@ -205,7 +215,7 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                         style: GoogleFonts.poppins(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -213,7 +223,7 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                         formatDate(createdAt),
                         style: GoogleFonts.manrope(
                           fontSize: 12,
-                          color: Colors.white60,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -224,12 +234,12 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.white10,
+                      color: AppColors.bgSurfaceElevated,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.close,
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       size: 20,
                     ),
                   ),
@@ -237,7 +247,7 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
               ],
             ),
           ),
-          const Divider(color: Colors.white12, height: 1),
+          const Divider(color: AppColors.borderSubtle, height: 1),
           // Form content
           Padding(
             padding: const EdgeInsets.all(20),
@@ -283,8 +293,8 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                         width: double.infinity,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white10),
-                          color: Colors.white.withOpacity(0.05),
+                          border: Border.all(color: AppColors.borderSubtle),
+                          color: AppColors.bgSurfaceElevated,
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
@@ -295,21 +305,21 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                             errorBuilder: (context, error, stackTrace) {
                               return Container(
                                 height: 100,
-                                color: Colors.white.withOpacity(0.05),
+                                color: AppColors.bgSurfaceElevated,
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     const Icon(
                                       Icons.file_present,
                                       size: 40,
-                                      color: Colors.white38,
+                                      color: AppColors.textMuted,
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
                                       'Tap to open document',
                                       style: GoogleFonts.manrope(
                                         fontSize: 12,
-                                        color: Colors.white54,
+                                        color: AppColors.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -365,16 +375,19 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white10,
+                      backgroundColor: AppColors.bgSurfaceElevated,
+                      foregroundColor: AppColors.textPrimary,
+                      elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: AppColors.borderStrong),
                       ),
                     ),
                     child: Text(
                       'Close',
                       style: GoogleFonts.poppins(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -437,15 +450,15 @@ class _ConsultationFormPopupState extends State<ConsultationFormPopup> {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: AppColors.bgPrimary,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.white10),
+            border: Border.all(color: AppColors.borderSubtle),
           ),
           child: Text(
             value,
             style: GoogleFonts.manrope(
               fontSize: 14,
-              color: Colors.white,
+              color: AppColors.textPrimary,
               height: 1.5,
             ),
           ),

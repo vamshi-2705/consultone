@@ -26,9 +26,9 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
   static const Color kBg = AppColors.bgPrimary;
   static const Color kSurface = AppColors.bgSurface;
   static const Color kSurfaceLight = AppColors.bgSurfaceElevated;
-  static const Color kTeal = Color(0xFF00D4AA);
-  static const Color kAmber = Color(0xFFFFB020);
-  static const Color kRed = Color(0xFFFF4C6A);
+  static const Color kTeal = AppColors.brandPrimary;
+  static const Color kAmber = AppColors.statusWarning;
+  static const Color kRed = AppColors.statusDanger;
 
   final DischargeApiService _api = DischargeApiService();
   final IntelligenceApiService _intelApi = IntelligenceApiService();
@@ -192,7 +192,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
           title: Text(
             'Create Post-Discharge Plan',
             style: GoogleFonts.poppins(
-              color: Colors.white,
+              color: AppColors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -204,8 +204,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 if (widget.isStaffView && _patients.isNotEmpty) ...[
                   DropdownButtonFormField<String>(
                     initialValue: pickedPatientId,
-                    dropdownColor: kSurfaceLight,
-                    style: const TextStyle(color: Colors.white),
+                    dropdownColor: kSurface,
+                    style: const TextStyle(color: AppColors.textPrimary),
                     decoration: _inputDeco('Patient'),
                     items: _patients
                         .map(
@@ -224,26 +224,26 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 ],
                 TextField(
                   controller: diagCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Diagnosis / Recovery Plan'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: medNameCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Primary Medication (optional)'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: medDoseCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Dosage (e.g. 500mg Twice Daily)'),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<int>(
                   initialValue: freqHours,
-                  dropdownColor: kSurfaceLight,
-                  style: const TextStyle(color: Colors.white),
+                  dropdownColor: kSurface,
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Check-in Cadence'),
                   items: const [
                     DropdownMenuItem(value: 12, child: Text('Every 12 hours')),
@@ -331,8 +331,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
     final tabBar = TabBar(
       controller: _staffTabCtrl,
       indicatorColor: kTeal,
-      labelColor: Colors.white,
-      unselectedLabelColor: Colors.white54,
+      labelColor: AppColors.brandPrimary,
+      unselectedLabelColor: AppColors.textMuted,
       tabs: [
         Tab(text: 'Escalations (${_escalations.length})'),
         Tab(text: 'Caseload (${_activeCaseload.length})'),
@@ -438,7 +438,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                   ? 'Post-Discharge Monitor'
                   : 'Post-Discharge Recovery',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
@@ -458,7 +458,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
             onPressed: _createPlanDialog,
           ),
           IconButton(
-            icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
+            icon: const Icon(LucideIcons.refreshCw,
+                color: AppColors.textSecondary),
             onPressed: _loadData,
           ),
         ],
@@ -481,7 +482,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
               Text(
                 'No active Post-Discharge Care Plan yet.',
                 style: GoogleFonts.poppins(
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -490,7 +491,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
               const SizedBox(height: 8),
               Text(
                 'When your clinician discharges you — or if you start a home recovery plan — your medication reminders and daily check-ins appear here.',
-                style: GoogleFonts.manrope(color: Colors.white60, fontSize: 13),
+                style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 18),
@@ -520,8 +522,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
           if (_plans.length > 1) ...[
             DropdownButtonFormField<String>(
               initialValue: plan['_id']?.toString(),
-              dropdownColor: kSurfaceLight,
-              style: const TextStyle(color: Colors.white),
+              dropdownColor: kSurface,
+              style: const TextStyle(color: AppColors.textPrimary),
               decoration: _inputDeco('Selected Recovery Plan'),
               items: _plans
                   .map(
@@ -543,12 +545,12 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: kSurfaceLight,
-              borderRadius: BorderRadius.circular(16),
+              color: kSurface,
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: status == 'active'
-                    ? kTeal.withValues(alpha: 0.45)
-                    : kRed.withValues(alpha: 0.55),
+                    ? kTeal.withValues(alpha: 0.35)
+                    : kRed.withValues(alpha: 0.45),
               ),
             ),
             child: Column(
@@ -561,7 +563,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                       child: Text(
                         plan['diagnosis_summary']?.toString() ?? 'Recovery Plan',
                         style: GoogleFonts.poppins(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
@@ -572,7 +574,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: (status == 'active' ? kTeal : kRed)
-                            .withValues(alpha: 0.18),
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -590,7 +592,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 Text(
                   'Check-in every ${plan['check_in_frequency_hours'] ?? 24}h'
                   ' • Follow-up: ${(plan['follow_up_date'] ?? '').toString().split('T').first}',
-                  style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12.5),
+                  style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary, fontSize: 12.5),
                 ),
                 if (warnings.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -615,20 +618,27 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
             const SizedBox(height: 8),
             ...meds.map((m) => Card(
                   color: kSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: AppColors.borderSubtle),
+                  ),
                   child: ListTile(
                     leading: const Icon(Icons.medication, color: kAmber),
                     title: Text(
                       '${m['name']} ${m['dosage'] ?? ''}'.trim(),
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
                       'Schedule: ${(m['schedule_times'] as List?)?.join(', ') ?? 'Daily'}',
-                      style: const TextStyle(color: Colors.white60, fontSize: 12),
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
                     ),
                     trailing: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kTeal,
-                        foregroundColor: Colors.black,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
                       onPressed: () => _logDose(m['name'].toString()),
@@ -643,7 +653,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: kSurface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,7 +662,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 Text(
                   'Submit Recovery Check-In',
                   style: GoogleFonts.poppins(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -668,9 +679,15 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                       ChoiceChip(
                         label: Text(f.$2),
                         selected: _feeling == f.$1,
-                        selectedColor: f.$1 == 'worse' ? kRed : kPrimary,
+                        selectedColor:
+                            f.$1 == 'worse' ? kRed : AppColors.navBackground,
                         backgroundColor: kSurfaceLight,
-                        labelStyle: const TextStyle(color: Colors.white),
+                        labelStyle: TextStyle(
+                          color: _feeling == f.$1
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         onSelected: (_) => setState(() => _feeling = f.$1),
                       ),
                   ],
@@ -678,7 +695,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 const SizedBox(height: 10),
                 Text(
                   'Pain Score: $_painScore / 10',
-                  style: GoogleFonts.manrope(color: Colors.white70),
+                  style: GoogleFonts.manrope(color: AppColors.textSecondary),
                 ),
                 Slider(
                   value: _painScore.toDouble(),
@@ -694,7 +711,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                       child: TextField(
                         controller: _tempCtrl,
                         keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: AppColors.textPrimary),
                         decoration: _inputDeco('Temp °F (optional)'),
                       ),
                     ),
@@ -702,8 +719,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _adherence,
-                        dropdownColor: kSurfaceLight,
-                        style: const TextStyle(color: Colors.white),
+                        dropdownColor: kSurface,
+                        style: const TextStyle(color: AppColors.textPrimary),
                         decoration: _inputDeco('Medications'),
                         items: const [
                           DropdownMenuItem(
@@ -723,7 +740,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 TextField(
                   controller: _changesCtrl,
                   maxLines: 2,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco(
                       'Report any new or changing symptoms (fever, swelling, pain...)'),
                 ),
@@ -803,7 +820,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 Text(
                   'Feeling: ${(c['overall_feeling'] ?? 'same').toString().toUpperCase()} • Pain ${c['pain_score'] ?? 0}/10',
                   style: GoogleFonts.poppins(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -823,7 +840,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   'Reported: ${c['reported_changes']}',
-                  style: GoogleFonts.manrope(color: Colors.white, fontSize: 12.5),
+                  style: GoogleFonts.manrope(
+                      color: AppColors.textPrimary, fontSize: 12.5),
                 ),
               ),
             if ((c['ai_guidance'] ?? '').toString().isNotEmpty)
@@ -831,7 +849,8 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   c['ai_guidance'].toString(),
-                  style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12),
+                  style: GoogleFonts.manrope(
+                      color: AppColors.textSecondary, fontSize: 12),
                 ),
               ),
             if (escStatus != 'none')
@@ -859,7 +878,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
           padding: const EdgeInsets.all(24),
           child: Text(
             'No post-discharge escalations flagged right now.',
-            style: GoogleFonts.manrope(color: Colors.white54),
+            style: GoogleFonts.manrope(color: AppColors.textMuted),
           ),
         ),
       );
@@ -890,7 +909,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                   Text(
                     '${pat['name'] ?? 'Patient'} — ${plan['diagnosis_summary'] ?? 'Recovery'}',
                     style: GoogleFonts.poppins(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
                     ),
@@ -907,7 +926,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
                       child: Text(
                         'Changes: ${e['reported_changes']}',
                         style: GoogleFonts.manrope(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 12.5,
                         ),
                       ),
@@ -983,7 +1002,7 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
               padding: const EdgeInsets.all(24),
               child: Text(
                 'No active post-discharge plans.',
-                style: GoogleFonts.manrope(color: Colors.white54),
+                style: GoogleFonts.manrope(color: AppColors.textMuted),
               ),
             ),
           )
@@ -992,15 +1011,22 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
             final pat = p['patient_id'] as Map<String, dynamic>? ?? {};
             return Card(
               color: kSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: AppColors.borderSubtle),
+              ),
               child: ListTile(
                 leading: const Icon(Icons.assignment_turned_in, color: kTeal),
                 title: Text(
                   '${pat['name'] ?? 'Patient'} — ${p['diagnosis_summary'] ?? ''}',
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
                   'Status: ${(p['status'] ?? 'active').toString().toUpperCase()} • Cadence: ${p['check_in_frequency_hours']}h',
-                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12),
                 ),
                 trailing: TextButton(
                   onPressed: () async {
@@ -1018,12 +1044,17 @@ class _PostDischargeScreenState extends State<PostDischargeScreen>
 
   InputDecoration _inputDeco(String label) => InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Colors.white60, fontSize: 13),
+        labelStyle:
+            const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         filled: true,
-        fillColor: kSurface,
+        fillColor: AppColors.bgInput,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.borderSubtle),
         ),
       );
 

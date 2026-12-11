@@ -152,7 +152,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
         _timelineCounts = Map<String, dynamic>.from(timelineRes['counts'] ?? {});
         _recentActivity = List<Map<String, dynamic>>.from(
           timelineRes['timeline'] ?? [],
-        ).take(4).toList();
+        ).take(5).toList();
       });
     } catch (_) {}
   }
@@ -340,13 +340,13 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.brandPrimary.withValues(alpha: 0.16),
+                          color: AppColors.accentTeal.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           LucideIcons.bell,
-                          size: 18,
-                          color: AppColors.accentTeal,
+                          size: 17,
+                          color: AppColors.brandPrimary,
                         ),
                       ),
                       title: Text(
@@ -383,6 +383,32 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     );
   }
 
+  void _openConsultationForm(Map<String, dynamic> doc) {
+    final docId = (doc['id'] ?? doc['_id'] ?? '') as String;
+    final name = (doc['name'] as String?) ?? 'Doctor';
+    final speciality = (doc['speciality'] as String?) ?? 'General';
+    final fee = ((doc['fee'] as num?) ?? 0).toInt();
+
+    if (docId.isEmpty) {
+      ConsultToast.show(
+        context,
+        'Please log in to book a consultation',
+        isError: true,
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ConsultationFormPage(
+          doctorId: docId,
+          doctorName: name,
+          doctorSpeciality: speciality,
+          fee: fee,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final unreadCount =
@@ -391,7 +417,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     return ConsultOneShell(
       activeRoute: AppRoutes.dashboard,
       role: 'patient',
-      pageTitle: 'Dashboard',
+      pageTitle: 'Patient Health Companion',
       userName: _patientName,
       unreadNotifications: unreadCount,
       onNotificationTap: _showNotificationModal,
@@ -422,10 +448,10 @@ class _PatientHomeState extends ConsumerState<PatientHome>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildWelcomeCard(),
-                const SizedBox(height: 20),
+                _buildCompanionBanner(),
+                const SizedBox(height: 16),
                 _buildStatsGrid(unreadCount),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 960;
@@ -434,17 +460,18 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            flex: 3,
+                            flex: 7,
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _buildDoctorFinderSection(),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 22),
                                 _buildRecentActivitySection(),
                               ],
                             ),
                           ),
                           const SizedBox(width: 20),
-                          Expanded(flex: 2, child: _buildRightPanel()),
+                          Expanded(flex: 4, child: _buildRightPanel()),
                         ],
                       );
                     }
@@ -452,9 +479,9 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildDoctorFinderSection(),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 22),
                         _buildRecentActivitySection(),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 22),
                         _buildRightPanel(),
                       ],
                     );
@@ -469,26 +496,33 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     );
   }
 
-  Widget _buildWelcomeCard() {
+  Widget _buildCompanionBanner() {
     return ConsultCard(
       padding: const EdgeInsets.all(20),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
-          final textBlock = Column(
+          final compact = constraints.maxWidth < 780;
+          final greeting = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const ConsultStatusBadge(
+                label: 'PERSONAL CARE',
+                color: AppColors.brandPrimary,
+                icon: LucideIcons.heartPulse,
+              ),
+              const SizedBox(height: 10),
               Text(
                 'Welcome back, $_patientName',
                 style: GoogleFonts.poppins(
-                  fontSize: 20,
+                  fontSize: 21,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
+                  letterSpacing: -0.3,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'Select symptoms to find available doctors, track health reports, or check in to ER.',
+                'Book verified specialists by symptoms, track your clinical timeline, check into ER via QR, or review family consent.',
                 style: GoogleFonts.manrope(
                   fontSize: 13.5,
                   color: AppColors.textSecondary,
@@ -508,10 +542,16 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                 label: const Text('QR / ER Check-In'),
               ),
               OutlinedButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+                onPressed: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.healthIntelligence),
                 icon: const Icon(LucideIcons.activity, size: 16),
                 label: const Text('Health Timeline'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.consentPrivacy),
+                icon: const Icon(LucideIcons.shieldCheck, size: 16),
+                label: const Text('Privacy & Consent'),
               ),
             ],
           );
@@ -519,14 +559,18 @@ class _PatientHomeState extends ConsumerState<PatientHome>
           if (compact) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [textBlock, const SizedBox(height: 14), actions],
+              children: [greeting, const SizedBox(height: 14), actions],
             );
           }
           return Row(
             children: [
-              Expanded(child: textBlock),
-              const SizedBox(width: 16),
-              actions,
+              Expanded(child: greeting),
+              const SizedBox(width: 20),
+              ConstrainedBox(
+                constraints:
+                    BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                child: actions,
+              ),
             ],
           );
         },
@@ -551,41 +595,41 @@ class _PatientHomeState extends ConsumerState<PatientHome>
             crossAxisCount: cols,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 126,
+            mainAxisExtent: 112,
           ),
           children: [
             ConsultStatCard(
-              label: 'Verified Doctors',
+              label: 'Available Doctors',
               value: '${_doctors.length}',
               helper: 'Matched to filters',
               icon: LucideIcons.stethoscope,
-              accentColor: AppColors.accentTeal,
+              accentColor: AppColors.brandPrimary,
             ),
             ConsultStatCard(
               label: 'Consultations',
               value: consultCount,
-              helper: 'Booked consultations',
+              helper: 'Appointments & chats',
               icon: LucideIcons.history,
-              accentColor: AppColors.brandPrimary,
+              accentColor: AppColors.brandNavy,
               onTap: () => Navigator.of(context).pushNamed(AppRoutes.history),
             ),
             ConsultStatCard(
-              label: 'Reports & ER',
+              label: 'Records & ER Visits',
               value: recordCount,
               helper: 'Unified timeline',
-              icon: LucideIcons.activity,
-              accentColor: AppColors.accentSky,
-              onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+              icon: LucideIcons.fileText,
+              accentColor: AppColors.statusInfo,
+              onTap: () => Navigator.of(context)
+                  .pushNamed(AppRoutes.healthIntelligence),
             ),
             ConsultStatCard(
-              label: 'Alerts',
+              label: 'Unread Alerts',
               value: '$unreadCount',
-              helper: 'Tap to inspect',
+              helper: unreadCount > 0 ? 'Tap to inspect' : 'Up to date',
               icon: LucideIcons.bell,
               accentColor: unreadCount > 0
                   ? AppColors.statusDanger
-                  : AppColors.textMuted,
+                  : AppColors.statusSuccess,
               onTap: _showNotificationModal,
             ),
           ],
@@ -603,136 +647,287 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     );
     final list = filteredDocs.toList();
 
-    return ConsultCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const ConsultSectionHeader(title: 'Consult a Doctor'),
-          const SizedBox(height: 10),
-          ConsultSearchBar(
-            controller: _searchCtrl,
-            hintText: 'Filter symptoms (fever, chest pain, skin, headache...)',
-            onChanged: (v) {
-              setState(() {
-                final q = v.trim().toLowerCase();
-                _filteredSymptoms = q.isEmpty
-                    ? List.from(_allSymptoms)
-                    : _allSymptoms
-                        .where((s) => s.toLowerCase().contains(q))
-                        .toList();
-              });
-            },
-            onClear: () => setState(() {
-              _searchCtrl.clear();
-              _filteredSymptoms = List.from(_allSymptoms);
-            }),
-          ),
-          const SizedBox(height: 12),
-          if (_filteredSymptoms.isNotEmpty)
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _filteredSymptoms.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final sym = _filteredSymptoms[i];
-                  final selected = _selectedSymptoms.contains(sym);
-                  return FilterChip(
-                    label: Text(sym),
-                    selected: selected,
-                    selectedColor: AppColors.brandPrimary,
-                    backgroundColor: AppColors.bgInput,
-                    side: BorderSide(
-                      color: selected
-                          ? AppColors.brandPrimary
-                          : AppColors.borderSubtle,
-                    ),
-                    labelStyle: GoogleFonts.manrope(
-                      color:
-                          selected ? Colors.white : AppColors.textSecondary,
-                      fontSize: 12,
-                    ),
-                    onSelected: (_) {
-                      setState(() {
-                        if (selected) {
-                          _selectedSymptoms.remove(sym);
-                        } else {
-                          _selectedSymptoms.add(sym);
-                        }
-                      });
-                      final specs = _selectedSymptoms.isEmpty
-                          ? doctypesymptom().symptoms.keys.toList()
-                          : _selectedSymptoms
-                              .map((s) => _symptomToSpeciality[s] ?? '')
-                              .where((sp) => sp.isNotEmpty)
-                              .toSet()
-                              .toList();
-                      _loadDoctorsBySpecialities(specs);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConsultSectionHeader(
+          title: 'Find & Book a Doctor',
+          actionLabel: 'Past Visits',
+          onAction: () => Navigator.of(context).pushNamed(AppRoutes.history),
+        ),
+        const SizedBox(height: 10),
+        ConsultCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConsultSearchBar(
+                controller: _searchCtrl,
+                hintText:
+                    'Search symptoms (fever, chest pain, skin, headache...)',
+                onChanged: (v) {
+                  setState(() {
+                    final q = v.trim().toLowerCase();
+                    _filteredSymptoms = q.isEmpty
+                        ? List.from(_allSymptoms)
+                        : _allSymptoms
+                            .where((s) => s.toLowerCase().contains(q))
+                            .toList();
+                  });
+                },
+                onClear: () => setState(() {
+                  _searchCtrl.clear();
+                  _filteredSymptoms = List.from(_allSymptoms);
+                }),
+              ),
+              const SizedBox(height: 12),
+              if (_filteredSymptoms.isNotEmpty)
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _filteredSymptoms.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final sym = _filteredSymptoms[i];
+                      final selected = _selectedSymptoms.contains(sym);
+                      return FilterChip(
+                        label: Text(sym),
+                        selected: selected,
+                        selectedColor: AppColors.navBackground,
+                        checkmarkColor: Colors.white,
+                        backgroundColor: AppColors.bgInput,
+                        side: BorderSide(
+                          color: selected
+                              ? AppColors.navBackground
+                              : AppColors.borderSubtle,
+                        ),
+                        labelStyle: GoogleFonts.manrope(
+                          color:
+                              selected ? Colors.white : AppColors.textSecondary,
+                          fontSize: 12,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        onSelected: (_) {
+                          setState(() {
+                            if (selected) {
+                              _selectedSymptoms.remove(sym);
+                            } else {
+                              _selectedSymptoms.add(sym);
+                            }
+                          });
+                          final specs = _selectedSymptoms.isEmpty
+                              ? doctypesymptom().symptoms.keys.toList()
+                              : _selectedSymptoms
+                                  .map((s) => _symptomToSpeciality[s] ?? '')
+                                  .where((sp) => sp.isNotEmpty)
+                                  .toSet()
+                                  .toList();
+                          _loadDoctorsBySpecialities(specs);
+                        },
+                      );
                     },
+                  ),
+                ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.bgSurfaceElevated,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    _feeTab('Free Consultations', 0),
+                    _feeTab('Paid Specialists', 1),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_doctorsLoading)
+          const ConsultSkeletonList(count: 2, itemHeight: 72)
+        else
+          ConsultDataTable<Map<String, dynamic>>(
+            rows: list,
+            emptyIcon: LucideIcons.stethoscope,
+            emptyTitle: _doctorTabIndex == 0
+                ? 'No free doctors available right now'
+                : 'No paid specialists available right now',
+            emptyMessage:
+                'Try clearing symptom filters or switch consultation type.',
+            onRowTap: _openConsultationForm,
+            columns: [
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Clinician',
+                flex: 3,
+                cellBuilder: (_, doc) {
+                  final name = (doc['name'] ?? 'Doctor').toString();
+                  final regId = (doc['regId'] ?? '').toString();
+                  return Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 15,
+                        backgroundColor: AppColors.navBackground,
+                        child: Text(
+                          name.isNotEmpty ? name[0].toUpperCase() : 'D',
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: AppColors.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (regId.isNotEmpty)
+                              Text(
+                                'Lic: $regId',
+                                style: GoogleFonts.manrope(
+                                  color: AppColors.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
-            ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: AppColors.bgInput,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: Row(
-              children: [
-                _feeTab('Free Consultations', 0),
-                _feeTab('Paid Specialists', 1),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (_doctorsLoading)
-            const ConsultSkeletonList(count: 2, itemHeight: 74)
-          else if (list.isEmpty)
-            ConsultEmptyState(
-              icon: LucideIcons.stethoscope,
-              title: _doctorTabIndex == 0
-                  ? 'No free doctors available right now'
-                  : 'No paid specialists available right now',
-              message: 'Try clearing symptom filters or switch consultation type.',
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final twoCols = constraints.maxWidth >= 560;
-                if (!twoCols) {
-                  return Column(
-                    children: list
-                        .map(
-                          (d) => Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _buildDoctorRowCard(d),
-                          ),
-                        )
-                        .toList(),
-                  );
-                }
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: list.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    mainAxisExtent: 128,
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Speciality',
+                flex: 2,
+                cellBuilder: (_, doc) => Text(
+                  (doc['speciality'] ?? 'General').toString(),
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
                   ),
-                  itemBuilder: (_, idx) => _buildDoctorRowCard(list[idx]),
-                );
-              },
-            ),
-        ],
-      ),
+                ),
+              ),
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Hours',
+                flex: 2,
+                cellBuilder: (_, doc) {
+                  final avail = (doc['availTime'] ?? '').toString();
+                  return Text(
+                    avail.isEmpty ? 'On Duty' : avail,
+                    style: GoogleFonts.manrope(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
+                  );
+                },
+              ),
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Fee',
+                flex: 1,
+                cellBuilder: (_, doc) {
+                  final fee = ((doc['fee'] as num?) ?? 0).toInt();
+                  final isFree = fee == 0;
+                  return ConsultStatusBadge(
+                    label: isFree ? 'FREE' : '₹$fee',
+                    color:
+                        isFree ? AppColors.statusSuccess : AppColors.statusInfo,
+                  );
+                },
+              ),
+              ConsultTableColumn<Map<String, dynamic>>(
+                label: 'Action',
+                flex: 2,
+                alignment: Alignment.centerRight,
+                cellBuilder: (_, doc) => TextButton(
+                  onPressed: () => _openConsultationForm(doc),
+                  child: const Text('Book →'),
+                ),
+              ),
+            ],
+            mobileRowBuilder: (_, doc) {
+              final name = (doc['name'] ?? 'Doctor').toString();
+              final spec = (doc['speciality'] ?? 'General').toString();
+              final fee = ((doc['fee'] as num?) ?? 0).toInt();
+              final isFree = fee == 0;
+              return Row(
+                children: [
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: AppColors.navBackground,
+                    child: Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : 'D',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: GoogleFonts.poppins(
+                            color: AppColors.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          spec,
+                          style: GoogleFonts.manrope(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      ConsultStatusBadge(
+                        label: isFree ? 'FREE' : '₹$fee',
+                        color: isFree
+                            ? AppColors.statusSuccess
+                            : AppColors.statusInfo,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Book →',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.brandPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+      ],
     );
   }
 
@@ -745,7 +940,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: active ? AppColors.brandPrimary : Colors.transparent,
+            color: active ? AppColors.navBackground : Colors.transparent,
             borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
           ),
           child: Center(
@@ -765,115 +960,12 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     );
   }
 
-  Widget _buildDoctorRowCard(Map<String, dynamic> doc) {
-    final docId = (doc['id'] ?? doc['_id'] ?? '') as String;
-    final name = (doc['name'] as String?) ?? 'Doctor';
-    final speciality = (doc['speciality'] as String?) ?? 'General';
-    final fee = ((doc['fee'] as num?) ?? 0).toInt();
-    final isFree = fee == 0;
-
-    return ConsultCard(
-      backgroundColor: AppColors.bgInput,
-      padding: const EdgeInsets.all(12),
-      onTap: () {
-        if (docId.isEmpty) {
-          ConsultToast.show(
-            context,
-            'Please log in to book a consultation',
-            isError: true,
-          );
-          return;
-        }
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ConsultationFormPage(
-              doctorId: docId,
-              doctorName: name,
-              doctorSpeciality: speciality,
-              fee: fee,
-            ),
-          ),
-        );
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: (isFree
-                        ? AppColors.accentTeal
-                        : AppColors.brandPrimary)
-                    .withValues(alpha: 0.2),
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : 'D',
-                  style: GoogleFonts.poppins(
-                    color: isFree ? AppColors.accentTeal : AppColors.accentSky,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                        color: AppColors.textPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      speciality,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.manrope(
-                        color: AppColors.textSecondary,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ConsultStatusBadge(
-                label: isFree ? 'FREE' : '₹$fee',
-                color: isFree ? AppColors.accentTeal : AppColors.accentSky,
-              ),
-              Text(
-                'Book →',
-                style: GoogleFonts.manrope(
-                  color: AppColors.accentTeal,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildRecentActivitySection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConsultSectionHeader(
-          title: 'Recent Health Activity',
+          title: 'Recent Health Timeline',
           actionLabel: 'Full Timeline',
           onAction: () =>
               Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
@@ -890,25 +982,67 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                 Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
           )
         else
-          ..._recentActivity.map((e) {
-            final type = (e['eventType'] ?? '').toString();
-            final dateStr =
-                (e['timestamp'] ?? '').toString().split('T').first;
-            final icon = type == 'consultation'
-                ? LucideIcons.stethoscope
-                : type == 'er_visit'
-                    ? LucideIcons.heartPulse
-                    : LucideIcons.fileSearch;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ConsultCard(
-                padding: const EdgeInsets.all(14),
-                onTap: () => Navigator.of(context)
-                    .pushNamed(AppRoutes.healthIntelligence),
+          ConsultCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                for (int i = 0; i < _recentActivity.length; i++) ...[
+                  _timelineRow(
+                    _recentActivity[i],
+                    isLast: i == _recentActivity.length - 1,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _timelineRow(Map<String, dynamic> e, {required bool isLast}) {
+    final type = (e['eventType'] ?? '').toString();
+    final dateStr = (e['timestamp'] ?? '').toString().split('T').first;
+    final dotColor = type == 'consultation'
+        ? AppColors.brandPrimary
+        : type == 'er_visit'
+            ? AppColors.statusDanger
+            : AppColors.statusInfo;
+
+    return InkWell(
+      onTap: () =>
+          Navigator.of(context).pushNamed(AppRoutes.healthIntelligence),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Column(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.only(top: 5),
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 1.5,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: AppColors.borderSubtle,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, size: 18, color: AppColors.accentTeal),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -923,6 +1057,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
                             '${e['subtitle'] ?? ''} • $dateStr',
                             maxLines: 1,
@@ -935,15 +1070,17 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     ConsultStatusBadge.fromStatus(
                       (e['status'] ?? 'active').toString(),
                     ),
                   ],
                 ),
               ),
-            );
-          }),
-      ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -952,7 +1089,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ConsultSectionHeader(title: 'Quick Actions'),
+        const ConsultSectionHeader(title: 'Care Companion Tools'),
         const SizedBox(height: 10),
         _quickTile(
           LucideIcons.fileSearch,
@@ -1022,7 +1159,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                         const Icon(
                           LucideIcons.newspaper,
                           size: 16,
-                          color: AppColors.accentSky,
+                          color: AppColors.statusInfo,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1055,17 +1192,17 @@ class _PatientHomeState extends ConsumerState<PatientHome>
     VoidCallback onTap,
   ) {
     return ConsultCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(13),
       onTap: onTap,
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: AppColors.brandPrimary.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.accentTeal.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             ),
-            child: Icon(icon, size: 17, color: AppColors.accentTeal),
+            child: Icon(icon, size: 17, color: AppColors.brandPrimary),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -81,15 +81,15 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
   Color _sevColor(String sev) {
     switch (sev.toLowerCase()) {
       case 'critical':
-        return const Color(0xFFFF4C6A);
+        return AppColors.statusDanger;
       case 'high':
-        return Colors.orange;
+        return AppColors.statusWarning;
       case 'medium':
-        return const Color(0xFF3D40CC);
+        return AppColors.statusInfo;
       case 'low':
-        return const Color(0xFF00D4AA);
+        return AppColors.statusSuccess;
       default:
-        return Colors.grey;
+        return AppColors.textMuted;
     }
   }
 
@@ -106,13 +106,16 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: _card,
+          backgroundColor: AppColors.bgSurface,
           title: Text('Shift Handover Summary',
-              style: GoogleFonts.poppins(color: Colors.white, fontSize: 16)),
+              style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600)),
           content: SingleChildScrollView(
             child: Text(summary,
-                style:
-                    GoogleFonts.manrope(color: Colors.white70, fontSize: 13)),
+                style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary, fontSize: 13)),
           ),
           actions: [
             TextButton(
@@ -141,9 +144,12 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: _card,
+          backgroundColor: AppColors.bgSurface,
           title: Text('ER Check-In QR',
-              style: GoogleFonts.poppins(color: Colors.white, fontSize: 16)),
+              style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -156,7 +162,9 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
               SelectableText(
                 portalUrl,
                 style: GoogleFonts.manrope(
-                    color: const Color(0xFF00D4AA), fontSize: 11),
+                    color: AppColors.brandPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -194,10 +202,13 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          backgroundColor: _card,
+          backgroundColor: AppColors.bgSurface,
           title: Text(
             'Clinician Review Alert',
-            style: GoogleFonts.poppins(color: Colors.white, fontSize: 16),
+            style: GoogleFonts.poppins(
+                color: AppColors.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w600),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -207,17 +218,19 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                 Text(
                   (alert['message'] ?? '').toString(),
                   style: GoogleFonts.manrope(
-                      color: const Color(0xFFFF4C6A), fontSize: 13),
+                      color: AppColors.statusDanger,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: selectedAction,
-                  dropdownColor: _card,
-                  style: GoogleFonts.manrope(color: Colors.white),
+                  dropdownColor: AppColors.bgSurface,
+                  style: GoogleFonts.manrope(color: AppColors.textPrimary),
                   decoration: const InputDecoration(
                     labelText: 'Action',
                     filled: true,
-                    fillColor: Color(0xFF0C0B16),
+                    fillColor: AppColors.bgInput,
                   ),
                   items: const [
                     DropdownMenuItem(
@@ -236,12 +249,12 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: selectedDoctorId,
-                    dropdownColor: _card,
-                    style: GoogleFonts.manrope(color: Colors.white),
+                    dropdownColor: AppColors.bgSurface,
+                    style: GoogleFonts.manrope(color: AppColors.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Assign Doctor',
                       filled: true,
-                      fillColor: Color(0xFF0C0B16),
+                      fillColor: AppColors.bgInput,
                     ),
                     items: doctors
                         .map((d) => DropdownMenuItem<String>(
@@ -259,11 +272,11 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                 TextField(
                   controller: notesCtrl,
                   maxLines: 2,
-                  style: GoogleFonts.manrope(color: Colors.white),
+                  style: GoogleFonts.manrope(color: AppColors.textPrimary),
                   decoration: const InputDecoration(
                     labelText: 'Clinician Review Notes',
                     filled: true,
-                    fillColor: Color(0xFF0C0B16),
+                    fillColor: AppColors.bgInput,
                   ),
                 ),
               ],
@@ -340,25 +353,13 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                   child: Text(
                     '${session['patient_name'] ?? 'Guest'} (${session['checkInCode'] ?? ''})',
                     style: GoogleFonts.poppins(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w600),
                   ),
                 ),
-                Chip(
-                  backgroundColor: _sevColor(
-                          (session['severity'] ?? 'pending').toString())
-                      .withValues(alpha: 0.25),
-                  label: Text(
-                    (session['severity'] ?? 'pending')
-                        .toString()
-                        .toUpperCase(),
-                    style: TextStyle(
-                      color: _sevColor(
-                          (session['severity'] ?? 'pending').toString()),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                ConsultStatusBadge.fromStatus(
+                  (session['severity'] ?? 'pending').toString(),
                 ),
               ],
             ),
@@ -366,7 +367,8 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
               const SizedBox(height: 8),
               Text(
                 'Complaint: ${session['triage']['main_complaint'] ?? 'N/A'} | Pain: ${session['triage']['pain_level'] ?? 'N/A'}/10',
-                style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+                style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary, fontSize: 13),
               ),
             ],
             const SizedBox(height: 12),
@@ -394,15 +396,15 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00D4AA)),
+                      backgroundColor: AppColors.statusSuccess),
                   onPressed: () async {
                     await _api.markSeen(sessionId);
                     if (ctx.mounted) Navigator.pop(ctx);
                     _loadDashboard();
                   },
-                  icon: const Icon(Icons.check, size: 16, color: Colors.black),
+                  icon: const Icon(Icons.check, size: 16, color: Colors.white),
                   label: const Text('Mark Seen',
-                      style: TextStyle(color: Colors.black)),
+                      style: TextStyle(color: Colors.white)),
                 ),
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -418,15 +420,16 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
             const SizedBox(height: 10),
             Text(
               'Clinician Priority Confirmation (overrides AI suggestion)',
-              style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11.5),
+              style: GoogleFonts.manrope(
+                  color: AppColors.textSecondary, fontSize: 11.5),
             ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               children: ['low', 'medium', 'high', 'critical'].map((sev) {
                 return ActionChip(
-                  backgroundColor: _sevColor(sev).withValues(alpha: 0.16),
-                  side: BorderSide(color: _sevColor(sev).withValues(alpha: 0.55)),
+                  backgroundColor: _sevColor(sev).withValues(alpha: 0.1),
+                  side: BorderSide(color: _sevColor(sev).withValues(alpha: 0.4)),
                   label: Text(
                     sev.toUpperCase(),
                     style: GoogleFonts.manrope(
@@ -439,7 +442,8 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                     await CareLoopApiService().confirmErSeverity(sessionId, sev);
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (!mounted) return;
-                    ConsultToast.show(context, 'Priority confirmed: ${sev.toUpperCase()}');
+                    ConsultToast.show(
+                        context, 'Priority confirmed: ${sev.toUpperCase()}');
                     _loadDashboard();
                   },
                 );
@@ -449,30 +453,31 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
             TextField(
               controller: notesCtrl,
               maxLines: 2,
-              style: GoogleFonts.manrope(color: Colors.white),
+              style: GoogleFonts.manrope(color: AppColors.textPrimary),
               decoration: InputDecoration(
                 labelText: 'Clinician / Nurse Notes',
-                labelStyle: GoogleFonts.manrope(color: Colors.white60),
+                labelStyle: GoogleFonts.manrope(color: AppColors.textSecondary),
                 filled: true,
-                fillColor: const Color(0xFF0C0B16),
+                fillColor: AppColors.bgInput,
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       tooltip: 'Save observation',
-                      icon: const Icon(Icons.save, color: Color(0xFF00D4AA)),
+                      icon: const Icon(Icons.save, color: AppColors.brandPrimary),
                       onPressed: () async {
                         await _api.saveNurseNotes(
                             sessionId, notesCtrl.text.trim());
                         if (!mounted) return;
-                        ConsultToast.show(context, 'Observation saved to timeline');
+                        ConsultToast.show(
+                            context, 'Observation saved to timeline');
                         _loadDashboard(silent: true);
                       },
                     ),
                     IconButton(
                       tooltip: 'Save & Flag Alert for Review',
                       icon: const Icon(Icons.notification_important,
-                          color: Color(0xFFFFB020)),
+                          color: AppColors.statusWarning),
                       onPressed: () async {
                         await _api.saveNurseNotes(
                           sessionId,
@@ -480,8 +485,8 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                           requiresReview: true,
                         );
                         if (!mounted) return;
-                        ConsultToast.show(
-                            context, 'Observation saved & flagged alert created');
+                        ConsultToast.show(context,
+                            'Observation saved & flagged alert created');
                         _loadDashboard(silent: true);
                       },
                     ),
@@ -493,7 +498,7 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
             Text(
               'Triage & Monitoring Chat (${messages.length})',
               style: GoogleFonts.poppins(
-                  color: Colors.white, fontWeight: FontWeight.w600),
+                  color: AppColors.textPrimary, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             ...messages.map((m) {
@@ -503,9 +508,10 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: isUser
-                      ? const Color(0xFF1D1F8C).withValues(alpha: 0.45)
-                      : const Color(0xFF0C0B16),
+                      ? AppColors.statusInfoSoft
+                      : AppColors.bgSurfaceElevated,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.borderSubtle),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -515,8 +521,10 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                       children: [
                         Text(
                           '${(m['role'] ?? '').toString().toUpperCase()} • ${(m['agent'] ?? '').toString()}',
-                          style: GoogleFonts.oswald(
-                              color: Colors.white54, fontSize: 10),
+                          style: GoogleFonts.manrope(
+                              color: AppColors.textMuted,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700),
                         ),
                         if (isUser)
                           InkWell(
@@ -527,12 +535,13 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                               showDialog(
                                 context: context,
                                 builder: (c) => AlertDialog(
-                                  backgroundColor: _card,
+                                  backgroundColor: AppColors.bgSurface,
                                   title: const Text('English Translation',
-                                      style: TextStyle(color: Colors.white)),
+                                      style: TextStyle(
+                                          color: AppColors.textPrimary)),
                                   content: Text(tr,
                                       style: const TextStyle(
-                                          color: Colors.white70)),
+                                          color: AppColors.textSecondary)),
                                   actions: [
                                     TextButton(
                                         onPressed: () => Navigator.pop(c),
@@ -543,15 +552,16 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                             },
                             child: Text('Translate EN',
                                 style: GoogleFonts.manrope(
-                                    color: const Color(0xFF00D4AA),
-                                    fontSize: 11)),
+                                    color: AppColors.brandPrimary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600)),
                           ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text((m['content'] ?? '').toString(),
                         style: GoogleFonts.manrope(
-                            color: Colors.white, fontSize: 13)),
+                            color: AppColors.textPrimary, fontSize: 13)),
                   ],
                 ),
               );
@@ -652,125 +662,156 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
                                   ),
                                   if (_alerts.isNotEmpty) ...[
                                     const SizedBox(height: 16),
-                        Text(
-                          'Clinician-Reviewed Escalation Alerts (${_alerts.length})',
-                          style: GoogleFonts.poppins(
-                            color: const Color(0xFFFF4C6A),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ..._alerts.map((a) => Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFF4C6A)
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: const Color(0xFFFF4C6A)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${(a['alert_type'] ?? 'ALERT').toString().toUpperCase()} • ${(a['review_status'] ?? 'pending_review').toString().toUpperCase()}',
-                                    style: GoogleFonts.oswald(
-                                      color: const Color(0xFFFF4C6A),
-                                      fontSize: 11,
+                                    Text(
+                                      'Clinician-Reviewed Escalation Alerts (${_alerts.length})',
+                                      style: GoogleFonts.poppins(
+                                        color: AppColors.statusDanger,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
+                                    const SizedBox(height: 8),
+                                    ..._alerts.map((a) => Container(
+                                          margin:
+                                              const EdgeInsets.only(bottom: 10),
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.statusDangerSoft
+                                                .withValues(alpha: 0.7),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            border: Border.all(
+                                                color: AppColors.statusDanger
+                                                    .withValues(alpha: 0.45)),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${(a['alert_type'] ?? 'ALERT').toString().toUpperCase()} • ${(a['review_status'] ?? 'pending_review').toString().toUpperCase()}',
+                                                style: GoogleFonts.manrope(
+                                                  color: AppColors.statusDanger,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                (a['message'] ?? '').toString(),
+                                                style: GoogleFonts.manrope(
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                    fontSize: 13),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Align(
+                                                alignment:
+                                                    Alignment.centerRight,
+                                                child: ElevatedButton(
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppColors.statusDanger,
+                                                  ),
+                                                  onPressed: () =>
+                                                      _openReviewDialog(a),
+                                                  child: const Text(
+                                                      'Review / Escalate',
+                                                      style: TextStyle(
+                                                          color: Colors.white)),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )),
+                                  ],
+                                  const SizedBox(height: 16),
                                   Text(
-                                    (a['message'] ?? '').toString(),
-                                    style: GoogleFonts.manrope(
-                                        color: Colors.white, fontSize: 13),
+                                    'Waiting Queue (${_patients.length})',
+                                    style: GoogleFonts.poppins(
+                                      color: AppColors.textPrimary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                   const SizedBox(height: 8),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFFFF4C6A),
-                                      ),
-                                      onPressed: () => _openReviewDialog(a),
-                                      child: const Text('Review / Escalate',
-                                          style:
-                                              TextStyle(color: Colors.white)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )),
-                      ],
-                      const SizedBox(height: 16),
-                      Text(
-                        'Waiting Queue (${_patients.length})',
-                        style: GoogleFonts.poppins(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (_patients.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: _card,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Center(
-                            child: Text(
-                              'No patients waiting in ER queue',
-                              style: GoogleFonts.manrope(color: Colors.white54),
-                            ),
-                          ),
-                        )
-                      else
-                        ..._patients.map((p) {
-                          final sev = (p['severity'] ?? 'pending').toString();
-                          final color = _sevColor(sev);
-                          final triage = p['triage'] as Map<String, dynamic>?;
-                          return Card(
-                            color: _card,
-                            margin: const EdgeInsets.only(bottom: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(color: color.withValues(alpha: 0.5)),
-                            ),
-                            child: ListTile(
-                              onTap: () => _openPatientDetail(p),
-                              leading: CircleAvatar(
-                                backgroundColor: color.withValues(alpha: 0.2),
-                                child: Text(
-                                  '#${p['queue_position'] ?? '-'}',
-                                  style: GoogleFonts.poppins(
-                                      color: color,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              title: Text(
-                                '${p['patient_name'] ?? 'Guest'} • ${p['checkInCode'] ?? ''}',
-                                style: GoogleFonts.poppins(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                '${sev.toUpperCase()} (${p['severity_score'] ?? 0}/100) • ${triage?['main_complaint'] ?? 'Triage in progress'}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.manrope(
-                                    color: Colors.white70, fontSize: 12),
-                              ),
-                              trailing: const Icon(Icons.chevron_right,
-                                  color: Colors.white54),
-                            ),
-                          );
-                        }),
+                                  if (_patients.isEmpty)
+                                    const ConsultEmptyState(
+                                      icon: LucideIcons.heartPulse,
+                                      title: 'No patients waiting in ER queue',
+                                      message:
+                                          'Incoming QR check-ins and triaged cases appear here.',
+                                    )
+                                  else
+                                    ..._patients.map((p) {
+                                      final sev =
+                                          (p['severity'] ?? 'pending')
+                                              .toString();
+                                      final color = _sevColor(sev);
+                                      final triage =
+                                          p['triage'] as Map<String, dynamic>?;
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 10),
+                                        child: ConsultCard(
+                                          borderColor:
+                                              color.withValues(alpha: 0.4),
+                                          padding: const EdgeInsets.all(12),
+                                          onTap: () => _openPatientDetail(p),
+                                          child: Row(
+                                            children: [
+                                              CircleAvatar(
+                                                backgroundColor: color
+                                                    .withValues(alpha: 0.14),
+                                                child: Text(
+                                                  '#${p['queue_position'] ?? '-'}',
+                                                  style: GoogleFonts.poppins(
+                                                      color: color,
+                                                      fontWeight:
+                                                          FontWeight.w700),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      '${p['patient_name'] ?? 'Guest'} • ${p['checkInCode'] ?? ''}',
+                                                      style:
+                                                          GoogleFonts.poppins(
+                                                              color: AppColors
+                                                                  .textPrimary,
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600),
+                                                    ),
+                                                    Text(
+                                                      '${sev.toUpperCase()} (${p['severity_score'] ?? 0}/100) • ${triage?['main_complaint'] ?? 'Triage in progress'}',
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style:
+                                                          GoogleFonts.manrope(
+                                                              color: AppColors
+                                                                  .textSecondary,
+                                                              fontSize: 12),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const Icon(
+                                                  LucideIcons.chevronRight,
+                                                  size: 16,
+                                                  color: AppColors.textMuted),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }),
                                 ],
                               ),
                             ),
@@ -816,20 +857,22 @@ class _NurseErDashboardScreenState extends State<NurseErDashboardScreen> {
 
   Widget _statBox(String label, String val, Color c) {
     return Expanded(
-      child: Container(
+      child: ConsultCard(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        decoration: BoxDecoration(
-          color: _card,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.withValues(alpha: 0.4)),
-        ),
+        borderColor: c.withValues(alpha: 0.35),
         child: Column(
           children: [
             Text(val,
                 style: GoogleFonts.poppins(
-                    color: c, fontSize: 20, fontWeight: FontWeight.bold)),
+                    color: c,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    fontFeatures: const [FontFeature.tabularFigures()])),
             Text(label,
-                style: GoogleFonts.manrope(color: Colors.white70, fontSize: 11)),
+                style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600)),
           ],
         ),
       ),

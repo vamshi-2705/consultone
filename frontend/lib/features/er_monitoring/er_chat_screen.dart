@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -22,9 +23,9 @@ class ErChatScreen extends StatefulWidget {
 }
 
 class _ErChatScreenState extends State<ErChatScreen> {
-  static const Color _bg = Color(0xFF0F0024);
-  static const Color _primary = Color(0xFF1D1F8C);
-  static const Color _surface = Color(0xFF1A0F32);
+  static const Color _bg = AppColors.bgPrimary;
+  static const Color _primary = AppColors.navBackground;
+  static const Color _surface = AppColors.bgSurface;
 
   final ErApiService _api = ErApiService();
   final TextEditingController _msgCtrl = TextEditingController();
@@ -146,21 +147,6 @@ class _ErChatScreenState extends State<ErChatScreen> {
     });
   }
 
-  Color _severityColor(String sev) {
-    switch (sev.toLowerCase()) {
-      case 'critical':
-        return const Color(0xFFFF4C6A);
-      case 'high':
-        return Colors.orange;
-      case 'medium':
-        return const Color(0xFF3D40CC);
-      case 'low':
-        return const Color(0xFF00D4AA);
-      default:
-        return Colors.grey;
-    }
-  }
-
   List<Map<String, String>> _quickReplies() {
     if (_language == 'hi') {
       return [
@@ -194,19 +180,24 @@ class _ErChatScreenState extends State<ErChatScreen> {
       backgroundColor: _bg,
       appBar: AppBar(
         backgroundColor: _primary,
+        foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'ER Check-In • ${widget.checkInCode}',
               style: GoogleFonts.poppins(
-                  fontSize: 15, fontWeight: FontWeight.w600),
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600),
             ),
             Text(
               queuePos != null
                   ? 'Queue #$queuePos • ${status.toUpperCase()}'
                   : status.toUpperCase(),
-              style: GoogleFonts.manrope(fontSize: 11, color: Colors.white70),
+              style: GoogleFonts.manrope(
+                  fontSize: 11, color: AppColors.navTextMuted),
             ),
           ],
         ),
@@ -215,17 +206,17 @@ class _ErChatScreenState extends State<ErChatScreen> {
             margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: _severityColor(severity).withValues(alpha: 0.2),
+              color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _severityColor(severity)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
             ),
             child: Center(
               child: Text(
                 severity.toUpperCase(),
-                style: GoogleFonts.oswald(
+                style: GoogleFonts.manrope(
                   fontSize: 11,
-                  color: _severityColor(severity),
-                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -239,13 +230,15 @@ class _ErChatScreenState extends State<ErChatScreen> {
                 if (status != 'waiting')
                   Container(
                     width: double.infinity,
-                    color: const Color(0xFF00D4AA).withValues(alpha: 0.15),
+                    color: AppColors.accentTealSoft,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 10),
                     child: Text(
                       'Session status: ${status.toUpperCase()}. Please follow clinician instructions.',
                       style: GoogleFonts.manrope(
-                          color: const Color(0xFF00D4AA), fontSize: 13),
+                          color: AppColors.brandPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600),
                     ),
                   ),
                 Expanded(
@@ -263,11 +256,12 @@ class _ErChatScreenState extends State<ErChatScreen> {
                             decoration: BoxDecoration(
                               color: _surface,
                               borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.borderSubtle),
                             ),
                             child: Text(
                               'Thinking...',
                               style: GoogleFonts.manrope(
-                                  color: Colors.white54, fontSize: 13),
+                                  color: AppColors.textMuted, fontSize: 13),
                             ),
                           ),
                         );
@@ -291,13 +285,13 @@ class _ErChatScreenState extends State<ErChatScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: isCallback
-                                ? const Color(0xFFFF4C6A).withValues(alpha: 0.25)
+                                ? AppColors.statusDangerSoft
                                 : (isUser ? _primary : _surface),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isCallback
-                                  ? const Color(0xFFFF4C6A)
-                                  : Colors.white12,
+                                  ? AppColors.statusDanger
+                                  : (isUser ? _primary : AppColors.borderSubtle),
                             ),
                           ),
                           child: Column(
@@ -308,19 +302,22 @@ class _ErChatScreenState extends State<ErChatScreen> {
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text(
                                     agent.toUpperCase(),
-                                    style: GoogleFonts.oswald(
+                                    style: GoogleFonts.manrope(
                                       fontSize: 10,
-                                      letterSpacing: 1.2,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.9,
                                       color: isCallback
-                                          ? const Color(0xFFFF4C6A)
-                                          : const Color(0xFF00D4AA),
+                                          ? AppColors.statusDanger
+                                          : AppColors.brandPrimary,
                                     ),
                                   ),
                                 ),
                               Text(
                                 (m['content'] ?? '').toString(),
                                 style: GoogleFonts.manrope(
-                                  color: Colors.white,
+                                  color: isUser
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
                                   fontSize: 14,
                                   height: 1.4,
                                 ),
@@ -335,8 +332,12 @@ class _ErChatScreenState extends State<ErChatScreen> {
                 if (triageComplete && status == 'waiting')
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    color: _surface,
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: const BoxDecoration(
+                      color: _surface,
+                      border: Border(
+                          top: BorderSide(color: AppColors.borderSubtle)),
+                    ),
                     child: Row(
                       children: _quickReplies().map((q) {
                         final isDanger = q['danger'] == '1';
@@ -350,12 +351,12 @@ class _ErChatScreenState extends State<ErChatScreen> {
                                       isWatcher: true),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: isDanger
-                                    ? const Color(0xFFFF4C6A)
-                                    : Colors.white,
+                                    ? AppColors.statusDanger
+                                    : AppColors.textPrimary,
                                 side: BorderSide(
                                   color: isDanger
-                                      ? const Color(0xFFFF4C6A)
-                                      : Colors.white24,
+                                      ? AppColors.statusDanger
+                                      : AppColors.borderStrong,
                                 ),
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 8),
@@ -376,7 +377,8 @@ class _ErChatScreenState extends State<ErChatScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   decoration: const BoxDecoration(
                     color: _surface,
-                    border: Border(top: BorderSide(color: Colors.white12)),
+                    border:
+                        Border(top: BorderSide(color: AppColors.borderSubtle)),
                   ),
                   child: Row(
                     children: [
@@ -384,7 +386,8 @@ class _ErChatScreenState extends State<ErChatScreen> {
                         child: TextField(
                           controller: _msgCtrl,
                           enabled: status == 'waiting',
-                          style: GoogleFonts.manrope(color: Colors.white),
+                          style: GoogleFonts.manrope(
+                              color: AppColors.textPrimary),
                           onSubmitted: (v) => _sendMessage(v),
                           decoration: InputDecoration(
                             hintText: _language == 'hi'
@@ -393,14 +396,15 @@ class _ErChatScreenState extends State<ErChatScreen> {
                                     ? 'మీ సందేశం టైప్ చేయండి...'
                                     : 'Type your message...'),
                             hintStyle:
-                                GoogleFonts.manrope(color: Colors.white38),
+                                GoogleFonts.manrope(color: AppColors.textMuted),
                             filled: true,
-                            fillColor: const Color(0xFF0C0B16),
+                            fillColor: AppColors.bgInput,
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 10),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide.none,
+                              borderSide: const BorderSide(
+                                  color: AppColors.borderSubtle),
                             ),
                           ),
                         ),

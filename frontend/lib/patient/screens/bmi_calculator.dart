@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:numberpicker/numberpicker.dart';
+import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/widgets/consultone_ui.dart';
 
 
 class BMICalculator extends StatefulWidget {
@@ -27,156 +29,142 @@ class _BMICalculatorState extends State<BMICalculator> {
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryColor = Color(0xFF1D1F8C);
-    const Color darkColor = Color(0xFF080826);
-    
+    const Color primaryColor = AppColors.brandPrimary;
+
     return Scaffold(
-      backgroundColor: darkColor,
+      backgroundColor: AppColors.bgPrimary,
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(25.0),
+          child: ConsultMaxWidthContainer(
+            maxWidth: 720,
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!widget.embedded) ...[
                   InkWell(
                     onTap: () => Navigator.pop(context),
-                    child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
+                    child: const FaIcon(FontAwesomeIcons.arrowLeft,
+                        color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 12.0),
                 ],
                 Text(
                   'BMI Calculator',
-                  style: TextStyle(
-                    fontSize: 28,
-                    color: Colors.white,
-                    fontFamily: GoogleFonts.manrope(
-                      fontWeight: FontWeight.bold,
-                    ).fontFamily,
+                  style: GoogleFonts.poppins(
+                    fontSize: 24,
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 5.0),
+                const SizedBox(height: 4.0),
                 Text(
                   'Calculate your Body Mass Index',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.white70,
-                    fontFamily: GoogleFonts.manrope(
-                      fontWeight: FontWeight.w500,
-                    ).fontFamily,
+                  style: GoogleFonts.manrope(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 20.0),
-                // Height Picker
-                Text(
-                  'Height (cm)',
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: GoogleFonts.manrope().fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 12.0),
-                NumberPicker(
-                  minValue: 50,
-                  maxValue: 250,
-                  value: heightController.text.isEmpty ? 170 : int.parse(heightController.text),
-                  itemHeight: 60,
-                  axis: Axis.horizontal,
-                  selectedTextStyle: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    fontFamily: GoogleFonts.manrope().fontFamily,
-                  ),
-                  textStyle: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey,
-                    fontFamily: GoogleFonts.manrope().fontFamily,
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      heightController.text = value.toString();
-                    });
-                  },
-                ),
-                const SizedBox(height: 20.0),
-                // Weight Picker
-                Text(
-                  'Weight (kg)',
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: GoogleFonts.manrope().fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 12.0),
-                NumberPicker(
-                  minValue: 20,
-                  maxValue: 200,
-                  value: weightController.text.isEmpty ? 70 : int.parse(weightController.text),
-                  itemHeight: 60,
-                  axis: Axis.horizontal,
-                  selectedTextStyle: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    fontFamily: GoogleFonts.manrope().fontFamily,
-                  ),
-                  textStyle: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey,
-                    fontFamily: GoogleFonts.manrope().fontFamily,
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      weightController.text = value.toString();
-                    });
-                  },
-                ),
-                const SizedBox(height: 30.0),
-                // Calculate Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        ispressed = true;
-                      });
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                ConsultCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Height (cm)',
+                        style: GoogleFonts.manrope(
+                          color: primaryColor,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      elevation: 4,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        //  const Icon(FontAwesomeIcons.calculator, size: 20),
-                        // const SizedBox(width: 12),
-                        Text(
-                          'CALCULATE BMI',
-                          style: GoogleFonts.inter(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                            color: Colors.white,
+                      const SizedBox(height: 10.0),
+                      NumberPicker(
+                        minValue: 50,
+                        maxValue: 250,
+                        value: heightController.text.isEmpty
+                            ? 170
+                            : int.parse(heightController.text),
+                        itemHeight: 56,
+                        axis: Axis.horizontal,
+                        selectedTextStyle: GoogleFonts.poppins(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        textStyle: GoogleFonts.manrope(
+                          fontSize: 15,
+                          color: AppColors.textMuted,
+                        ),
+                        onChanged: (value) {
+                          setState(() {
+                            heightController.text = value.toString();
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 18.0),
+                      Text(
+                        'Weight (kg)',
+                        style: GoogleFonts.manrope(
+                          color: primaryColor,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10.0),
+                      NumberPicker(
+                        minValue: 20,
+                        maxValue: 200,
+                        value: weightController.text.isEmpty
+                            ? 70
+                            : int.parse(weightController.text),
+                        itemHeight: 56,
+                        axis: Axis.horizontal,
+                        selectedTextStyle: GoogleFonts.poppins(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        textStyle: GoogleFonts.manrope(
+                          fontSize: 15,
+                          color: AppColors.textMuted,
+                        ),
+                        onChanged: (value) {
+                          setState(() {
+                            weightController.text = value.toString();
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 22.0),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              ispressed = true;
+                            });
+                          },
+                          child: Text(
+                            'CALCULATE BMI',
+                            style: GoogleFonts.manrope(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 30.0),
-                // Result Display
-                if (ispressed && heightController.text.isNotEmpty && weightController.text.isNotEmpty)
+                const SizedBox(height: 24.0),
+                if (ispressed &&
+                    heightController.text.isNotEmpty &&
+                    weightController.text.isNotEmpty)
                   _buildResultCard(),
               ],
             ),
@@ -212,103 +200,70 @@ class _BMICalculatorState extends State<BMICalculator> {
       bmiIcon = FontAwesomeIcons.faceFrown;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(24.0),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF111023),
-            const Color(0xFF1A0F32),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFF1D1F8C).withOpacity(0.3),
-          width: 1.5,
-        ),
-      ),
+    return ConsultCard(
+      padding: const EdgeInsets.all(22.0),
       child: Column(
         children: [
-          // Icon
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: bmiColor.withOpacity(0.2),
+              color: bmiColor.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
             child: FaIcon(
               bmiIcon,
-              size: 40,
+              size: 36,
               color: bmiColor,
             ),
           ),
-          const SizedBox(height: 16),
-          // BMI Label
+          const SizedBox(height: 14),
           Text(
             'Your BMI',
             style: GoogleFonts.manrope(
-              color: Colors.grey[400],
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 8),
-          // BMI Value
+          const SizedBox(height: 6),
           Text(
             bmiValue.toStringAsFixed(1),
-            style: GoogleFonts.manrope(
-              color: Colors.white,
-              fontSize: 48,
+            style: GoogleFonts.poppins(
+              color: AppColors.textPrimary,
+              fontSize: 44,
               fontWeight: FontWeight.bold,
               height: 1,
             ),
           ),
           const SizedBox(height: 12),
-          // Category Badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            decoration: BoxDecoration(
-              color: bmiColor.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: bmiColor.withOpacity(0.4)),
-            ),
-            child: Text(
-              bmiCategory.toUpperCase(),
-              style: GoogleFonts.manrope(
-                color: bmiColor,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
-              ),
-            ),
+          ConsultStatusBadge(
+            label: bmiCategory.toUpperCase(),
+            color: bmiColor,
           ),
           const SizedBox(height: 16),
-          // BMI Categories Reference
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF1A0F32),
+              color: AppColors.bgInput,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'BMI Categories',
-                  style: GoogleFonts.manrope(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                  style: GoogleFonts.poppins(
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 8),
-                _buildCategoryRow(Colors.blue, 'Underweight', '< 18.5'),
-                _buildCategoryRow(Colors.green, 'Normal', '18.5 - 24.9'),
-                _buildCategoryRow(Colors.orange, 'Overweight', '25 - 29.9'),
-                _buildCategoryRow(Colors.red, 'Obese', '≥ 30'),
+                _buildCategoryRow(AppColors.statusInfo, 'Underweight', '< 18.5'),
+                _buildCategoryRow(AppColors.statusSuccess, 'Normal', '18.5 - 24.9'),
+                _buildCategoryRow(AppColors.statusWarning, 'Overweight', '25 - 29.9'),
+                _buildCategoryRow(AppColors.statusDanger, 'Obese', '≥ 30'),
               ],
             ),
           ),

@@ -22,8 +22,6 @@ class ErCheckinScreen extends StatefulWidget {
 
 class _ErCheckinScreenState extends State<ErCheckinScreen> {
   static const Color _bg = AppColors.bgPrimary;
-  static const Color _primary = AppColors.brandPrimary;
-  static const Color _card = AppColors.bgSurface;
 
   final ErApiService _api = ErApiService();
   final _nameCtrl = TextEditingController();
@@ -126,10 +124,11 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: _card,
+          backgroundColor: AppColors.bgSurface,
           title: Text(
             res['hospitalName']?.toString() ?? 'ER QR Check-In',
-            style: GoogleFonts.poppins(color: Colors.white, fontSize: 16),
+            style: GoogleFonts.poppins(
+                color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -142,14 +141,17 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
               const SizedBox(height: 12),
               Text(
                 'Scan with any mobile browser for zero-app ER triage:',
-                style: GoogleFonts.manrope(color: Colors.white70, fontSize: 12),
+                style: GoogleFonts.manrope(
+                    color: AppColors.textSecondary, fontSize: 12),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
               SelectableText(
                 portalUrl,
                 style: GoogleFonts.manrope(
-                    color: const Color(0xFF00D4AA), fontSize: 11),
+                    color: AppColors.brandPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -198,7 +200,7 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
                   Text(
                     'Start Emergency Waiting Room Check-In',
                     style: GoogleFonts.poppins(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 16.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -206,12 +208,16 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'AI asks 5 quick questions in your language, prioritizes the nurse queue, and checks in periodically.',
-                    style: GoogleFonts.manrope(color: Colors.white60, fontSize: 13),
+                    style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     'Select Language',
-                    style: GoogleFonts.manrope(color: Colors.white70, fontSize: 13),
+                    style: GoogleFonts.manrope(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -226,7 +232,7 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: _nameCtrl,
-                    style: GoogleFonts.manrope(color: Colors.white),
+                    style: GoogleFonts.manrope(color: AppColors.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Patient Name (optional)',
                     ),
@@ -254,7 +260,7 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
                   Text(
                     'Resume Existing ER Session',
                     style: GoogleFonts.poppins(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -266,7 +272,7 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
                         child: TextField(
                           controller: _codeCtrl,
                           textCapitalization: TextCapitalization.characters,
-                          style: GoogleFonts.manrope(color: Colors.white),
+                          style: GoogleFonts.manrope(color: AppColors.textPrimary),
                           decoration: const InputDecoration(
                             hintText: 'e.g. ER-A1234',
                           ),
@@ -310,21 +316,21 @@ class _ErCheckinScreenState extends State<ErCheckinScreen> {
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _language = code),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: active ? _primary : const Color(0xFF0C0B16),
-            borderRadius: BorderRadius.circular(10),
+            color: active ? AppColors.navBackground : AppColors.bgInput,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             border: Border.all(
-              color: active ? const Color(0xFF3D40CC) : Colors.white24,
+              color: active ? AppColors.navBackground : AppColors.borderSubtle,
             ),
           ),
           child: Text(
             label,
             textAlign: TextAlign.center,
             style: GoogleFonts.manrope(
-              color: Colors.white,
+              color: active ? Colors.white : AppColors.textSecondary,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
           ),

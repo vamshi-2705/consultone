@@ -1,0 +1,44 @@
+name: Deploy ConsultOne Web to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: flutter pub get
+
+      - name: Analyze & Run Widget Tests
+        working-directory: frontend
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Flutter Web (Production Render Backend)
+        working-directory: frontend
+        run: flutter build web --release --no-tree-shake-icons --dart-define=API_BASE_URL=https://consultone-backend.onrender.com
+
+      - name: Deploy to Firebase Hosting (add-android-app-d7a3f)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ADD_ANDROID_APP_D7A3F }}
+          channelId: live
+          projectId: add-android-app-d7a3f
+          entryPoint: frontend

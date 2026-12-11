@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-// ── Colour palette 
-const Color kBg = Color(0xFF03020F);          // very deep navy-black
-const Color kSurface = Color(0xFF080826);      // slightly lighter surface
-const Color kAccent = Color(0xFF1D1F8C);
-const Color kAccentBright = Color(0xFF3D40CC);
-const Color kCardBg = Color(0x1A1D1F8C);      // 10 % opacity – darker cards
-const Color kCardBorder = Color(0x331D1F8C);  // 20 % opacity border
-const Color kEmergency = Color(0xFFFF4C6A);
-const Color kNormal = Color(0xFF00D4AA);
-const Color kWhite = Colors.white;
+// ── Colour palette
+const Color kBg = AppColors.bgPrimary;
+const Color kSurface = AppColors.bgSurface;
+const Color kAccent = AppColors.brandPrimary;
+const Color kAccentBright = AppColors.brandPrimary;
+const Color kCardBg = AppColors.bgSurfaceElevated;
+const Color kCardBorder = AppColors.borderSubtle;
+const Color kEmergency = AppColors.statusDanger;
+const Color kNormal = AppColors.statusSuccess;
+const Color kWhite = AppColors.textPrimary;
 
 
 // ── Responsive helpers
@@ -67,7 +67,7 @@ class _DocResponseScreenState extends State<DocResponseScreen> {
                 style: GoogleFonts.oswald(
                   fontSize: context.sp(11),
                   letterSpacing: 2.5,
-                  color: kAccentBright.withOpacity(0.75),
+                  color: kAccentBright,
                 ),
               ),
               SizedBox(height: context.sp(4)),
@@ -76,7 +76,7 @@ class _DocResponseScreenState extends State<DocResponseScreen> {
                 'Review the patient form and send your response.',
                 style: GoogleFonts.manrope(
                   fontSize: context.sp(12.5),
-                  color: kWhite.withOpacity(0.45),
+                  color: AppColors.textSecondary,
                 ),
               ),
 
@@ -205,14 +205,14 @@ class _PatientCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(context.sp(18)),
       decoration: BoxDecoration(
-        color: const Color(0xFF0C0B38),
+        color: AppColors.bgSurface,
         borderRadius: BorderRadius.circular(context.sp(18)),
         border: Border.all(color: kCardBorder),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: kAccent.withOpacity(0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 6),
+            color: Color(0x090F1E36),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -229,7 +229,7 @@ class _PatientCard extends StatelessWidget {
                 style: GoogleFonts.oswald(
                   fontSize: context.sp(11),
                   letterSpacing: 1.5,
-                  color: kWhite.withOpacity(0.35),
+                  color: AppColors.textMuted,
                 ),
               ),
               _MiniBadge(
@@ -255,7 +255,7 @@ class _PatientCard extends StatelessWidget {
             "Age 32",
             style: GoogleFonts.manrope(
               fontSize: context.sp(12),
-              color: kWhite.withOpacity(0.5),
+              color: AppColors.textSecondary,
             ),
           ),
 
@@ -265,25 +265,25 @@ class _PatientCard extends StatelessWidget {
             children: [
               Icon(Icons.calendar_today_rounded,
                   size: context.sp(12),
-                  color: kWhite.withOpacity(0.35)),
+                  color: AppColors.textMuted),
               SizedBox(width: context.sp(5)),
               Text(
                 "19 Feb 2026",
                 style: GoogleFonts.inter(
                   fontSize: context.sp(11.5),
-                  color: kWhite.withOpacity(0.45),
+                  color: AppColors.textSecondary,
                 ),
               ),
               SizedBox(width: context.sp(14)),
               Icon(Icons.access_time_rounded,
                   size: context.sp(12),
-                  color: kWhite.withOpacity(0.35)),
+                  color: AppColors.textMuted),
               SizedBox(width: context.sp(5)),
               Text(
                 "05:45 PM",
                 style: GoogleFonts.inter(
                   fontSize: context.sp(11.5),
-                  color: kWhite.withOpacity(0.45),
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
@@ -353,14 +353,14 @@ class _ResponseCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(context.sp(18)),
       decoration: BoxDecoration(
-        color: const Color(0xFF0C0B38),
+        color: AppColors.bgSurface,
         borderRadius: BorderRadius.circular(context.sp(18)),
         border: Border.all(color: kCardBorder),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: kAccent.withOpacity(0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 6),
+            color: Color(0x090F1E36),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -382,7 +382,7 @@ class _ResponseCard extends StatelessWidget {
             "Upload the prescription and write what the patient should do and avoid.",
             style: GoogleFonts.manrope(
               fontSize: context.sp(12),
-              color: kWhite.withOpacity(0.45),
+              color: AppColors.textSecondary,
             ),
           ),
 
@@ -391,7 +391,7 @@ class _ResponseCard extends StatelessWidget {
           /// Multiline Input
           Container(
             decoration: BoxDecoration(
-              color: kSurface,
+              color: AppColors.bgPrimary,
               borderRadius: BorderRadius.circular(context.sp(16)),
               border: Border.all(color: kCardBorder),
             ),
@@ -406,7 +406,7 @@ class _ResponseCard extends StatelessWidget {
                 hintText:
                     "Type your instructions here (what to do / what not to do)...",
                 hintStyle: GoogleFonts.manrope(
-                  color: kWhite.withOpacity(0.3),
+                  color: AppColors.textMuted,
                 ),
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.all(context.sp(14)),
@@ -449,18 +449,20 @@ class _ResponseCard extends StatelessWidget {
                 padding: EdgeInsets.symmetric(
                     vertical: context.sp(14)),
                 backgroundColor: kAccentBright,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
                 ),
-                elevation: 6,
+                elevation: 2,
               ),
               onPressed: () {},
-              icon: const Icon(Icons.send_rounded),
+              icon: const Icon(Icons.send_rounded, color: Colors.white),
               label: Text(
                 "Give response",
                 style: GoogleFonts.manrope(
                   fontSize: context.sp(14),
                   fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -499,7 +501,7 @@ class _MiniBadge extends StatelessWidget {
             label,
             style: GoogleFonts.inter(
               fontSize: context.sp(11),
-              color: kWhite.withOpacity(0.75),
+              color: AppColors.textSecondary,
             ),
           ),
         ],

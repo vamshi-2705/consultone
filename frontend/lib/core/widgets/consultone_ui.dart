@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 
-/// Unified surface card with subtle border, hover state, and zero noisy gradients.
+/// Crisp clinical surface container with hairline border and subtle elevation.
 class ConsultCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -23,31 +23,41 @@ class ConsultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppSpacing.radiusLg);
-    return Material(
-      color: backgroundColor ?? AppColors.bgSurface,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor ?? AppColors.bgSurface,
         borderRadius: radius,
-        hoverColor: AppColors.bgSurfaceElevated.withValues(alpha: 0.65),
-        splashColor: AppColors.brandPrimary.withValues(alpha: 0.14),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: borderColor ?? AppColors.borderSubtle,
-              width: 1,
-            ),
+        border: Border.all(
+          color: borderColor ?? AppColors.borderSubtle,
+          width: 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x090F1E36),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
-          child: child,
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          hoverColor: AppColors.bgSurfaceElevated.withValues(alpha: 0.7),
+          splashColor: AppColors.accentTeal.withValues(alpha: 0.08),
+          child: Padding(
+            padding: padding,
+            child: child,
+          ),
         ),
       ),
     );
   }
 }
 
-/// Consistent page header with breadcrumb navigation, title, subtitle, and optional action.
+/// Editorial clinical page header with breadcrumbs, title, subtitle, and actions.
 class ConsultPageHeader extends StatelessWidget {
   final List<String> breadcrumbs;
   final String title;
@@ -88,10 +98,10 @@ class ConsultPageHeader extends StatelessWidget {
                     style: GoogleFonts.manrope(
                       fontSize: 12,
                       color: i == breadcrumbs.length - 1
-                          ? AppColors.accentTeal
+                          ? AppColors.brandPrimary
                           : AppColors.textMuted,
                       fontWeight: i == breadcrumbs.length - 1
-                          ? FontWeight.w600
+                          ? FontWeight.w700
                           : FontWeight.w500,
                     ),
                   ),
@@ -102,13 +112,13 @@ class ConsultPageHeader extends StatelessWidget {
             Text(
               title,
               style: GoogleFonts.poppins(
-                fontSize: compact ? 20 : 22,
+                fontSize: compact ? 20 : 23,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
-                letterSpacing: -0.3,
+                letterSpacing: -0.4,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               subtitle,
               style: GoogleFonts.manrope(
@@ -157,7 +167,7 @@ class ConsultPageHeader extends StatelessWidget {
   }
 }
 
-/// Statistics KPI card used on dashboards.
+/// Restrained KPI metric card using tabular figures and crisp semantic accent.
 class ConsultStatCard extends StatelessWidget {
   final String label;
   final String value;
@@ -180,7 +190,7 @@ class ConsultStatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConsultCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -188,15 +198,6 @@ class ConsultStatCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Icon(icon, size: 17, color: accentColor),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   label,
@@ -209,6 +210,15 @@ class ConsultStatCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                ),
+                child: Icon(icon, size: 15, color: accentColor),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -219,22 +229,24 @@ class ConsultStatCard extends StatelessWidget {
               child: Text(
                 value,
                 style: GoogleFonts.poppins(
-                  fontSize: 22,
+                  fontSize: 23,
                   fontWeight: FontWeight.w700,
-                  height: 1.15,
+                  height: 1.1,
                   color: AppColors.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
           ),
           if (helper != null && helper!.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               helper!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.manrope(
                 fontSize: 11.5,
+                fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
               ),
             ),
@@ -245,7 +257,7 @@ class ConsultStatCard extends StatelessWidget {
   }
 }
 
-/// Unified clinical status badge pill.
+/// High-contrast semantic status pill for light clinical surfaces.
 class ConsultStatusBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -274,7 +286,8 @@ class ConsultStatusBadge extends StatelessWidget {
         s.contains('attention') ||
         s.contains('moderate') ||
         s.contains('warn') ||
-        s.contains('waiting')) {
+        s.contains('waiting') ||
+        s.contains('overdue')) {
       return ConsultStatusBadge(
         label: status.replaceAll('_', ' ').toUpperCase(),
         color: AppColors.statusWarning,
@@ -286,27 +299,28 @@ class ConsultStatusBadge extends StatelessWidget {
         s.contains('normal') ||
         s.contains('complet') ||
         s.contains('low') ||
-        s.contains('resolv')) {
+        s.contains('resolv') ||
+        s.contains('verif')) {
       return ConsultStatusBadge(
         label: status.replaceAll('_', ' ').toUpperCase(),
-        color: AppColors.accentTeal,
+        color: AppColors.statusSuccess,
         icon: LucideIcons.circleCheck,
       );
     }
     return ConsultStatusBadge(
       label: status.replaceAll('_', ' ').toUpperCase(),
-      color: AppColors.accentSky,
+      color: AppColors.statusInfo,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.38)),
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -315,17 +329,261 @@ class ConsultStatusBadge extends StatelessWidget {
             Icon(icon, size: 11, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              color: color,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                color: color,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.25,
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+enum ConsultAlertSeverity { info, success, warning, error }
+
+/// Persistent inline clinical alert banner for forms, SLAs, and triage warnings.
+class ConsultInlineAlert extends StatelessWidget {
+  final String message;
+  final String? title;
+  final ConsultAlertSeverity severity;
+  final Widget? trailing;
+
+  const ConsultInlineAlert({
+    super.key,
+    required this.message,
+    this.title,
+    this.severity = ConsultAlertSeverity.info,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color accent, Color bg, IconData icon) = switch (severity) {
+      ConsultAlertSeverity.error => (
+          AppColors.statusDanger,
+          AppColors.statusDangerSoft,
+          LucideIcons.circleAlert,
+        ),
+      ConsultAlertSeverity.warning => (
+          AppColors.statusWarning,
+          AppColors.statusWarningSoft,
+          LucideIcons.triangleAlert,
+        ),
+      ConsultAlertSeverity.success => (
+          AppColors.statusSuccess,
+          AppColors.statusSuccessSoft,
+          LucideIcons.circleCheck,
+        ),
+      ConsultAlertSeverity.info => (
+          AppColors.statusInfo,
+          AppColors.statusInfoSoft,
+          LucideIcons.info,
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: bg.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 17, color: accent),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null && title!.isNotEmpty) ...[
+                  Text(
+                    title!,
+                    style: GoogleFonts.poppins(
+                      color: AppColors.textPrimary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                ],
+                Text(
+                  message,
+                  style: GoogleFonts.manrope(
+                    color: AppColors.textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Column definition for [ConsultDataTable].
+class ConsultTableColumn<T> {
+  final String label;
+  final int flex;
+  final Alignment alignment;
+  final Widget Function(BuildContext context, T row) cellBuilder;
+
+  const ConsultTableColumn({
+    required this.label,
+    required this.cellBuilder,
+    this.flex = 1,
+    this.alignment = Alignment.centerLeft,
+  });
+}
+
+/// Structured clinical data table for desktop/tablet with clean mobile cards.
+class ConsultDataTable<T> extends StatelessWidget {
+  final List<ConsultTableColumn<T>> columns;
+  final List<T> rows;
+  final void Function(T row)? onRowTap;
+  final Widget Function(BuildContext context, T row)? mobileRowBuilder;
+  final String emptyTitle;
+  final String emptyMessage;
+  final IconData emptyIcon;
+
+  const ConsultDataTable({
+    super.key,
+    required this.columns,
+    required this.rows,
+    this.onRowTap,
+    this.mobileRowBuilder,
+    this.emptyTitle = 'No records yet',
+    this.emptyMessage = 'Operational entries will appear here once recorded.',
+    this.emptyIcon = LucideIcons.table2,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) {
+      return ConsultEmptyState(
+        icon: emptyIcon,
+        title: emptyTitle,
+        message: emptyMessage,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useMobileList =
+            constraints.maxWidth < 680 && mobileRowBuilder != null;
+        if (useMobileList) {
+          return Column(
+            children: [
+              for (int i = 0; i < rows.length; i++) ...[
+                ConsultCard(
+                  padding: const EdgeInsets.all(14),
+                  onTap: onRowTap != null ? () => onRowTap!(rows[i]) : null,
+                  child: mobileRowBuilder!(context, rows[i]),
+                ),
+                if (i < rows.length - 1) const SizedBox(height: 8),
+              ],
+            ],
+          );
+        }
+
+        return Container(
+          decoration: BoxDecoration(
+            color: AppColors.bgSurface,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+            border: Border.all(color: AppColors.borderSubtle),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x090F1E36),
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Container(
+                color: AppColors.bgTableHeader,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  children: [
+                    for (final col in columns)
+                      Expanded(
+                        flex: col.flex,
+                        child: Align(
+                          alignment: col.alignment,
+                          child: Text(
+                            col.label.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.manrope(
+                              color: AppColors.textMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: AppColors.borderSubtle),
+              for (int i = 0; i < rows.length; i++) ...[
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onRowTap != null ? () => onRowTap!(rows[i]) : null,
+                    hoverColor:
+                        AppColors.bgSurfaceElevated.withValues(alpha: 0.7),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          for (final col in columns)
+                            Expanded(
+                              flex: col.flex,
+                              child: Align(
+                                alignment: col.alignment,
+                                child: col.cellBuilder(context, rows[i]),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (i < rows.length - 1)
+                  const Divider(height: 1, color: AppColors.borderSubtle),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -351,7 +609,7 @@ class ConsultSectionHeader extends StatelessWidget {
           child: Text(
             title,
             style: GoogleFonts.poppins(
-              fontSize: 16,
+              fontSize: 15.5,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
@@ -366,7 +624,7 @@ class ConsultSectionHeader extends StatelessWidget {
                 Text(
                   actionLabel!,
                   style: GoogleFonts.manrope(
-                    color: AppColors.accentTeal,
+                    color: AppColors.brandPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -375,7 +633,7 @@ class ConsultSectionHeader extends StatelessWidget {
                 const Icon(
                   LucideIcons.arrowRight,
                   size: 14,
-                  color: AppColors.accentTeal,
+                  color: AppColors.brandPrimary,
                 ),
               ],
             ),
@@ -412,7 +670,7 @@ class ConsultSearchBar extends StatelessWidget {
         hintText: hintText,
         prefixIcon: const Icon(
           LucideIcons.search,
-          size: 18,
+          size: 17,
           color: AppColors.textMuted,
         ),
         suffixIcon: controller.text.isNotEmpty
@@ -449,29 +707,29 @@ class ConsultEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ConsultCard(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.brandPrimary.withValues(alpha: 0.14),
+              color: AppColors.accentTeal.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 28, color: AppColors.accentTeal),
+            child: Icon(icon, size: 24, color: AppColors.brandPrimary),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             title,
             textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
-              fontSize: 15.5,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             message,
             textAlign: TextAlign.center,
@@ -481,7 +739,7 @@ class ConsultEmptyState extends StatelessWidget {
             ),
           ),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             ElevatedButton(
               onPressed: onAction,
               child: Text(actionLabel!),
@@ -506,17 +764,17 @@ class ConsultErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ConsultCard(
-      borderColor: AppColors.statusDanger.withValues(alpha: 0.45),
+      borderColor: AppColors.statusDanger.withValues(alpha: 0.35),
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
             LucideIcons.circleAlert,
-            size: 30,
+            size: 28,
             color: AppColors.statusDanger,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             'Unable to load data',
             style: GoogleFonts.poppins(
@@ -525,7 +783,7 @@ class ConsultErrorState extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             message,
             textAlign: TextAlign.center,
@@ -535,10 +793,10 @@ class ConsultErrorState extends StatelessWidget {
             ),
           ),
           if (onRetry != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             ElevatedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(LucideIcons.refreshCw, size: 16),
+              icon: const Icon(LucideIcons.refreshCw, size: 15),
               label: const Text('Retry'),
             ),
           ],
@@ -548,7 +806,7 @@ class ConsultErrorState extends StatelessWidget {
   }
 }
 
-/// Subtle loading skeleton placeholder for lists and stat grids.
+/// Clean neutral loading skeleton placeholder for light clinical cards and tables.
 class ConsultSkeletonList extends StatelessWidget {
   final int count;
   final double itemHeight;
@@ -556,7 +814,7 @@ class ConsultSkeletonList extends StatelessWidget {
   const ConsultSkeletonList({
     super.key,
     this.count = 3,
-    this.itemHeight = 84,
+    this.itemHeight = 80,
   });
 
   @override
@@ -576,11 +834,11 @@ class ConsultSkeletonList extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: AppColors.bgSurfaceElevated,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
               const SizedBox(width: 14),
@@ -594,7 +852,7 @@ class ConsultSkeletonList extends StatelessWidget {
                       width: 160,
                       decoration: BoxDecoration(
                         color: AppColors.bgSurfaceElevated,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -602,8 +860,8 @@ class ConsultSkeletonList extends StatelessWidget {
                       height: 10,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: AppColors.bgSurfaceElevated.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.bgSurfaceElevated.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ),
                   ],
@@ -627,13 +885,14 @@ class ConsultToast {
     bool isSuccess = false,
   }) {
     final accent = isError
-        ? AppColors.statusDanger
+        ? const Color(0xFFFCA5A5)
         : isSuccess
-            ? AppColors.statusSuccess
-            : AppColors.accentSky;
+            ? const Color(0xFF6EE7B7)
+            : const Color(0xFF7DD3FC);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        backgroundColor: AppColors.navBackground,
         content: Row(
           children: [
             Icon(
@@ -650,8 +909,9 @@ class ConsultToast {
               child: Text(
                 message,
                 style: GoogleFonts.manrope(
-                  color: AppColors.textPrimary,
+                  color: Colors.white,
                   fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -678,7 +938,7 @@ Future<bool> showConsultConfirmDialog(
             destructive ? LucideIcons.triangleAlert : LucideIcons.circleHelp,
             size: 20,
             color:
-                destructive ? AppColors.statusDanger : AppColors.accentTeal,
+                destructive ? AppColors.statusDanger : AppColors.brandPrimary,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -720,7 +980,7 @@ Future<bool> showConsultConfirmDialog(
   return res == true;
 }
 
-/// Constrains page content cleanly for large screens (1366px / 1920px) with smooth scrolling.
+/// Constrains page content cleanly for wide viewports (1366px / 1920px).
 class ConsultMaxWidthContainer extends StatelessWidget {
   final Widget child;
   final double maxWidth;
@@ -729,7 +989,7 @@ class ConsultMaxWidthContainer extends StatelessWidget {
   const ConsultMaxWidthContainer({
     super.key,
     required this.child,
-    this.maxWidth = 1320,
+    this.maxWidth = 1360,
     this.padding = const EdgeInsets.all(20),
   });
 

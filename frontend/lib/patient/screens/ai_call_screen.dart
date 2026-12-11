@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:frontend/config/app_config.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AICallScreen extends StatefulWidget {
@@ -157,11 +158,10 @@ class _AICallScreenState extends State<AICallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryColor = Color(0xFF1D1F8C);
-    const Color darkColor = Color(0xFF080826);
+    const Color primaryColor = AppColors.brandPrimary;
 
     return Scaffold(
-      backgroundColor: darkColor,
+      backgroundColor: AppColors.bgPrimary,
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
@@ -173,7 +173,10 @@ class _AICallScreenState extends State<AICallScreen> {
                 if (!widget.embedded) ...[
                   InkWell(
                     onTap: () => Navigator.pop(context),
-                    child: const FaIcon(FontAwesomeIcons.arrowLeft, color: Colors.white),
+                    child: const FaIcon(
+                      FontAwesomeIcons.arrowLeft,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 20),
                 ],
@@ -183,7 +186,7 @@ class _AICallScreenState extends State<AICallScreen> {
                   'AI Doctor',
                   style: TextStyle(
                     fontSize: 28,
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontFamily: GoogleFonts.manrope(
                       fontWeight: FontWeight.bold,
                     ).fontFamily,
@@ -194,7 +197,7 @@ class _AICallScreenState extends State<AICallScreen> {
                   'Talk to your AI Medical Assistant',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.white70,
+                    color: AppColors.textSecondary,
                     fontFamily: GoogleFonts.manrope().fontFamily,
                   ),
                 ),
@@ -256,9 +259,11 @@ class _AICallScreenState extends State<AICallScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: primaryColor.withOpacity(0.2),
+                      color: AppColors.accentTealSoft,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: primaryColor.withOpacity(0.3)),
+                      border: Border.all(
+                        color: primaryColor.withOpacity(0.25),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,7 +272,7 @@ class _AICallScreenState extends State<AICallScreen> {
                           'You said:',
                           style: GoogleFonts.manrope(
                             fontSize: 12,
-                            color: Colors.white70,
+                            color: AppColors.brandPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -276,7 +281,7 @@ class _AICallScreenState extends State<AICallScreen> {
                           _userMessage,
                           style: GoogleFonts.manrope(
                             fontSize: 14,
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ],
@@ -289,9 +294,16 @@ class _AICallScreenState extends State<AICallScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF111023),
+                      color: AppColors.bgSurface,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white10),
+                      border: Border.all(color: AppColors.borderSubtle),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x090F1E36),
+                          blurRadius: 10,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +312,7 @@ class _AICallScreenState extends State<AICallScreen> {
                           'Doctor says:',
                           style: GoogleFonts.manrope(
                             fontSize: 12,
-                            color: Colors.white70,
+                            color: AppColors.textSecondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -309,7 +321,7 @@ class _AICallScreenState extends State<AICallScreen> {
                           _aiResponse,
                           style: GoogleFonts.manrope(
                             fontSize: 14,
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ],
@@ -361,7 +373,7 @@ class _AICallScreenState extends State<AICallScreen> {
                             : 'Tap to speak',
                     style: GoogleFonts.manrope(
                       fontSize: 14,
-                      color: Colors.white70,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ),

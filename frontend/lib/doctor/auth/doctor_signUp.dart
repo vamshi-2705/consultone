@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_model.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
 import 'package:frontend/patient/screens/login_screen.dart';
@@ -43,18 +44,19 @@ class _DoctorSignupScreenState
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A0F32),
+        backgroundColor: AppColors.bgSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.borderSubtle),
         ),
         title: Row(
           children: [
-            const Icon(Icons.error_outline, color: Color(0xFFFF4C6A)),
+            const Icon(Icons.error_outline, color: AppColors.statusDanger),
             const SizedBox(width: 10),
             Text(
               'Error',
               style: GoogleFonts.poppins(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -63,7 +65,7 @@ class _DoctorSignupScreenState
         content: Text(
           message,
           style: GoogleFonts.manrope(
-            color: Colors.white.withOpacity(0.9),
+            color: AppColors.textSecondary,
           ),
         ),
         actions: [
@@ -72,7 +74,7 @@ class _DoctorSignupScreenState
             child: Text(
               'OK',
               style: GoogleFonts.manrope(
-                color: const Color(0xFF3D40CC),
+                color: AppColors.brandPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -162,14 +164,18 @@ class _DoctorSignupScreenState
         await showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: const Color(0xFF1A0F32),
+            backgroundColor: AppColors.bgSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: AppColors.borderSubtle),
+            ),
             title: Text(
               'Signup Successful',
-              style: GoogleFonts.poppins(color: Colors.white),
+              style: GoogleFonts.poppins(color: AppColors.textPrimary),
             ),
             content: Text(
               'Your doctor account has been created and is pending admin verification. Please sign in after verification.',
-              style: GoogleFonts.manrope(color: Colors.white70),
+              style: GoogleFonts.manrope(color: AppColors.textSecondary),
             ),
             actions: [
               TextButton(
@@ -212,89 +218,88 @@ class _DoctorSignupScreenState
     final isLoading = ref.watch(doctorAuthProvider);
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1D1F8C), Color(0xFF0F0024)],
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Icon(
-                        Icons.local_hospital,
-                        color: Colors.white,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Create your doctor account",
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+      backgroundColor: AppColors.bgPrimary,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.accentTealSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.brandPrimary.withOpacity(0.25),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "Let patients find and book you easily",
-                          style: GoogleFonts.manrope(
-                            fontSize: 13,
-                            color: Colors.white.withOpacity(0.7),
-                          ),
+                        child: const Icon(
+                          Icons.local_hospital,
+                          color: AppColors.brandPrimary,
+                          size: 26,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF120428).withOpacity(0.96),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.08),
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x66000000),
-                        blurRadius: 18,
-                        offset: Offset(0, 10),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Create your doctor account",
+                              style: GoogleFonts.poppins(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Let patients find and book you easily",
+                              style: GoogleFonts.manrope(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Account details",
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+
+                  const SizedBox(height: 24),
+
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+                    decoration: BoxDecoration(
+                      color: AppColors.bgSurface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.borderSubtle),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x090F1E36),
+                          blurRadius: 10,
+                          offset: Offset(0, 2),
                         ),
-                      ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Account details",
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
                       const SizedBox(height: 16),
 
                       buildField(
@@ -327,54 +332,55 @@ class _DoctorSignupScreenState
                         padding: const EdgeInsets.only(bottom: 15),
                         child: DropdownButtonFormField<String>(
                           value: _selectedSpeciality,
+                          isExpanded: true,
                           items: _specialities
                               .map((s) => DropdownMenuItem(
                                     value: s,
                                     child: Text(
                                       s,
                                       style: GoogleFonts.manrope(
-                                        color: Colors.white,
+                                        color: AppColors.textPrimary,
                                         fontSize: 13,
                                       ),
                                     ),
                                   ))
                               .toList(),
                           onChanged: (v) => setState(() => _selectedSpeciality = v),
-                          dropdownColor: const Color(0xFF1A0F32),
+                          dropdownColor: AppColors.bgSurface,
                           decoration: InputDecoration(
-                            prefixIcon: Icon(
+                            prefixIcon: const Icon(
                               Icons.medical_information_outlined,
-                              color: Colors.white.withOpacity(0.7),
+                              color: AppColors.textMuted,
                             ),
                             hintText: 'Speciality',
                             hintStyle: GoogleFonts.manrope(
-                              color: Colors.white.withOpacity(0.45),
+                              color: AppColors.textMuted,
                               fontSize: 13,
                             ),
                             filled: true,
-                            fillColor: const Color(0xFF1A0F32),
+                            fillColor: AppColors.bgPrimary,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: Colors.white.withOpacity(0.18),
+                              borderSide: const BorderSide(
+                                color: AppColors.borderStrong,
                               ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: Colors.white.withOpacity(0.18),
+                              borderSide: const BorderSide(
+                                color: AppColors.borderStrong,
                               ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
                               borderSide: const BorderSide(
-                                color: Color(0xFF3D40CC),
-                                width: 1.2,
+                                color: AppColors.brandPrimary,
+                                width: 1.5,
                               ),
                             ),
                           ),
                           style: GoogleFonts.manrope(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontSize: 13,
                           ),
                         ),
@@ -430,7 +436,7 @@ class _DoctorSignupScreenState
                                 }),
                                 child: const Text(
                                   'Offer free consultation as social help (set fees to 0)',
-                                  style: TextStyle(color: Colors.white70),
+                                  style: TextStyle(color: AppColors.textSecondary),
                                 ),
                               ),
                             ),
@@ -445,7 +451,7 @@ class _DoctorSignupScreenState
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -455,10 +461,9 @@ class _DoctorSignupScreenState
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: BorderSide(
-                                  color:
-                                      Colors.white.withOpacity(0.25),
+                                foregroundColor: AppColors.textPrimary,
+                                side: const BorderSide(
+                                  color: AppColors.borderStrong,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -484,10 +489,9 @@ class _DoctorSignupScreenState
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: BorderSide(
-                                  color:
-                                      Colors.white.withOpacity(0.25),
+                                foregroundColor: AppColors.textPrimary,
+                                side: const BorderSide(
+                                  color: AppColors.borderStrong,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -528,7 +532,7 @@ class _DoctorSignupScreenState
                                 children: [
                                   const Text(
                                     'I agree to the ',
-                                    style: TextStyle(color: Colors.white70),
+                                    style: TextStyle(color: AppColors.textSecondary),
                                   ),
                                   GestureDetector(
                                     onTap: () {
@@ -560,7 +564,7 @@ class _DoctorSignupScreenState
                                     child: const Text(
                                       'Terms & Conditions',
                                       style: TextStyle(
-                                        color: Color(0xFF3D40CC),
+                                        color: AppColors.brandPrimary,
                                         decoration: TextDecoration.underline,
                                       ),
                                     ),
@@ -575,16 +579,15 @@ class _DoctorSignupScreenState
                         width: double.infinity,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                const Color(0xFF3D40CC),
+                            backgroundColor: AppColors.brandPrimary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                               vertical: 14,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            elevation: 8,
+                            elevation: 2,
                           ),
                           onPressed: (isLoading || !_acceptedTnC) ? null : _handleSignup,
                           child: isLoading
@@ -615,14 +618,15 @@ class _DoctorSignupScreenState
                 const SizedBox(height: 18),
 
                 Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         "Already have an account? ",
                         style: GoogleFonts.manrope(
                           fontSize: 13,
-                          color: Colors.white.withOpacity(0.75),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                       TextButton(
@@ -641,7 +645,7 @@ class _DoctorSignupScreenState
                           'Log in',
                           style: GoogleFonts.manrope(
                             fontSize: 13,
-                            color: const Color(0xFF3D40CC),
+                            color: AppColors.brandPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -652,6 +656,7 @@ class _DoctorSignupScreenState
               ],
             ),
           ),
+        ),
         ),
       ),
     );
@@ -688,37 +693,37 @@ class _DoctorSignupScreenState
               ? null
               : Icon(
                   icon,
-                  color: Colors.white.withOpacity(0.7),
+                  color: AppColors.textMuted,
                 ),
           hintText: hint,
           hintStyle: GoogleFonts.manrope(
-            color: Colors.white.withOpacity(0.45),
+            color: AppColors.textMuted,
             fontSize: 13,
           ),
           filled: true,
-          fillColor: const Color(0xFF1A0F32),
+          fillColor: AppColors.bgPrimary,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: Colors.white.withOpacity(0.18),
+            borderSide: const BorderSide(
+              color: AppColors.borderStrong,
             ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: Colors.white.withOpacity(0.18),
+            borderSide: const BorderSide(
+              color: AppColors.borderStrong,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(
-              color: Color(0xFF3D40CC),
-              width: 1.2,
+              color: AppColors.brandPrimary,
+              width: 1.5,
             ),
           ),
         ),
         style: GoogleFonts.manrope(
-          color: Colors.white,
+          color: AppColors.textPrimary,
           fontSize: 13,
         ),
       ),

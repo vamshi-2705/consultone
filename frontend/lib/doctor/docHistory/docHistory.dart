@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -6,15 +7,15 @@ import 'package:frontend/patient/services/tokenstorage.dart';
 import 'dart:developer' as developer;
 
 // ── Colour palette ──────────────────────────────────────────────────────────
-const Color kBg = Color(0xFF03020F); // very deep navy-black
-const Color kSurface = Color(0xFF080826); // slightly lighter surface
-const Color kAccent = Color(0xFF1D1F8C);
-const Color kAccentBright = Color(0xFF3D40CC);
-const Color kCardBg = Color(0x1A1D1F8C); // 10 % opacity – darker cards
-const Color kCardBorder = Color(0x331D1F8C); // 20 % opacity border
-const Color kEmergency = Color(0xFFFF4C6A);
-const Color kNormal = Color(0xFF00D4AA);
-const Color kWhite = Colors.white;
+const Color kBg = AppColors.bgPrimary;
+const Color kSurface = AppColors.bgSurface;
+const Color kAccent = AppColors.brandPrimary;
+const Color kAccentBright = AppColors.brandPrimary;
+const Color kCardBg = AppColors.bgSurfaceElevated;
+const Color kCardBorder = AppColors.borderSubtle;
+const Color kEmergency = AppColors.statusDanger;
+const Color kNormal = AppColors.statusSuccess;
+const Color kWhite = AppColors.textPrimary;
 
 // ── Mock data (replace with API call once backend is ready) ──────────────────
 class CaseModel {
@@ -258,19 +259,20 @@ class _HistorySliverAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double expandedH = (context.sh * 0.22).clamp(160.0, 210.0);
+    final double expandedH = (context.sh * 0.24).clamp(190.0, 240.0);
     // Keep the SliverAppBar bottom height in sync with the actual TabBar
     // widget height + its bottom margin to prevent RenderFlex overflow.
     final double tabBarTotalHeight = context.sp(48) + context.sp(10);
 
     return SliverAppBar(
       automaticallyImplyLeading: !embedded,
-      backgroundColor: kBg,
+      backgroundColor: AppColors.bgSurface,
+      foregroundColor: AppColors.textPrimary,
       expandedHeight: expandedH,
       floating: false,
       pinned: true,
-      elevation: forceElevated ? 8 : 0,
-      shadowColor: kAccent.withOpacity(0.6),
+      elevation: forceElevated ? 2 : 0,
+      shadowColor: const Color(0x140F172A),
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
       flexibleSpace: FlexibleSpaceBar(
@@ -313,25 +315,22 @@ class _ExpandedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
-    final bottomPad = (expandedHeight * 0.32).clamp(
-      context.sp(44),
-      context.sp(68),
-    );
+    final bottomPad = context.sp(48) + context.sp(10) + 12;
     return Container(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF07062A), kBg],
+        color: AppColors.bgSurface,
+        border: Border(
+          bottom: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
       padding: EdgeInsets.only(
-        top: top + 14,
+        top: top + 10,
         left: context.sp(22),
         right: context.sp(22),
         bottom: bottomPad, // room for tab bar (dynamic to avoid overflow)
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -339,13 +338,17 @@ class _ExpandedHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'CASE RECORDS',
-                style: GoogleFonts.oswald(
-                  fontSize: context.sp(10.5),
-                  letterSpacing: 2.8,
-                  color: kAccentBright.withOpacity(0.75),
-                  fontWeight: FontWeight.w500,
+              Flexible(
+                child: Text(
+                  'CASE RECORDS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.oswald(
+                    fontSize: context.sp(10.5),
+                    letterSpacing: 2.8,
+                    color: AppColors.brandPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               AnimatedBuilder(
@@ -362,12 +365,12 @@ class _ExpandedHeader extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: context.sp(10)),
+          SizedBox(height: context.sp(6)),
           // ── Main heading (large when expanded) ────────────────
           Text(
             'History',
             style: GoogleFonts.poppins(
-              fontSize: context.sp(36),
+              fontSize: context.sp(30),
               fontWeight: FontWeight.w700,
               color: kWhite,
               height: 1.05,
@@ -376,9 +379,11 @@ class _ExpandedHeader extends StatelessWidget {
           SizedBox(height: context.sp(3)),
           Text(
             'Your complete patient case archive',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.manrope(
               fontSize: context.sp(12.5),
-              color: kWhite.withOpacity(0.45),
+              color: AppColors.textSecondary,
               fontWeight: FontWeight.w400,
             ),
           ),
@@ -410,14 +415,14 @@ class _PillBadge extends StatelessWidget {
         children: [
           Icon(icon, size: context.sp(12), color: kNormal),
           SizedBox(width: context.sp(5)),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: context.sp(11),
-              color: kWhite.withOpacity(0.75),
-              fontWeight: FontWeight.w500,
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: context.sp(11),
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -442,33 +447,19 @@ class _HistoryTabBar extends StatelessWidget {
         context.sp(10),
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF0A093A), // darker pill background
+        color: AppColors.bgSurfaceElevated,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: kCardBorder),
-        boxShadow: [
-          BoxShadow(
-            color: kAccent.withOpacity(0.3),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.borderSubtle),
       ),
       child: TabBar(
         controller: controller,
+        isScrollable: context.sw < 420,
+        tabAlignment: context.sw < 420 ? TabAlignment.start : TabAlignment.fill,
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1D1F8C), Color(0xFF3D40CC)],
-          ),
+          color: AppColors.brandPrimary,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: kAccentBright.withOpacity(0.5),
-              blurRadius: 14,
-              spreadRadius: 1,
-            ),
-          ],
         ),
         labelStyle: GoogleFonts.manrope(
           fontSize: context.sp(11.5),
@@ -478,8 +469,8 @@ class _HistoryTabBar extends StatelessWidget {
           fontSize: context.sp(11.5),
           fontWeight: FontWeight.w500,
         ),
-        labelColor: kWhite,
-        unselectedLabelColor: kWhite.withOpacity(0.4),
+        labelColor: Colors.white,
+        unselectedLabelColor: AppColors.textSecondary,
         tabs: [
           Tab(
             child: _TabItem(
@@ -519,10 +510,17 @@ class _TabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: sp(13)),
         SizedBox(width: sp(4)),
-        Text(label),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }
@@ -544,14 +542,14 @@ class _CaseList extends StatelessWidget {
             Icon(
               Icons.folder_open_rounded,
               size: context.sp(52),
-              color: kAccentBright.withOpacity(0.35),
+              color: AppColors.textMuted,
             ),
             SizedBox(height: context.sp(12)),
             Text(
               'No cases found',
               style: GoogleFonts.manrope(
                 fontSize: context.sp(15),
-                color: kWhite.withOpacity(0.38),
+                color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -594,14 +592,14 @@ class _CaseCard extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(bottom: context.sp(13)),
       decoration: BoxDecoration(
-        color: const Color(0xFF0C0B38), // medium-dark card face
+        color: AppColors.bgSurface,
         borderRadius: BorderRadius.circular(context.sp(18)),
         border: Border.all(color: kCardBorder, width: 1.1),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: kAccent.withOpacity(0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 6),
+            color: Color(0x090F1E36),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -644,7 +642,7 @@ class _CaseCard extends StatelessWidget {
                         style: GoogleFonts.oswald(
                           fontSize: context.sp(11.5),
                           letterSpacing: 1.5,
-                          color: kWhite.withOpacity(0.38),
+                          color: AppColors.textMuted,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
@@ -671,7 +669,7 @@ class _CaseCard extends StatelessWidget {
                     caseModel.diagnosis,
                     style: GoogleFonts.manrope(
                       fontSize: context.sp(12.5),
-                      color: kWhite.withOpacity(0.58),
+                      color: AppColors.textSecondary,
                       fontWeight: FontWeight.w400,
                     ),
                   ),
@@ -682,14 +680,14 @@ class _CaseCard extends StatelessWidget {
                       Icon(
                         Icons.calendar_today_rounded,
                         size: context.sp(12),
-                        color: kWhite.withOpacity(0.35),
+                        color: AppColors.textMuted,
                       ),
                       SizedBox(width: context.sp(5)),
                       Text(
                         caseModel.date,
                         style: GoogleFonts.inter(
                           fontSize: context.sp(11.5),
-                          color: kWhite.withOpacity(0.45),
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -697,14 +695,14 @@ class _CaseCard extends StatelessWidget {
                       Icon(
                         Icons.access_time_rounded,
                         size: context.sp(12),
-                        color: kWhite.withOpacity(0.35),
+                        color: AppColors.textMuted,
                       ),
                       SizedBox(width: context.sp(5)),
                       Text(
                         caseModel.time,
                         style: GoogleFonts.inter(
                           fontSize: context.sp(11.5),
-                          color: kWhite.withOpacity(0.45),
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -774,13 +772,13 @@ class _StatusChip extends StatelessWidget {
   Color get _color {
     switch (status) {
       case 'Resolved':
-        return const Color(0xFF00D4AA); // teal
+        return AppColors.statusSuccess;
       case 'Unresolved':
-        return const Color(0xFFFFC857); // amber
+        return AppColors.statusWarning;
       case 'Cancelled':
-        return const Color(0xFFFF6B8A); // soft pink-red
+        return AppColors.statusDanger;
       default:
-        return kWhite.withOpacity(0.45);
+        return AppColors.textSecondary;
     }
   }
 
