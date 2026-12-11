@@ -14,6 +14,8 @@ const { logAudit } = require("../services/auditService");
 const { createFamilyToken } = require("../services/familyAuth");
 const { isConsentActive } = require("../services/consentService");
 const { recordCareEvent } = require("../services/careLoopService");
+const PatientNurseAssignment = require("../model/patientNurseAssignmentModel");
+const { verifyPrivateChatAccess } = require("../services/careAssignmentService");
 const {
   generateInviteCode,
   generateInviteTokenPair,
@@ -1028,11 +1030,23 @@ router.post("/patient/:patientId/notify", requireAnyRole, async (req, res) => {
 
 router.get("/nurse/threads", requireAnyRole, async (req, res) => {
   try {
-    if (req.auth.role !== "nurse" && req.auth.role !== "doctor") {
-      return res.status(403).json({ error: "Clinical staff access required" });
+    if (req.auth.role !== "nurse") {
+      return res.status(403).json({
+        error: "Only the assigned active primary nurse may view patient care threads",
+      });
     }
 
-    const recentMsgs = await FamilyNurseMessage.find({})
+    const assignedLinks = await PatientNurseAssignment.find({
+      nurse_id: req.auth.id,
+      status: "active",
+    })
+      .select("patient_id")
+      .lean();
+    const assignedPatientIds = assignedLinks.map((a) => a.patient_id);
+
+    const recentMsgs = await FamilyNurseMessage.find({
+      patient_id: { $in: assignedPatientIds },
+    })
       .populate("patient_id", "name phoneNo")
       .sort({ createdAt: -1 })
       .limit(200)
@@ -1075,17 +1089,16 @@ router.get("/nurse/threads", requireAnyRole, async (req, res) => {
 
 router.get("/messages/:patientId", requireAnyRole, async (req, res) => {
   try {
-    const access = await verifyCareAccess({
+    const access = await verifyPrivateChatAccess({
       actorId: req.auth.id,
       actorRole: req.auth.role,
       patientId: req.params.patientId,
-      requiredPermission: "message_nurse",
     });
     if (!access.allowed) {
       return res.status(access.status).json({ error: access.error });
     }
 
-    if (req.auth.role === "nurse" || req.auth.role === "doctor") {
+    if (req.auth.role === "nurse") {
       await FamilyNurseMessage.updateMany(
         { patient_id: req.params.patientId, read_by_nurse: false },
         { $set: { read_by_nurse: true } }
@@ -1111,11 +1124,10 @@ router.get("/messages/:patientId", requireAnyRole, async (req, res) => {
 
 router.post("/messages/:patientId", requireAnyRole, async (req, res) => {
   try {
-    const access = await verifyCareAccess({
+    const access = await verifyPrivateChatAccess({
       actorId: req.auth.id,
       actorRole: req.auth.role,
       patientId: req.params.patientId,
-      requiredPermission: "message_nurse",
     });
     if (!access.allowed) {
       return res.status(access.status).json({ error: access.error });
@@ -1142,6 +1154,10 @@ router.post("/messages/:patientId", requireAnyRole, async (req, res) => {
     const isStaff = req.auth.role === "nurse" || req.auth.role === "doctor";
     const doc = await FamilyNurseMessage.create({
       patient_id: req.params.patientId,
+      assigned_nurse_id:
+        access.activeAssignment?.nurse_id?._id ||
+        access.activeAssignment?.nurse_id ||
+        null,
       care_link_id: access.link?._id || null,
       sender_id: req.auth.id,
       sender_role: access.relationRole,

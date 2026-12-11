@@ -13,6 +13,10 @@ import 'package:frontend/features/careloop/hospital_admin_dashboard_screen.dart'
 import 'package:frontend/features/careloop/patient_consent_hub_screen.dart';
 import 'package:frontend/features/er_monitoring/er_checkin_screen.dart';
 import 'package:frontend/features/er_monitoring/nurse_er_dashboard_screen.dart';
+import 'package:frontend/features/care_coordination/doctor_handoff_inbox_screen.dart';
+import 'package:frontend/features/care_coordination/nurse_care_workspace_screen.dart';
+import 'package:frontend/features/care_coordination/patient_records_screen.dart';
+import 'package:frontend/features/care_coordination/private_nurse_chat_screen.dart';
 import 'package:frontend/features/family_care/family_care_hub_screen.dart';
 import 'package:frontend/features/family_care/family_dashboard_screen.dart';
 import 'package:frontend/features/family_care/family_invite_accept_screen.dart';
@@ -161,6 +165,14 @@ class _RoleGuardedPageState extends State<_RoleGuardedPage> {
         return 'ConsultAI Chat';
       case AppRoutes.familyCare:
         return 'Family Care';
+      case AppRoutes.patientCareChat:
+        return 'Assigned Nurse Chat';
+      case AppRoutes.patientRecords:
+        return 'Patient Records';
+      case AppRoutes.nurseCareWorkspace:
+        return 'Assigned Care & Records';
+      case AppRoutes.doctorHandoffsInbox:
+        return 'Nurse Handoff Inbox';
       case AppRoutes.familyCareDesk:
         return 'Family Care Desk';
       case AppRoutes.postDischarge:
@@ -220,6 +232,14 @@ class _RoleGuardedPageState extends State<_RoleGuardedPage> {
         return const ConsultAi(embedded: true);
       case AppRoutes.familyCare:
         return const FamilyCareHubScreen(embedded: true);
+      case AppRoutes.patientCareChat:
+        return const PrivateNurseChatScreen(embedded: true);
+      case AppRoutes.patientRecords:
+        return const PatientRecordsScreen(embedded: true);
+      case AppRoutes.nurseCareWorkspace:
+        return const NurseCareWorkspaceScreen(embedded: true);
+      case AppRoutes.doctorHandoffsInbox:
+        return const DoctorHandoffInboxScreen(embedded: true);
       case AppRoutes.familyCareDesk:
         return const NurseFamilyDeskScreen(embedded: true);
       case AppRoutes.postDischarge:

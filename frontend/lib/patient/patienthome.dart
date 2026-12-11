@@ -9,6 +9,7 @@ import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/care_coordination/care_coordination_api_service.dart';
 import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
 import 'package:frontend/health_news/health_news_provider.dart';
 import 'package:frontend/patient/screens/consultation_form_page.dart';
@@ -28,8 +29,10 @@ class _PatientHomeState extends ConsumerState<PatientHome>
   final TextEditingController _searchCtrl = TextEditingController();
   final ApiService _api = ApiService();
   final IntelligenceApiService _intelApi = IntelligenceApiService();
+  final CareCoordinationApiService _careApi = CareCoordinationApiService();
 
   String _patientName = 'Patient';
+  Map<String, dynamic>? _assignedNurseAssignment;
   List<String> _allSymptoms = [];
   List<String> _filteredSymptoms = [];
   final Set<String> _selectedSymptoms = {};
@@ -139,11 +142,13 @@ class _PatientHomeState extends ConsumerState<PatientHome>
       final results = await Future.wait([
         _api.get('/patient/profile', token: token).catchError((_) => {}),
         _intelApi.getTimeline().catchError((_) => <String, dynamic>{}),
+        _careApi.getMyNurse().catchError((_) => <String, dynamic>{}),
       ]);
 
       final profileRes = results[0] as Map? ?? {};
       final pInfo = profileRes['fullPatientInfo'] as Map? ?? {};
       final timelineRes = results[1] as Map<String, dynamic>;
+      final nurseRes = results[2] as Map<String, dynamic>;
 
       if (!mounted) return;
       setState(() {
@@ -153,6 +158,7 @@ class _PatientHomeState extends ConsumerState<PatientHome>
         _recentActivity = List<Map<String, dynamic>>.from(
           timelineRes['timeline'] ?? [],
         ).take(5).toList();
+        _assignedNurseAssignment = nurseRes['assignment'] as Map<String, dynamic>?;
       });
     } catch (_) {}
   }
@@ -451,6 +457,8 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                 _buildCompanionBanner(),
                 const SizedBox(height: 16),
                 _buildStatsGrid(unreadCount),
+                const SizedBox(height: 16),
+                _buildAssignedNurseCard(),
                 const SizedBox(height: 22),
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -577,6 +585,109 @@ class _PatientHomeState extends ConsumerState<PatientHome>
                     BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
                 child: actions,
               ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAssignedNurseCard() {
+    final nurse = _assignedNurseAssignment?['nurse_id'] as Map<String, dynamic>?;
+    final nurseName = nurse?['name']?.toString() ?? '';
+    final nursePhone = nurse?['phone']?.toString() ?? '';
+    return ConsultCard(
+      padding: const EdgeInsets.all(16),
+      child: LayoutBuilder(
+        builder: (ctx, c) {
+          final compact = c.maxWidth < 680;
+          final info = Row(
+            children: [
+              CircleAvatar(
+                radius: 21,
+                backgroundColor: nurse != null
+                    ? AppColors.brandPrimary.withValues(alpha: 0.14)
+                    : AppColors.bgSecondary,
+                child: Icon(
+                  LucideIcons.heartPulse,
+                  size: 20,
+                  color: nurse != null ? AppColors.brandPrimary : AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          nurse != null
+                              ? 'Primary Nurse: $nurseName'
+                              : 'Primary Nurse: Pending Assignment',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        ConsultStatusBadge(
+                          label: nurse != null ? '1:1 ASSIGNED' : 'UNASSIGNED',
+                          color: nurse != null
+                              ? AppColors.statusSuccess
+                              : AppColors.statusWarning,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      nurse != null
+                          ? 'Private 1-to-1 care conversation & structured nursing records${nursePhone.isNotEmpty ? ' • $nursePhone' : ''}'
+                          : 'Hospital Admin assigns one active primary nurse per patient for private care messaging and clinical documentation.',
+                      style: GoogleFonts.manrope(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+          final actions = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.patientCareChat),
+                icon: const Icon(LucideIcons.messageSquare, size: 15),
+                label: const Text('Private Nurse Chat'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.patientRecords),
+                icon: const Icon(LucideIcons.folderHeart, size: 15),
+                label: const Text('Patient Records'),
+              ),
+            ],
+          );
+
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [info, const SizedBox(height: 12), actions],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: info),
+              const SizedBox(width: 16),
+              actions,
             ],
           );
         },

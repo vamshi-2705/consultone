@@ -7,6 +7,10 @@ class AppRoutes {
   static const String start = '/start';
   static const String login = '/login';
   static const String familyInvite = '/family-invite';
+  static const String patientCareChat = '/patient-care-chat';
+  static const String patientRecords = '/patient-records';
+  static const String nurseCareWorkspace = '/nurse-care-workspace';
+  static const String doctorHandoffsInbox = '/doctor-handoffs';
   static const String dashboard = '/dashboard';
   static const String erCheckin = '/er-checkin';
   static const String erDashboard = '/er-dashboard';
@@ -106,6 +110,11 @@ class NavConfig {
               icon: LucideIcons.fileCheck2,
             ),
             NavItem(
+              route: AppRoutes.doctorHandoffsInbox,
+              label: 'Nurse Handoff Inbox',
+              icon: LucideIcons.inbox,
+            ),
+            NavItem(
               route: AppRoutes.postDischarge,
               label: 'Post-Discharge Monitor',
               icon: LucideIcons.clipboardCheck,
@@ -145,6 +154,11 @@ class NavConfig {
               label: 'Nurse Dashboard',
               icon: LucideIcons.layoutDashboard,
             ),
+            NavItem(
+              route: AppRoutes.nurseCareWorkspace,
+              label: 'Assigned Care & Records',
+              icon: LucideIcons.clipboardList,
+            ),
           ],
         ),
         NavGroup(
@@ -174,6 +188,11 @@ class NavConfig {
               route: AppRoutes.clinicalHandoff,
               label: 'Clinical Handoff',
               icon: LucideIcons.fileCheck2,
+            ),
+            NavItem(
+              route: AppRoutes.doctorHandoffsInbox,
+              label: 'Nurse Handoff Inbox',
+              icon: LucideIcons.inbox,
             ),
             NavItem(
               route: AppRoutes.familyCareDesk,
@@ -241,6 +260,16 @@ class NavConfig {
               icon: LucideIcons.layoutDashboard,
             ),
             NavItem(
+              route: AppRoutes.patientCareChat,
+              label: 'Private Care Chat',
+              icon: LucideIcons.messageSquare,
+            ),
+            NavItem(
+              route: AppRoutes.patientRecords,
+              label: 'Patient Records',
+              icon: LucideIcons.folderHeart,
+            ),
+            NavItem(
               route: AppRoutes.familyCare,
               label: 'Invites & Nurse Desk',
               icon: LucideIcons.users,
@@ -269,6 +298,16 @@ class NavConfig {
             route: AppRoutes.erCheckin,
             label: 'QR & ER Check-In',
             icon: LucideIcons.qrCode,
+          ),
+          NavItem(
+            route: AppRoutes.patientCareChat,
+            label: 'Assigned Nurse Chat',
+            icon: LucideIcons.messageSquare,
+          ),
+          NavItem(
+            route: AppRoutes.patientRecords,
+            label: 'Patient Records',
+            icon: LucideIcons.folderHeart,
           ),
           NavItem(
             route: AppRoutes.healthIntelligence,

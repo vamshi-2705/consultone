@@ -22,6 +22,8 @@ const careStatusNotificationSchema = new mongoose.Schema(
         "nurse_message",
         "reminder",
         "access_update",
+        "assignment",
+        "handoff",
         "general",
       ],
       default: "general",

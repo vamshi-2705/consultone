@@ -6,6 +6,9 @@ const DischargePlan = require("../model/dischargePlanModel");
 const { DoctorModel } = require("../model/doctorModel");
 const { NurseModel } = require("../model/nurseModel");
 const Patient = require("../model/patientModel");
+const PatientNurseAssignment = require("../model/patientNurseAssignmentModel");
+const NursingRecord = require("../model/nursingRecordModel");
+const ClinicalHandoff = require("../model/clinicalHandoffModel");
 const { demoFilter } = require("./demoIsolation");
 
 /**
@@ -25,6 +28,10 @@ async function computeHospitalAnalytics(hospitalId, isDemo = false) {
     totalDoctors,
     unverifiedDoctors,
     totalPatients,
+    activeAssignmentsCount,
+    nurseAssignAgg,
+    nursingRecordsCount,
+    pendingDoctorHandoffs,
   ] = await Promise.all([
     ErSession.find(hospitalId ? { hospital_id: hospitalId, ...iso } : iso)
       .select("department status severity createdAt updatedAt called_at")
@@ -43,6 +50,17 @@ async function computeHospitalAnalytics(hospitalId, isDemo = false) {
     DoctorModel.countDocuments(iso),
     DoctorModel.countDocuments({ isVerified: false, ...iso }),
     Patient.countDocuments(iso),
+    PatientNurseAssignment.countDocuments({ status: "active", ...iso }),
+    PatientNurseAssignment.aggregate([
+      { $match: { status: "active", ...iso } },
+      { $group: { _id: "$nurse_id", activePatients: { $sum: 1 } } },
+    ]),
+    NursingRecord.countDocuments(iso),
+    ClinicalHandoff.countDocuments({
+      handoff_type: "nurse_to_doctor",
+      status: { $in: ["draft", "submitted"] },
+      ...iso,
+    }),
   ]);
 
   // 1. Check-in-to-review & waiting times
@@ -168,6 +186,18 @@ async function computeHospitalAnalytics(hospitalId, isDemo = false) {
     },
     departmentWorkload,
     staffWorkload: Array.from(staffMap.values()),
+    assignmentStats: {
+      activeAssignments: activeAssignmentsCount,
+      unassignedPatients: Math.max(0, totalPatients - activeAssignmentsCount),
+      nursingRecordsCount,
+      pendingDoctorHandoffs,
+      assignedByNurse: nurses.map((n) => ({
+        nurseId: String(n._id),
+        name: n.name,
+        activePatients:
+          nurseAssignAgg.find((a) => String(a._id) === String(n._id))?.activePatients || 0,
+      })),
+    },
   };
 }
 

@@ -6,6 +6,7 @@ import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/care_coordination/care_coordination_api_service.dart';
 import 'package:frontend/features/careloop/careloop_api_service.dart';
 
 class HospitalAdminDashboardScreen extends StatefulWidget {
@@ -25,6 +26,7 @@ class HospitalAdminDashboardScreen extends StatefulWidget {
 class _HospitalAdminDashboardScreenState
     extends State<HospitalAdminDashboardScreen> {
   final CareLoopApiService _api = CareLoopApiService();
+  final CareCoordinationApiService _careApi = CareCoordinationApiService();
   final TextEditingController _auditSearchCtrl = TextEditingController();
 
   bool _loading = true;
@@ -34,6 +36,8 @@ class _HospitalAdminDashboardScreenState
   List<Map<String, dynamic>> _unverifiedDoctors = [];
   List<Map<String, dynamic>> _auditLogs = [];
   List<Map<String, dynamic>> _careTasks = [];
+  List<Map<String, dynamic>> _patientsOverview = [];
+  List<Map<String, dynamic>> _nursesWorkload = [];
   Timer? _pollTimer;
 
   @override
@@ -65,6 +69,8 @@ class _HospitalAdminDashboardScreenState
         _api.getUnverifiedDoctors(),
         _api.getAuditLogs(),
         _api.getTasks().catchError((_) => <Map<String, dynamic>>[]),
+        _careApi.getAllPatientsOverview().catchError((_) => <Map<String, dynamic>>[]),
+        _careApi.getNurses().catchError((_) => <Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       setState(() {
@@ -72,6 +78,8 @@ class _HospitalAdminDashboardScreenState
         _unverifiedDoctors = results[1] as List<Map<String, dynamic>>;
         _auditLogs = results[2] as List<Map<String, dynamic>>;
         _careTasks = results[3] as List<Map<String, dynamic>>;
+        _patientsOverview = results[4] as List<Map<String, dynamic>>;
+        _nursesWorkload = results[5] as List<Map<String, dynamic>>;
         _loading = false;
       });
     } catch (e) {
@@ -231,6 +239,8 @@ class _HospitalAdminDashboardScreenState
                           },
                         ),
                         const SizedBox(height: 22),
+                        _buildNurseAssignmentOversightSection(),
+                        const SizedBox(height: 22),
                         _buildActiveCareTasksSnapshot(),
                       ],
                       if (widget.initialSection == 0 ||
@@ -254,6 +264,158 @@ class _HospitalAdminDashboardScreenState
       pageTitle: 'Hospital Command Center',
       userName: 'Hospital Admin',
       child: body,
+    );
+  }
+
+  Future<void> _assignNurseDialog(Map<String, dynamic> pat) async {
+    if (_nursesWorkload.isEmpty) {
+      ConsultToast.show(context, 'No active nurses registered yet.', isError: true);
+      return;
+    }
+    String selectedNurseId =
+        pat['assignedNurse']?['nurseId']?.toString() ??
+        _nursesWorkload.first['_id'].toString();
+    final reasonCtrl = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: AppColors.bgSurface,
+          title: Text('Assign Primary Nurse • ${pat['name']}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: selectedNurseId,
+                decoration: const InputDecoration(labelText: 'Primary Nurse *'),
+                items: _nursesWorkload
+                    .map(
+                      (n) => DropdownMenuItem<String>(
+                        value: n['_id'].toString(),
+                        child: Text(
+                          '${n['name']} (${n['activePatients'] ?? 0} assigned)',
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDlg(() => selectedNurseId = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Assignment / Reassignment Reason',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirm Primary Nurse'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _careApi.assignPrimaryNurse(
+        patientId: pat['_id'].toString(),
+        nurseId: selectedNurseId,
+        reason: reasonCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      ConsultToast.show(context, 'Primary nurse updated cleanly', isSuccess: true);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ConsultToast.show(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+    }
+  }
+
+  Widget _buildNurseAssignmentOversightSection() {
+    final assignStats = _analytics['assignmentStats'] is Map
+        ? _analytics['assignmentStats'] as Map
+        : const {};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConsultSectionHeader(
+          title:
+              'Primary Nurse Assignments (${assignStats['activeAssignments'] ?? 0} active • ${assignStats['unassignedPatients'] ?? 0} unassigned)',
+        ),
+        const SizedBox(height: 8),
+        if (_nursesWorkload.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: _nursesWorkload
+                .map(
+                  (n) => ConsultStatusBadge(
+                    label: '${n['name']}: ${n['activePatients'] ?? 0} patients',
+                    color: AppColors.brandPrimary,
+                  ),
+                )
+                .toList(),
+          ),
+        const SizedBox(height: 10),
+        if (_patientsOverview.isEmpty)
+          const ConsultEmptyState(
+            icon: LucideIcons.users,
+            title: 'No Patients Registered',
+            message: 'Primary nurse assignments appear here as patients register.',
+          )
+        else
+          for (final p in _patientsOverview.take(12))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ConsultCard(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (p['name'] ?? 'Patient').toString(),
+                            style: GoogleFonts.poppins(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            p['assignedNurse'] is Map
+                                ? 'Primary Nurse: ${p['assignedNurse']['name']}'
+                                : 'No active primary nurse assigned',
+                            style: GoogleFonts.manrope(
+                              fontSize: 12,
+                              color: p['assignedNurse'] is Map
+                                  ? AppColors.statusSuccess
+                                  : AppColors.statusWarning,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => _assignNurseDialog(p),
+                      child: Text(
+                        p['assignedNurse'] is Map ? 'Reassign' : 'Assign Nurse',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
     );
   }
 

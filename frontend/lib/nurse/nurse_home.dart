@@ -8,6 +8,8 @@ import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
+import 'package:frontend/features/care_coordination/care_coordination_api_service.dart';
+import 'package:frontend/features/care_coordination/nurse_care_workspace_screen.dart';
 import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:frontend/features/family_care/family_care_api_service.dart';
@@ -27,12 +29,16 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
   final ErApiService _erApi = ErApiService();
   final CareLoopApiService _careLoopApi = CareLoopApiService();
   final FamilyCareApiService _familyApi = FamilyCareApiService();
+  final CareCoordinationApiService _careApi = CareCoordinationApiService();
   final DischargeApiService _dischargeApi = DischargeApiService();
+  final TextEditingController _patientSearchCtrl = TextEditingController();
 
   Map<String, dynamic>? _nurse;
   Map<String, dynamic> _erStats = {};
   List<Map<String, dynamic>> _erAlerts = [];
   List<Map<String, dynamic>> _erPatients = [];
+  List<Map<String, dynamic>> _assignedPatients = [];
+  List<Map<String, dynamic>> _sentHandoffs = [];
   List<Map<String, dynamic>> _careTasks = [];
   List<Map<String, dynamic>> _careAlerts = [];
   int _familyUnread = 0;
@@ -54,6 +60,7 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _patientSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -88,6 +95,12 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
           _careLoopApi.getTasks().catchError((_) => <Map<String, dynamic>>[]);
       final alertsFuture =
           _careLoopApi.getAlerts().catchError((_) => <Map<String, dynamic>>[]);
+      final assignedFuture = _careApi
+          .getMyAssignedPatients()
+          .catchError((_) => <Map<String, dynamic>>[]);
+      final handoffsFuture = _careApi
+          .getNurseSentHandoffs()
+          .catchError((_) => <Map<String, dynamic>>[]);
 
       final results = await Future.wait([
         profileFuture,
@@ -96,6 +109,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
         dischargeFuture,
         tasksFuture,
         alertsFuture,
+        assignedFuture,
+        handoffsFuture,
       ]);
 
       if (!mounted) return;
@@ -105,6 +120,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
       final dischargeRes = results[3] as Map<String, dynamic>;
       final tasks = results[4] as List<Map<String, dynamic>>;
       final careAlerts = results[5] as List<Map<String, dynamic>>;
+      final assignedPats = results[6] as List<Map<String, dynamic>>;
+      final sentHandoffs = results[7] as List<Map<String, dynamic>>;
 
       final unreadSum = threads.fold<int>(
         0,
@@ -129,6 +146,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
             .toList();
         _careTasks = tasks;
         _careAlerts = careAlerts;
+        _assignedPatients = assignedPats;
+        _sentHandoffs = sentHandoffs;
         _familyUnread = unreadSum;
         _dischargeEscalations = pendingDischarge;
         _loading = false;
@@ -264,6 +283,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
+                                          _buildAssignedPatientsSection(),
+                                          const SizedBox(height: 22),
                                           _buildWaitingQueueTable(),
                                           const SizedBox(height: 22),
                                           _buildCareTasksTable(),
@@ -281,6 +302,8 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  _buildAssignedPatientsSection(),
+                                  const SizedBox(height: 22),
                                   _buildWaitingQueueTable(),
                                   const SizedBox(height: 22),
                                   _buildCareTasksTable(),
@@ -366,6 +389,148 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildAssignedPatientsSection() {
+    final q = _patientSearchCtrl.text.trim().toLowerCase();
+    final filtered = _assignedPatients.where((p) {
+      if (q.isEmpty) return true;
+      return (p['name'] ?? '').toString().toLowerCase().contains(q) ||
+          (p['phoneNo'] ?? '').toString().toLowerCase().contains(q);
+    }).toList();
+
+    final pendingHandoffCount = _sentHandoffs
+        .where((h) => h['status'] == 'draft' || h['status'] == 'submitted')
+        .length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConsultSectionHeader(
+          title:
+              'My Assigned Patients (${_assignedPatients.length}) • Pending Handoffs ($pendingHandoffCount)',
+          actionLabel: 'Open Care Workspace',
+          onAction: () =>
+              Navigator.of(context).pushNamed(AppRoutes.nurseCareWorkspace),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _patientSearchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'Filter assigned patients by name or phone...',
+            prefixIcon: Icon(LucideIcons.search, size: 16),
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (filtered.isEmpty)
+          const ConsultEmptyState(
+            icon: LucideIcons.users,
+            title: 'No Assigned Patients Found',
+            message:
+                'Patients assigned to you as active primary nurse appear here with private chat, records, and doctor handoff actions.',
+          )
+        else
+          for (final p in filtered)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ConsultCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (p['name'] ?? 'Patient').toString(),
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                '${p['phoneNo'] ?? ''}'
+                                '${p['latestRecord'] is Map ? ' • Latest: ${p['latestRecord']['title']}' : ''}',
+                                style: GoogleFonts.manrope(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (((p['unreadMessages'] as num?)?.toInt() ?? 0) > 0)
+                          ConsultStatusBadge(
+                            label: '${p['unreadMessages']} UNREAD',
+                            color: AppColors.brandPrimary,
+                          ),
+                        if (((p['overdueTasks'] as num?)?.toInt() ?? 0) > 0) ...[
+                          const SizedBox(width: 6),
+                          ConsultStatusBadge(
+                            label: '${p['overdueTasks']} OVERDUE',
+                            color: AppColors.statusDanger,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => NurseCareWorkspaceScreen(
+                                initialPatientId: p['patientId']?.toString(),
+                                initialTab: 0,
+                              ),
+                            ),
+                          ).then((_) => _loadDashboard(silent: true)),
+                          icon: const Icon(LucideIcons.messageSquare, size: 14),
+                          label: const Text('Private Chat'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => NurseCareWorkspaceScreen(
+                                initialPatientId: p['patientId']?.toString(),
+                                initialTab: 1,
+                              ),
+                            ),
+                          ).then((_) => _loadDashboard(silent: true)),
+                          icon: const Icon(LucideIcons.folderHeart, size: 14),
+                          label: const Text('Records'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => NurseCareWorkspaceScreen(
+                                initialPatientId: p['patientId']?.toString(),
+                                initialTab: 2,
+                              ),
+                            ),
+                          ).then((_) => _loadDashboard(silent: true)),
+                          icon: const Icon(LucideIcons.sendToBack, size: 14),
+                          label: const Text('Forward to Doctor'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
     );
   }
 

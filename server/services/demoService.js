@@ -16,6 +16,9 @@ const Consultation = require("../model/consultationModel");
 const MedicalReport = require("../model/medicalReportModel");
 const ConsentRecord = require("../model/consentRecordModel");
 const FamilyCareLink = require("../model/familyCareLinkModel");
+const PatientNurseAssignment = require("../model/patientNurseAssignmentModel");
+const NursingRecord = require("../model/nursingRecordModel");
+const FamilyNurseMessage = require("../model/familyNurseMessageModel");
 const CareStatusNotification = require("../model/careStatusNotificationModel");
 const CareReminder = require("../model/careReminderModel");
 const ClinicalHandoff = require("../model/clinicalHandoffModel");
@@ -84,6 +87,9 @@ async function resetDemoData({ preserveAccounts = true } = {}) {
     MedicalReport.deleteMany({ is_demo: true }),
     ConsentRecord.deleteMany({ is_demo: true }),
     FamilyCareLink.deleteMany({ is_demo: true }),
+    PatientNurseAssignment.deleteMany({ is_demo: true }),
+    NursingRecord.deleteMany({ is_demo: true }),
+    FamilyNurseMessage.deleteMany({ is_demo: true }),
     CareStatusNotification.deleteMany({ patient_id: { $in: demoPatientIds } }),
     CareReminder.deleteMany({ patient_id: { $in: demoPatientIds } }),
     ClinicalHandoff.deleteMany({ is_demo: true }),
@@ -219,6 +225,75 @@ async function setupDemoEnvironment() {
     category: "access_update",
     title: "[DEMO] Connected to Aarav Verma's Care Circle",
     body: "You have patient-authorized access to status updates, timelines, and nurse messaging.",
+  });
+
+  // 1:1 Active Primary Nurse assignment + baseline NursingRecord + targeted Doctor handoff for demo
+  await PatientNurseAssignment.create({
+    hospital_id: hospital._id,
+    patient_id: demoPatient._id,
+    nurse_id: demoNurse._id,
+    status: "active",
+    assigned_by_id: String(demoAdmin._id),
+    assigned_by_role: "admin",
+    assigned_by_name: demoAdmin.name,
+    notes: "Initial isolated demo primary nurse assignment.",
+    assigned_at: now,
+    is_demo: true,
+  });
+
+  const demoRecord = await NursingRecord.create({
+    hospital_id: hospital._id,
+    patient_id: demoPatient._id,
+    nurse_id: demoNurse._id,
+    nurse_name: demoNurse.name,
+    record_type: "vitals",
+    category: "vital_signs",
+    title: "[DEMO] Baseline Nursing Vitals",
+    notes: "Patient alert and resting comfortably. Vitals within stable monitoring range.",
+    vitals: {
+      temperature_f: 98.4,
+      bp_systolic: 122,
+      bp_diastolic: 78,
+      heart_rate: 76,
+      spo2: 98,
+      respiratory_rate: 16,
+    },
+    is_demo: true,
+  });
+
+  await FamilyNurseMessage.create({
+    patient_id: demoPatient._id,
+    assigned_nurse_id: demoNurse._id,
+    sender_id: demoNurse._id,
+    sender_role: "nurse",
+    sender_name: demoNurse.name,
+    message: "Hello Aarav, I am your assigned primary nurse for this care episode. Message me anytime here.",
+    read_by_nurse: true,
+    read_by_family: false,
+    is_demo: true,
+  });
+
+  await ClinicalHandoff.create({
+    hospital_id: hospital._id,
+    handoff_type: "nurse_to_doctor",
+    patient_id: demoPatient._id,
+    from_nurse_id: demoNurse._id,
+    from_nurse_name: demoNurse.name,
+    target_doctor_id: demoDoctor._id,
+    target_doctor_name: demoDoctor.name,
+    attached_record_ids: [demoRecord._id],
+    observations_summary: "Baseline vitals stable (SpO2 98%, HR 76 bpm). Patient resting comfortably.",
+    pending_concerns: "Ready for routine physician check-in confirmation.",
+    shift_label: "Nurse-to-Doctor Clinical Handoff",
+    department: "Primary Nursing",
+    generated_by_id: String(demoNurse._id),
+    generated_by_role: "nurse",
+    generated_by_name: demoNurse.name,
+    ai_generated: false,
+    ai_source_model: "Nurse-Authored Clinical Summary",
+    summary_text: "Baseline vitals recorded cleanly for Dr. Vikram Rao Demo review.",
+    status: "submitted",
+    is_demo: true,
   });
 
   const demoAdmin = await Admin.findOneAndUpdate(

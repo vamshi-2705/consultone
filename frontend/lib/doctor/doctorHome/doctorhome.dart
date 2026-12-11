@@ -12,6 +12,7 @@ import 'package:frontend/core/navigation/consultone_shell.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/doctor/services/fcm_api.dart';
+import 'package:frontend/features/care_coordination/care_coordination_api_service.dart';
 import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/er_monitoring/er_api_service.dart';
 import 'package:frontend/features/post_discharge/discharge_api_service.dart';
@@ -33,6 +34,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
   final ApiService _api = ApiService();
   final ErApiService _erApi = ErApiService();
   final CareLoopApiService _careLoopApi = CareLoopApiService();
+  final CareCoordinationApiService _careApi = CareCoordinationApiService();
   final DischargeApiService _dischargeApi = DischargeApiService();
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -44,6 +46,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
   Map<String, dynamic> _erStats = {};
   List<Map<String, dynamic>> _erAlerts = [];
   List<Map<String, dynamic>> _handoffs = [];
+  List<Map<String, dynamic>> _doctorInboxHandoffs = [];
   int _dischargeEscalations = 0;
   Timer? _pollTimer;
 
@@ -133,6 +136,9 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
         _careLoopApi
             .getHandoffs()
             .catchError((_) => <Map<String, dynamic>>[]),
+        _careApi
+            .getDoctorHandoffInbox()
+            .catchError((_) => <Map<String, dynamic>>[]),
       ]);
 
       final normalRaw = results[0] is List ? results[0] as List<dynamic> : [];
@@ -160,6 +166,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
       final erRes = results[3] as Map<String, dynamic>;
       final disRes = results[4] as Map<String, dynamic>;
       final handoffs = results[5] as List<Map<String, dynamic>>;
+      final inboxHandoffs = results[6] as List<Map<String, dynamic>>;
       final escList = List<dynamic>.from(disRes['escalations'] ?? []);
       final pendingEsc = escList
           .where((e) =>
@@ -179,6 +186,7 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
         _handoffs = handoffs;
+        _doctorInboxHandoffs = inboxHandoffs;
         _dischargeEscalations = pendingEsc;
       });
     } catch (e) {
@@ -681,9 +689,87 @@ class _DoctorHomeState extends ConsumerState<DoctorHome>
 
   Widget _buildRightColumn() {
     final newsAsync = ref.watch(newsProvider);
+    final pendingInbox = _doctorInboxHandoffs
+        .where((h) => h['status'] != 'acknowledged')
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        ConsultSectionHeader(
+          title: 'Nurse Handoffs (${_doctorInboxHandoffs.length})',
+          actionLabel: 'Open Inbox',
+          onAction: () =>
+              Navigator.of(context).pushNamed(AppRoutes.doctorHandoffsInbox),
+        ),
+        const SizedBox(height: 10),
+        if (_doctorInboxHandoffs.isEmpty)
+          ConsultCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () =>
+                Navigator.of(context).pushNamed(AppRoutes.doctorHandoffsInbox),
+            child: Row(
+              children: [
+                const Icon(
+                  LucideIcons.inbox,
+                  size: 17,
+                  color: AppColors.brandPrimary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No nurse-to-doctor handoffs received yet.',
+                    style: GoogleFonts.manrope(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final h in _doctorInboxHandoffs.take(3))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ConsultCard(
+                padding: const EdgeInsets.all(12),
+                onTap: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.doctorHandoffsInbox),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            h['patient_id'] is Map
+                                ? (h['patient_id']['name'] ?? 'Patient').toString()
+                                : 'Patient',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        ConsultStatusBadge.fromStatus(
+                          h['status']?.toString() ?? 'submitted',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'From ${h['from_nurse_name'] ?? 'Nurse'} • ${pendingInbox.length} awaiting ack',
+                      style: GoogleFonts.manrope(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        const SizedBox(height: 18),
         ConsultSectionHeader(
           title: 'Shift Handoffs (${_handoffs.length})',
           actionLabel: 'Verify',

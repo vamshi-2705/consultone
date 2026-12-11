@@ -14,6 +14,10 @@ import 'package:frontend/doctor/docHistory/docHistory.dart';
 import 'package:frontend/doctor/doctorProfile/profile.dart';
 import 'package:frontend/doctor/doctorResponse/docChat.dart';
 import 'package:frontend/features/ai_assistant/ai_healthcare_assistant_screen.dart';
+import 'package:frontend/features/care_coordination/doctor_handoff_inbox_screen.dart';
+import 'package:frontend/features/care_coordination/nurse_care_workspace_screen.dart';
+import 'package:frontend/features/care_coordination/patient_records_screen.dart';
+import 'package:frontend/features/care_coordination/private_nurse_chat_screen.dart';
 import 'package:frontend/features/careloop/careloop_ops_screen.dart';
 import 'package:frontend/features/careloop/hospital_admin_dashboard_screen.dart';
 import 'package:frontend/features/careloop/patient_consent_hub_screen.dart';
@@ -94,6 +98,14 @@ void main() {
     expect(patientRoutes.contains(AppRoutes.consentPrivacy), isTrue);
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.dashboard, 'family'), isTrue);
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.familyCare, 'family'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.patientCareChat, 'family'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.patientRecords, 'family'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.patientCareChat, 'patient'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.patientRecords, 'patient'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.nurseCareWorkspace, 'nurse'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.doctorHandoffsInbox, 'doctor'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.patientCareChat, 'admin'), isFalse);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.patientCareChat, 'doctor'), isFalse);
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.doctorVerification, 'family'), isFalse);
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.auditLogs, 'family'), isFalse);
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.erDashboard, 'family'), isFalse);
@@ -229,6 +241,10 @@ void main() {
       const AiHealthcareAssistantScreen(embedded: true),
       const FamilyCareHubScreen(embedded: true),
       const FamilyInviteAcceptScreen(),
+      const PrivateNurseChatScreen(embedded: true),
+      const PatientRecordsScreen(embedded: true),
+      const NurseCareWorkspaceScreen(embedded: true),
+      const DoctorHandoffInboxScreen(embedded: true),
       const NurseFamilyDeskScreen(embedded: true),
       const PostDischargeScreen(embedded: true),
       const CareLoopOpsScreen(embedded: true),

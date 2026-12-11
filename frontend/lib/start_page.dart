@@ -209,8 +209,8 @@ class StartPage extends StatelessWidget {
               const SizedBox(height: 12),
               _heroFeatureRow(
                 LucideIcons.heartPulse,
-                '4 Role Workspaces',
-                'Dedicated clinical tools for Patients, Nurses, Doctors, and Admins.',
+                '5 Role Workspaces',
+                'Dedicated care portals for Patients, Family, Nurses, Doctors, and Admins.',
               ),
             ],
           ),
@@ -370,6 +370,7 @@ class StartPage extends StatelessWidget {
             runSpacing: 8,
             children: const [
               ConsultStatusBadge(label: 'Patient', color: AppColors.brandPrimary),
+              ConsultStatusBadge(label: 'Family', color: AppColors.statusSuccess),
               ConsultStatusBadge(label: 'Nurse', color: AppColors.statusInfo),
               ConsultStatusBadge(label: 'Doctor', color: AppColors.brandNavy),
               ConsultStatusBadge(label: 'Admin', color: AppColors.statusWarning),
@@ -447,6 +448,17 @@ class StartPage extends StatelessWidget {
                     builder: (_) => const NurseSignupScreen(),
                   ),
                 );
+              },
+            ),
+            const SizedBox(height: 10),
+            _roleTile(
+              ctx,
+              icon: LucideIcons.users,
+              title: 'Family Member Account',
+              subtitle: 'Accept a patient invitation link or code to join care',
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).pushNamed(AppRoutes.familyInvite);
               },
             ),
           ],

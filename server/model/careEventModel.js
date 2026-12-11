@@ -53,7 +53,7 @@ const careEventSchema = new mongoose.Schema(
     actor_id: { type: String, default: null },
     actor_role: {
       type: String,
-      enum: ["patient", "caregiver", "nurse", "doctor", "admin", "anonymous", "system"],
+      enum: ["patient", "family", "caregiver", "nurse", "doctor", "admin", "anonymous", "system"],
       default: "system",
     },
     title: { type: String, required: true, trim: true },
