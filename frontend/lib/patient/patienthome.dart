@@ -549,6 +549,12 @@ class _PatientHomeState extends ConsumerState<PatientHome>
               ),
               OutlinedButton.icon(
                 onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.familyCare),
+                icon: const Icon(LucideIcons.users, size: 16),
+                label: const Text('Family Access'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
                     Navigator.of(context).pushNamed(AppRoutes.consentPrivacy),
                 icon: const Icon(LucideIcons.shieldCheck, size: 16),
                 label: const Text('Privacy & Consent'),

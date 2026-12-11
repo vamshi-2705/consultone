@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const Patient = require("../model/patientModel");
+const FamilyMember = require("../model/familyMemberModel");
 const { DoctorModel } = require("../model/doctorModel");
 const { NurseModel } = require("../model/nurseModel");
 const Admin = require("../model/adminModel");
@@ -14,6 +15,9 @@ const CareTask = require("../model/careTaskModel");
 const Consultation = require("../model/consultationModel");
 const MedicalReport = require("../model/medicalReportModel");
 const ConsentRecord = require("../model/consentRecordModel");
+const FamilyCareLink = require("../model/familyCareLinkModel");
+const CareStatusNotification = require("../model/careStatusNotificationModel");
+const CareReminder = require("../model/careReminderModel");
 const ClinicalHandoff = require("../model/clinicalHandoffModel");
 const DischargePlan = require("../model/dischargePlanModel");
 const DischargeCheckin = require("../model/dischargeCheckinModel");
@@ -27,6 +31,11 @@ const DEMO_ACCOUNTS = {
     email: "demo.patient@consultone.demo",
     name: "Aarav Verma (Demo Patient)",
     phoneNo: "9876500001",
+  },
+  family: {
+    email: "demo.family@consultone.demo",
+    name: "Kavya Verma (Demo Family)",
+    phoneNo: "9876500004",
   },
   nurse: {
     email: "demo.nurse@consultone.demo",
@@ -61,6 +70,7 @@ async function resetDemoData({ preserveAccounts = true } = {}) {
   const demoSessionIds = demoSessions.map((s) => s._id);
   const demoPlans = await DischargePlan.find({ is_demo: true }).select("_id").lean();
   const demoPlanIds = demoPlans.map((p) => p._id);
+  const demoPatientIds = await Patient.find({ is_demo: true }).distinct("_id");
 
   await Promise.all([
     ErSession.deleteMany({ is_demo: true }),
@@ -73,6 +83,9 @@ async function resetDemoData({ preserveAccounts = true } = {}) {
     Consultation.deleteMany({ is_demo: true }),
     MedicalReport.deleteMany({ is_demo: true }),
     ConsentRecord.deleteMany({ is_demo: true }),
+    FamilyCareLink.deleteMany({ is_demo: true }),
+    CareStatusNotification.deleteMany({ patient_id: { $in: demoPatientIds } }),
+    CareReminder.deleteMany({ patient_id: { $in: demoPatientIds } }),
     ClinicalHandoff.deleteMany({ is_demo: true }),
     DischargePlan.deleteMany({ is_demo: true }),
     DischargeCheckin.deleteMany({ plan_id: { $in: demoPlanIds } }),
@@ -81,6 +94,7 @@ async function resetDemoData({ preserveAccounts = true } = {}) {
   if (!preserveAccounts) {
     await Promise.all([
       Patient.deleteMany({ is_demo: true }),
+      FamilyMember.deleteMany({ is_demo: true }),
       NurseModel.deleteMany({ is_demo: true }),
       DoctorModel.deleteMany({ is_demo: true }),
       Admin.deleteMany({ is_demo: true }),
@@ -146,6 +160,67 @@ async function setupDemoEnvironment() {
     { upsert: true, returnDocument: "after" }
   );
 
+  const demoFamily = await FamilyMember.findOneAndUpdate(
+    { email: DEMO_ACCOUNTS.family.email, is_demo: true },
+    {
+      $set: {
+        name: DEMO_ACCOUNTS.family.name,
+        password: hash,
+        phoneNo: DEMO_ACCOUNTS.family.phoneNo,
+        role: "family",
+        is_demo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  const now = new Date();
+  await FamilyCareLink.create({
+    patient_id: demoPatient._id,
+    caregiver_family_id: demoFamily._id,
+    caregiver_name: demoFamily.name,
+    caregiver_email: demoFamily.email,
+    caregiver_phone: demoFamily.phoneNo,
+    relation: "Sister",
+    invite_code: `FAM-DEMO-${Math.floor(100 + Math.random() * 899)}`,
+    status: "active",
+    patient_approved: true,
+    accepted_at: now,
+    permissions: {
+      view_status: true,
+      view_profile: true,
+      view_appointments: true,
+      view_reports: true,
+      view_timeline: true,
+      view_notifications: true,
+      message_nurse: true,
+      manage_reminders: true,
+    },
+    is_demo: true,
+  });
+
+  await ConsentRecord.create({
+    patient_id: demoPatient._id,
+    consent_type: "family_care_access",
+    granted: true,
+    grantee_role: "family",
+    grantee_user_id: String(demoFamily._id),
+    scope: ["profile", "appointments", "reports", "timeline", "notifications", "nurse_chat", "reminders"],
+    notes: "Demo patient authorized family caregiver access.",
+    granted_at: now,
+    updated_by_id: String(demoPatient._id),
+    updated_by_role: "patient",
+    is_demo: true,
+  });
+
+  await CareStatusNotification.create({
+    patient_id: demoPatient._id,
+    recipient_user_id: String(demoFamily._id),
+    category: "access_update",
+    title: "[DEMO] Connected to Aarav Verma's Care Circle",
+    body: "You have patient-authorized access to status updates, timelines, and nurse messaging.",
+  });
+
   const demoAdmin = await Admin.findOneAndUpdate(
     { email: DEMO_ACCOUNTS.admin.email },
     {
@@ -203,6 +278,7 @@ async function setupDemoEnvironment() {
     hospitalName: hospital.name,
     accounts: [
       { role: "patient", email: DEMO_ACCOUNTS.patient.email, passwordHint: "Configured demo password", name: demoPatient.name },
+      { role: "family", email: DEMO_ACCOUNTS.family.email, passwordHint: "Configured demo password", name: demoFamily.name },
       { role: "nurse", email: DEMO_ACCOUNTS.nurse.email, passwordHint: "Configured demo password", name: demoNurse.name },
       { role: "doctor", email: DEMO_ACCOUNTS.doctor.email, passwordHint: "Configured demo password", name: demoDoctor.name },
       { role: "admin", email: DEMO_ACCOUNTS.admin.email, passwordHint: "Configured demo password", name: demoAdmin.name },

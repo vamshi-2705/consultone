@@ -28,6 +28,8 @@ router.get("/events", requireAnyRole, async (req, res) => {
         return res.status(403).json({ error: "Patients may only access their own CareLoop events" });
       }
       query.patient_id = req.auth.id;
+    } else if (!isClinicalStaff(req.auth.role)) {
+      return res.status(403).json({ error: "Clinical staff or owning patient access required" });
     } else if (req.query.patientId && mongoose.Types.ObjectId.isValid(req.query.patientId)) {
       query.patient_id = req.query.patientId;
     }
@@ -68,6 +70,10 @@ router.post("/events", requireAnyRole, async (req, res) => {
 
     if (!eventType || !title) {
       return res.status(400).json({ error: "eventType and title are required" });
+    }
+
+    if (req.auth.role === "family") {
+      return res.status(403).json({ error: "Family members cannot create CareLoop events directly" });
     }
 
     const resolvedPatientId =

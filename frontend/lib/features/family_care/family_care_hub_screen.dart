@@ -33,6 +33,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
 
   String? _selfId;
   String? _activePatientId;
+  bool _isFamilyRole = false;
   List<Map<String, dynamic>> _myCaregivers = [];
   List<Map<String, dynamic>> _caringFor = [];
 
@@ -67,12 +68,19 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
       final access = await _api.getAccessOverview();
       if (!mounted) return;
       _selfId = access['selfId']?.toString();
+      _isFamilyRole = access['role']?.toString() == 'family';
       _myCaregivers = List<Map<String, dynamic>>.from(
         access['myCaregivers'] ?? [],
       );
       _caringFor = List<Map<String, dynamic>>.from(access['caringFor'] ?? []);
 
-      _activePatientId ??= _selfId;
+      if (_isFamilyRole) {
+        final pat = _caringFor.isNotEmpty ? _caringFor.first['patient_id'] : null;
+        final firstPid = pat is Map ? pat['_id']?.toString() : null;
+        _activePatientId ??= firstPid;
+      } else {
+        _activePatientId ??= _selfId;
+      }
       await _loadActivePatientDetails();
     } catch (e) {
       if (!mounted) return;
@@ -113,11 +121,18 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
 
   Future<void> _createInviteDialog() async {
     final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
     final relCtrl = TextEditingController(text: 'Family');
     final phoneCtrl = TextEditingController();
-    bool viewStatus = true;
+    bool viewProfile = true;
+    bool viewAppointments = true;
+    bool viewReports = false;
+    bool viewTimeline = true;
+    bool viewNotifications = true;
     bool msgNurse = true;
     bool manageRem = true;
+    bool explicitConsent = true;
+    String? formErr;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -125,7 +140,7 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         builder: (ctx, setDlg) => AlertDialog(
           backgroundColor: kSurface,
           title: Text(
-            'Authorize Family Member',
+            'Invite Family Member',
             style: GoogleFonts.poppins(
               color: AppColors.textPrimary,
               fontSize: 16,
@@ -135,11 +150,19 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: nameCtrl,
                   style: const TextStyle(color: AppColors.textPrimary),
-                  decoration: _inputDeco('Caregiver Name'),
+                  decoration: _inputDeco('Family Member Name *'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  style: const TextStyle(color: AppColors.textPrimary),
+                  decoration: _inputDeco('Family Member Email *'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -153,13 +176,41 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                   style: const TextStyle(color: AppColors.textPrimary),
                   decoration: _inputDeco('Phone Number (optional)'),
                 ),
-                const SizedBox(height: 8),
+                if (formErr != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    formErr!,
+                    style: const TextStyle(color: kRed, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 SwitchListTile(
-                  value: viewStatus,
+                  value: viewProfile,
                   activeThumbColor: kPrimary,
-                  title: const Text('View Live Status & Alerts',
+                  title: const Text('View Patient Profile & Meds',
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                  onChanged: (v) => setDlg(() => viewStatus = v),
+                  onChanged: (v) => setDlg(() => viewProfile = v),
+                ),
+                SwitchListTile(
+                  value: viewAppointments,
+                  activeThumbColor: kPrimary,
+                  title: const Text('View Appointments & Updates',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  onChanged: (v) => setDlg(() => viewAppointments = v),
+                ),
+                SwitchListTile(
+                  value: viewReports,
+                  activeThumbColor: kPrimary,
+                  title: const Text('View Permitted Medical Reports',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  onChanged: (v) => setDlg(() => viewReports = v),
+                ),
+                SwitchListTile(
+                  value: viewTimeline,
+                  activeThumbColor: kPrimary,
+                  title: const Text('View Care Progress Timeline',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  onChanged: (v) => setDlg(() => viewTimeline = v),
                 ),
                 SwitchListTile(
                   value: msgNurse,
@@ -175,6 +226,16 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   onChanged: (v) => setDlg(() => manageRem = v),
                 ),
+                CheckboxListTile(
+                  value: explicitConsent,
+                  activeColor: kPrimary,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                    'I explicitly approve sharing the selected scopes with this family member (revocable anytime).',
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                  ),
+                  onChanged: (v) => setDlg(() => explicitConsent = v ?? false),
+                ),
               ],
             ),
           ),
@@ -188,8 +249,19 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                 backgroundColor: kPrimary,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Generate Invite Code',
+              onPressed: () {
+                final email = emailCtrl.text.trim();
+                if (nameCtrl.text.trim().isEmpty || !email.contains('@')) {
+                  setDlg(() => formErr = 'Enter both a name and valid email.');
+                  return;
+                }
+                if (!explicitConsent) {
+                  setDlg(() => formErr = 'Confirm explicit patient consent.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Send Invite & Link',
                   style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -197,25 +269,83 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
       ),
     );
 
-    if (ok != true || nameCtrl.text.trim().isEmpty) return;
+    if (ok != true) return;
 
     setState(() => _busy = true);
     try {
       final res = await _api.createInvite(
         caregiverName: nameCtrl.text.trim(),
+        caregiverEmail: emailCtrl.text.trim().toLowerCase(),
         relation: relCtrl.text.trim(),
         caregiverPhone: phoneCtrl.text.trim(),
+        explicitConsent: explicitConsent,
         permissions: {
-          'view_status': viewStatus,
+          'view_status': viewProfile || viewTimeline || viewNotifications,
+          'view_profile': viewProfile,
+          'view_appointments': viewAppointments,
+          'view_reports': viewReports,
+          'view_timeline': viewTimeline,
+          'view_notifications': viewNotifications,
           'message_nurse': msgNurse,
           'manage_reminders': manageRem,
         },
       );
       if (!mounted) return;
       final code = res['link']?['invite_code']?.toString() ?? '';
+      final url = res['inviteUrl']?.toString() ?? '';
       await _loadAccessAndActivePatient();
       if (!mounted) return;
-      _showSnack('Invite Code Created: $code', kTeal);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: kSurface,
+          title: const Text('Time-Limited Invite Ready (48h)'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Share this secure invitation link with ${emailCtrl.text.trim()} so they can create or link their own Family Portal account:',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SelectableText(
+                url.isNotEmpty ? url : code,
+                style: const TextStyle(
+                  color: kPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Invite Code: $code',
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('Copy Link'),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: url.isNotEmpty ? url : code));
+                _showSnack('Invitation link copied', kTeal);
+              },
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
       _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
     } finally {
@@ -576,24 +706,26 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            ChoiceChip(
-              label: const Text('My Care'),
-              selected: _activePatientId == _selfId,
-              selectedColor: kPrimary,
-              backgroundColor: kSurfaceLight,
-              labelStyle: TextStyle(
-                color: _activePatientId == _selfId
-                    ? Colors.white
-                    : AppColors.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            if (!_isFamilyRole) ...[
+              ChoiceChip(
+                label: const Text('My Care'),
+                selected: _activePatientId == _selfId,
+                selectedColor: kPrimary,
+                backgroundColor: kSurfaceLight,
+                labelStyle: TextStyle(
+                  color: _activePatientId == _selfId
+                      ? Colors.white
+                      : AppColors.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                onSelected: (_) {
+                  setState(() => _activePatientId = _selfId);
+                  _loadActivePatientDetails();
+                },
               ),
-              onSelected: (_) {
-                setState(() => _activePatientId = _selfId);
-                _loadActivePatientDetails();
-              },
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
+            ],
             ..._caringFor.map((link) {
               final pat = link['patient_id'] as Map<String, dynamic>? ?? {};
               final pid = pat['_id']?.toString() ?? '';
@@ -1034,7 +1166,9 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
         else
           ..._myCaregivers.map((l) {
             final code = l['invite_code']?.toString() ?? '';
+            final email = l['caregiver_email']?.toString() ?? '';
             final status = l['status']?.toString() ?? 'pending';
+            final perms = Map<String, dynamic>.from(l['permissions'] ?? {});
             return Card(
               color: kSurface,
               elevation: 0,
@@ -1048,9 +1182,13 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                   style: const TextStyle(color: AppColors.textPrimary),
                 ),
                 subtitle: Text(
-                  'Code: $code • Status: ${status.toUpperCase()}',
+                  '${email.isNotEmpty ? '$email • ' : ''}Code: $code • Status: ${status.toUpperCase()}${perms['view_reports'] == true ? ' • Reports ON' : ''}',
                   style: TextStyle(
-                    color: status == 'active' ? kTeal : kAmber,
+                    color: status == 'active'
+                        ? kTeal
+                        : status == 'revoked'
+                            ? kRed
+                            : kAmber,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1058,19 +1196,42 @@ class _FamilyCareHubScreenState extends State<FamilyCareHubScreen>
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      tooltip: 'Copy Invite Code',
-                      icon: const Icon(Icons.copy, color: kPrimary, size: 18),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: code));
-                        _showSnack('Copied $code', kTeal);
-                      },
-                    ),
-                    IconButton(
-                      tooltip: 'Revoke Access',
-                      icon: const Icon(Icons.block, color: kRed, size: 18),
-                      onPressed: () => _revokeLink(l['_id'].toString()),
-                    ),
+                    if (status != 'revoked') ...[
+                      IconButton(
+                        tooltip: 'Toggle Medical Reports Permission',
+                        icon: Icon(
+                          perms['view_reports'] == true
+                              ? Icons.description
+                              : Icons.description_outlined,
+                          color: perms['view_reports'] == true
+                              ? kTeal
+                              : AppColors.textMuted,
+                          size: 18,
+                        ),
+                        onPressed: () async {
+                          await _api.updateLink(
+                            l['_id'].toString(),
+                            permissions: {
+                              'view_reports': !(perms['view_reports'] == true),
+                            },
+                          );
+                          await _loadAccessAndActivePatient();
+                        },
+                      ),
+                      IconButton(
+                        tooltip: 'Copy Invite Code',
+                        icon: const Icon(Icons.copy, color: kPrimary, size: 18),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: code));
+                          _showSnack('Copied $code', kTeal);
+                        },
+                      ),
+                      IconButton(
+                        tooltip: 'Revoke Access',
+                        icon: const Icon(Icons.block, color: kRed, size: 18),
+                        onPressed: () => _revokeLink(l['_id'].toString()),
+                      ),
+                    ],
                   ],
                 ),
               ),

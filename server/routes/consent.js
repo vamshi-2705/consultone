@@ -19,11 +19,16 @@ const VALID_TYPES = [
 router.get("/", requireAnyRole, async (req, res) => {
   try {
     let targetPatientId = req.auth.id;
-    if (req.auth.role !== "patient") {
+    const isStaff = ["nurse", "doctor", "admin"].includes(req.auth.role);
+    if (isStaff) {
       targetPatientId = req.query.patientId;
       if (!targetPatientId || !mongoose.Types.ObjectId.isValid(targetPatientId)) {
         return res.status(400).json({ error: "Valid patientId query param required" });
       }
+    } else if (req.auth.role !== "patient") {
+      return res.status(403).json({
+        error: "Only the owning patient or clinical staff may view consent audit records",
+      });
     } else if (
       req.query.patientId &&
       String(req.query.patientId) !== String(req.auth.id)
@@ -35,6 +40,7 @@ router.get("/", requireAnyRole, async (req, res) => {
       ConsentRecord.find({ patient_id: targetPatientId }).sort({ updatedAt: -1 }).lean(),
       FamilyCareLink.find({ patient_id: targetPatientId })
         .populate("caregiver_patient_id", "name email")
+        .populate("caregiver_family_id", "name email")
         .sort({ updatedAt: -1 })
         .lean(),
       AuditLog.find({ patientId: String(targetPatientId) })
@@ -90,15 +96,23 @@ router.post("/", requireAnyRole, async (req, res) => {
       { upsert: true, returnDocument: "after" }
     );
 
-    if (consent_type === "family_care_access" && !granted && grantee_user_id) {
-      await FamilyCareLink.updateMany(
-        {
-          patient_id: req.auth.id,
-          caregiver_patient_id: grantee_user_id,
-          status: { $ne: "revoked" },
-        },
-        { $set: { status: "revoked", revoked_at: now } }
-      );
+    if (consent_type === "family_care_access" && !granted) {
+      const linkFilter = grantee_user_id
+        ? {
+            patient_id: req.auth.id,
+            status: { $ne: "revoked" },
+            $or: [
+              { caregiver_patient_id: grantee_user_id },
+              { caregiver_family_id: grantee_user_id },
+            ],
+          }
+        : {
+            patient_id: req.auth.id,
+            status: { $ne: "revoked" },
+          };
+      await FamilyCareLink.updateMany(linkFilter, {
+        $set: { status: "revoked", patient_approved: false, revoked_at: now },
+      });
     }
 
     await logAudit({
@@ -147,6 +161,25 @@ router.post("/revoke/:id", requireAnyRole, async (req, res) => {
     existing.revoked_at = new Date();
     existing.updated_by_id = req.auth.id;
     await existing.save();
+
+    if (existing.consent_type === "family_care_access") {
+      const linkFilter = existing.grantee_user_id
+        ? {
+            patient_id: req.auth.id,
+            status: { $ne: "revoked" },
+            $or: [
+              { caregiver_patient_id: existing.grantee_user_id },
+              { caregiver_family_id: existing.grantee_user_id },
+            ],
+          }
+        : {
+            patient_id: req.auth.id,
+            status: { $ne: "revoked" },
+          };
+      await FamilyCareLink.updateMany(linkFilter, {
+        $set: { status: "revoked", patient_approved: false, revoked_at: existing.revoked_at },
+      });
+    }
 
     await logAudit({
       actorId: req.auth.id,

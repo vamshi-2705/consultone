@@ -24,6 +24,9 @@ function isStaff(role) {
 
 router.post("/plans", requireAnyRole, async (req, res) => {
   try {
+    if (req.auth.role !== "patient" && !isStaff(req.auth.role)) {
+      return res.status(403).json({ error: "Patient or clinical staff access required" });
+    }
     const {
       patientId: bodyPatientId,
       diagnosis_summary,
@@ -111,6 +114,8 @@ router.get("/plans", requireAnyRole, async (req, res) => {
         return res.status(403).json({ error: "Access denied" });
       }
       query.patient_id = req.auth.id;
+    } else if (!isStaff(req.auth.role)) {
+      return res.status(403).json({ error: "Patient or clinical staff access required" });
     } else if (req.query.patientId) {
       query.patient_id = req.query.patientId;
     }
@@ -142,7 +147,7 @@ router.get("/plans/:id", requireAnyRole, async (req, res) => {
       return res.status(404).json({ error: "Discharge plan not found" });
     }
     const ownerId = plan.patient_id?._id || plan.patient_id;
-    if (req.auth.role === "patient" && String(ownerId) !== String(req.auth.id)) {
+    if (!isStaff(req.auth.role) && !(req.auth.role === "patient" && String(ownerId) === String(req.auth.id))) {
       return res.status(403).json({ error: "Access denied" });
     }
 
@@ -164,8 +169,8 @@ router.put("/plans/:id/complete", requireAnyRole, async (req, res) => {
       return res.status(404).json({ error: "Discharge plan not found" });
     }
     if (
-      req.auth.role === "patient" &&
-      String(plan.patient_id) !== String(req.auth.id)
+      !isStaff(req.auth.role) &&
+      !(req.auth.role === "patient" && String(plan.patient_id) === String(req.auth.id))
     ) {
       return res.status(403).json({ error: "Access denied" });
     }
@@ -187,8 +192,8 @@ router.post("/plans/:id/checkin", requireAnyRole, async (req, res) => {
       return res.status(404).json({ error: "Discharge plan not found" });
     }
     if (
-      req.auth.role === "patient" &&
-      String(plan.patient_id) !== String(req.auth.id)
+      !isStaff(req.auth.role) &&
+      !(req.auth.role === "patient" && String(plan.patient_id) === String(req.auth.id))
     ) {
       return res.status(403).json({ error: "Access denied" });
     }
@@ -312,8 +317,8 @@ router.post("/plans/:id/medications/log", requireAnyRole, async (req, res) => {
       return res.status(404).json({ error: "Discharge plan not found" });
     }
     if (
-      req.auth.role === "patient" &&
-      String(plan.patient_id) !== String(req.auth.id)
+      !isStaff(req.auth.role) &&
+      !(req.auth.role === "patient" && String(plan.patient_id) === String(req.auth.id))
     ) {
       return res.status(403).json({ error: "Access denied" });
     }
@@ -396,8 +401,8 @@ router.post("/checkins/:checkinId/escalate", requireAnyRole, async (req, res) =>
     }
 
     if (
-      req.auth.role === "patient" &&
-      String(checkin.patient_id) !== String(req.auth.id)
+      !isStaff(req.auth.role) &&
+      !(req.auth.role === "patient" && String(checkin.patient_id) === String(req.auth.id))
     ) {
       return res.status(403).json({ error: "Access denied" });
     }

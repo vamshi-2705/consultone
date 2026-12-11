@@ -6,6 +6,7 @@ class AppRoutes {
 
   static const String start = '/start';
   static const String login = '/login';
+  static const String familyInvite = '/family-invite';
   static const String dashboard = '/dashboard';
   static const String erCheckin = '/er-checkin';
   static const String erDashboard = '/er-dashboard';
@@ -229,6 +230,26 @@ class NavConfig {
       ];
     }
 
+    if (role == 'family') {
+      return const [
+        NavGroup(
+          title: 'Family Care Portal',
+          items: [
+            NavItem(
+              route: AppRoutes.dashboard,
+              label: 'Family Dashboard',
+              icon: LucideIcons.layoutDashboard,
+            ),
+            NavItem(
+              route: AppRoutes.familyCare,
+              label: 'Invites & Nurse Desk',
+              icon: LucideIcons.users,
+            ),
+          ],
+        ),
+      ];
+    }
+
     // Default: Patient navigation
     return const [
       NavGroup(
@@ -322,7 +343,8 @@ class NavConfig {
   static bool isRouteAllowedForRole(String route, String role) {
     if (route == AppRoutes.dashboard ||
         route == AppRoutes.start ||
-        route == AppRoutes.login) {
+        route == AppRoutes.login ||
+        route == AppRoutes.familyInvite) {
       return true;
     }
     return forRole(role).any((g) => g.items.any((i) => i.route == route));

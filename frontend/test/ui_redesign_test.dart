@@ -20,6 +20,8 @@ import 'package:frontend/features/careloop/patient_consent_hub_screen.dart';
 import 'package:frontend/features/er_monitoring/er_checkin_screen.dart';
 import 'package:frontend/features/er_monitoring/nurse_er_dashboard_screen.dart';
 import 'package:frontend/features/family_care/family_care_hub_screen.dart';
+import 'package:frontend/features/family_care/family_dashboard_screen.dart';
+import 'package:frontend/features/family_care/family_invite_accept_screen.dart';
 import 'package:frontend/features/family_care/nurse_family_desk_screen.dart';
 import 'package:frontend/features/health_intelligence/patient_health_hub_screen.dart';
 import 'package:frontend/features/post_discharge/post_discharge_screen.dart';
@@ -90,6 +92,12 @@ void main() {
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.doctorVerification, 'patient'), isFalse);
     expect(NavConfig.isRouteAllowedForRole(AppRoutes.doctorVerification, 'nurse'), isFalse);
     expect(patientRoutes.contains(AppRoutes.consentPrivacy), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.dashboard, 'family'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.familyCare, 'family'), isTrue);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.doctorVerification, 'family'), isFalse);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.auditLogs, 'family'), isFalse);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.erDashboard, 'family'), isFalse);
+    expect(NavConfig.isRouteAllowedForRole(AppRoutes.careloopOps, 'family'), isFalse);
   });
 
   testWidgets(
@@ -220,6 +228,7 @@ void main() {
       const PatientHealthHubScreen(embedded: true),
       const AiHealthcareAssistantScreen(embedded: true),
       const FamilyCareHubScreen(embedded: true),
+      const FamilyInviteAcceptScreen(),
       const NurseFamilyDeskScreen(embedded: true),
       const PostDischargeScreen(embedded: true),
       const CareLoopOpsScreen(embedded: true),
@@ -273,6 +282,7 @@ void main() {
       const DoctorHome(),
       const NurseHome(),
       const HospitalAdminDashboardScreen(),
+      const FamilyDashboardScreen(),
     ];
 
     for (final dash in dashboards) {
@@ -348,6 +358,19 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          key: const ValueKey('family-invite-route'),
+          theme: AppTheme.buildDarkTheme(),
+          initialRoute: '${AppRoutes.familyInvite}?code=FAM-TEST12',
+          onGenerateRoute: AppRouter.onGenerateRoute,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
           key: const ValueKey('guarded-route'),
           theme: AppTheme.buildDarkTheme(),
           initialRoute: AppRoutes.erDashboard,
@@ -369,7 +392,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
 
-    for (final role in ['patient', 'nurse', 'doctor', 'admin']) {
+    for (final role in ['patient', 'family', 'nurse', 'doctor', 'admin']) {
       await tester.pumpWidget(
         _wrapTestApp(
           MediaQuery(

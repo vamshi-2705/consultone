@@ -161,7 +161,7 @@ router.post("/explain-report", requireAnyRole, async (req, res) => {
         return res.status(404).json({ error: "Medical report not found" });
       }
       if (
-        req.auth.role === "patient" &&
+        !["nurse", "doctor", "admin"].includes(req.auth.role) &&
         String(report.patient_id) !== String(req.auth.id)
       ) {
         return res.status(403).json({ error: "Access denied" });
@@ -206,7 +206,7 @@ router.post("/explain-report", requireAnyRole, async (req, res) => {
 
 router.post("/doctor-assist", requireAnyRole, async (req, res) => {
   try {
-    if (req.auth.role === "patient") {
+    if (!["doctor", "nurse", "admin"].includes(req.auth.role)) {
       return res
         .status(403)
         .json({ error: "Doctor or Nurse clinical access required" });

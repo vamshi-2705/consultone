@@ -95,6 +95,8 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
         return 'Nurse Station';
       case 'admin':
         return 'Hospital Admin';
+      case 'family':
+        return 'Family Portal';
       default:
         return 'Patient Portal';
     }
@@ -335,9 +337,13 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
               side: const BorderSide(color: AppColors.borderSubtle),
             ),
             onSelected: (value) {
-              if (value == 'profile' && widget.role != 'nurse') {
+              if (value == 'profile' &&
+                  widget.role != 'nurse' &&
+                  widget.role != 'family') {
                 _navigateTo(AppRoutes.profile);
-              } else if (value == 'support' && widget.role != 'nurse') {
+              } else if (value == 'support' &&
+                  widget.role != 'nurse' &&
+                  widget.role != 'family') {
                 _navigateTo(AppRoutes.support);
               } else if (value == 'logout') {
                 _confirmLogout();
@@ -369,7 +375,7 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
                 ),
               ),
               const PopupMenuDivider(),
-              if (widget.role != 'nurse') ...[
+              if (widget.role != 'nurse' && widget.role != 'family') ...[
                 const PopupMenuItem<String>(
                   value: 'profile',
                   child: Row(

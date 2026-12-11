@@ -14,6 +14,8 @@ import 'package:frontend/features/careloop/patient_consent_hub_screen.dart';
 import 'package:frontend/features/er_monitoring/er_checkin_screen.dart';
 import 'package:frontend/features/er_monitoring/nurse_er_dashboard_screen.dart';
 import 'package:frontend/features/family_care/family_care_hub_screen.dart';
+import 'package:frontend/features/family_care/family_dashboard_screen.dart';
+import 'package:frontend/features/family_care/family_invite_accept_screen.dart';
 import 'package:frontend/features/family_care/nurse_family_desk_screen.dart';
 import 'package:frontend/features/health_intelligence/patient_health_hub_screen.dart';
 import 'package:frontend/features/post_discharge/post_discharge_screen.dart';
@@ -50,6 +52,15 @@ class AppRouter {
         builder: (_) => LoginScreen(initialRole: roleParam),
       );
     }
+    if (name == AppRoutes.familyInvite) {
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (_) => FamilyInviteAcceptScreen(
+          initialToken: parsed?.queryParameters['token'],
+          initialCode: parsed?.queryParameters['code'],
+        ),
+      );
+    }
 
     return MaterialPageRoute(
       settings: settings,
@@ -84,7 +95,10 @@ class _RoleGuardedPageState extends State<_RoleGuardedPage> {
     if (!mounted) return;
     setState(() {
       _authenticated = token != null && token.isNotEmpty;
-      _role = (role == 'doctor' || role == 'nurse' || role == 'admin')
+      _role = (role == 'doctor' ||
+              role == 'nurse' ||
+              role == 'admin' ||
+              role == 'family')
           ? role
           : 'patient';
       _checked = true;
@@ -117,6 +131,7 @@ class _RoleGuardedPageState extends State<_RoleGuardedPage> {
       if (role == 'doctor') return const DoctorHome();
       if (role == 'nurse') return const NurseHome();
       if (role == 'admin') return const HospitalAdminDashboardScreen();
+      if (role == 'family') return const FamilyDashboardScreen();
       return const PatientHome();
     }
 

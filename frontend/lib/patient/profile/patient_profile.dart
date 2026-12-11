@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/config/app_config.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -419,6 +420,31 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                               child: ElevatedButton(
                                 onPressed: _startTopUp,
                                 child: const Text('Add Money to Wallet'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _buildInfoCard(
+                          title: 'Family Access & Consent',
+                          children: [
+                            Text(
+                              'Invite trusted family members by email to view your appointments, care timeline, and permitted reports using their own private login.',
+                              style: GoogleFonts.manrope(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () => Navigator.of(context)
+                                    .pushNamed(AppRoutes.familyCare),
+                                icon: const Icon(Icons.group_add_outlined,
+                                    size: 18),
+                                label: const Text(
+                                    'Invite & Manage Family Access'),
                               ),
                             ),
                           ],

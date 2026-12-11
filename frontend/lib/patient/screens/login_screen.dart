@@ -34,6 +34,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final candidate = widget.initialRole ??
         (kIsWeb ? _extractQueryRole() : null);
     if (candidate == 'patient' ||
+        candidate == 'family' ||
         candidate == 'doctor' ||
         candidate == 'nurse' ||
         candidate == 'admin') {
@@ -213,9 +214,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 border:
                                     Border.all(color: AppColors.borderSubtle),
                               ),
-                              child: Row(
+                              child: Wrap(
+                                spacing: 4,
+                                runSpacing: 4,
                                 children: [
                                   _roleOption('patient', 'Patient'),
+                                  _roleOption('family', 'Family'),
                                   _roleOption('doctor', 'Doctor'),
                                   _roleOption('nurse', 'Nurse'),
                                   _roleOption('admin', 'Admin'),
@@ -301,6 +305,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   fontSize: 12,
                                 ),
                               )
+                            else if (_selectedRole == 'family')
+                              TextButton.icon(
+                                onPressed: () => Navigator.of(context)
+                                    .pushNamed(AppRoutes.familyInvite),
+                                icon: const Icon(LucideIcons.link2, size: 15),
+                                label: Text(
+                                  'Have a Family Invitation Link / Code? Register here',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.manrope(
+                                    color: AppColors.brandPrimary,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              )
                             else
                               TextButton(
                                 onPressed: () => Navigator.of(context)
@@ -365,16 +384,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     Wrap(
                                       spacing: 6,
                                       runSpacing: 6,
-                                      children: [
-                                        _demoChip('patient', 'Demo Patient',
-                                            'demo.patient@consultone.demo'),
-                                        _demoChip('nurse', 'Demo Nurse',
-                                            'demo.nurse@consultone.demo'),
-                                        _demoChip('doctor', 'Demo Doctor',
-                                            'demo.doctor@consultone.demo'),
-                                        _demoChip('admin', 'Demo Admin',
-                                            'demo.admin@consultone.demo'),
-                                      ],
+                                        children: [
+                                          _demoChip('patient', 'Demo Patient',
+                                              'demo.patient@consultone.demo'),
+                                          _demoChip('family', 'Demo Family',
+                                              'demo.family@consultone.demo'),
+                                          _demoChip('nurse', 'Demo Nurse',
+                                              'demo.nurse@consultone.demo'),
+                                          _demoChip('doctor', 'Demo Doctor',
+                                              'demo.doctor@consultone.demo'),
+                                          _demoChip('admin', 'Demo Admin',
+                                              'demo.admin@consultone.demo'),
+                                        ],
                                     ),
                                   ],
                                 ),
@@ -417,28 +438,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _roleOption(String role, String label) {
     final active = _selectedRole == role;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() {
-          _selectedRole = role;
-          _inlineError = null;
-        }),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? AppColors.navBackground : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: GoogleFonts.manrope(
-                color: active ? Colors.white : AppColors.textSecondary,
-                fontSize: 12.5,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
+    return InkWell(
+      onTap: () => setState(() {
+        _selectedRole = role;
+        _inlineError = null;
+      }),
+      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? AppColors.navBackground : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.manrope(
+            color: active ? Colors.white : AppColors.textSecondary,
+            fontSize: 12.5,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),

@@ -12,6 +12,61 @@ class FamilyCareApiService {
     return token;
   }
 
+  Future<Map<String, dynamic>> validateInvite({
+    String? token,
+    String? code,
+  }) async {
+    final query = (token != null && token.trim().isNotEmpty)
+        ? 'token=${Uri.encodeQueryComponent(token.trim())}'
+        : 'code=${Uri.encodeQueryComponent((code ?? '').trim())}';
+    return await _api.get('/family/invites/validate?$query')
+        as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerFromInvite({
+    String? token,
+    String? inviteCode,
+    required String email,
+    required String name,
+    required String password,
+    String phoneNo = '',
+  }) async {
+    return _api.post('/family/auth/register-invite', {
+      if (token != null && token.trim().isNotEmpty) 'token': token.trim(),
+      if (inviteCode != null && inviteCode.trim().isNotEmpty)
+        'inviteCode': inviteCode.trim(),
+      'email': email.trim().toLowerCase(),
+      'name': name.trim(),
+      'password': password,
+      'phoneNo': phoneNo.trim(),
+    });
+  }
+
+  Future<Map<String, dynamic>> loginFamily({
+    required String email,
+    required String password,
+  }) async {
+    return _api.post('/family/auth/login', {
+      'email': email.trim().toLowerCase(),
+      'password': password,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getPendingInvitesForMe() async {
+    final token = await _requireToken();
+    final res = await _api.get('/family/invites/pending-for-me', token: token)
+        as Map<String, dynamic>;
+    return List<Map<String, dynamic>>.from(res['pendingInvites'] ?? []);
+  }
+
+  Future<Map<String, dynamic>> getFamilyDashboard({String? patientId}) async {
+    final token = await _requireToken();
+    final path = (patientId != null && patientId.isNotEmpty)
+        ? '/family/dashboard/$patientId'
+        : '/family/dashboard';
+    return await _api.get(path, token: token) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> getAccessOverview() async {
     final token = await _requireToken();
     return await _api.get('/family/access', token: token)
@@ -21,9 +76,11 @@ class FamilyCareApiService {
   Future<Map<String, dynamic>> createInvite({
     required String caregiverName,
     String caregiverPhone = '',
-    String caregiverEmail = '',
+    required String caregiverEmail,
     String relation = 'Family',
     Map<String, bool>? permissions,
+    bool explicitConsent = true,
+    int ttlHours = 48,
   }) async {
     final token = await _requireToken();
     return _api.post(
@@ -31,8 +88,10 @@ class FamilyCareApiService {
       {
         'caregiver_name': caregiverName,
         'caregiver_phone': caregiverPhone,
-        'caregiver_email': caregiverEmail,
+        'caregiver_email': caregiverEmail.trim().toLowerCase(),
         'relation': relation,
+        'explicitConsent': explicitConsent,
+        'ttlHours': ttlHours,
         if (permissions != null) 'permissions': permissions,
       },
       token: token,
@@ -48,9 +107,19 @@ class FamilyCareApiService {
     );
   }
 
+  Future<Map<String, dynamic>> acceptInviteByToken(String inviteToken) async {
+    final token = await _requireToken();
+    return _api.post(
+      '/family/invites/accept',
+      {'token': inviteToken},
+      token: token,
+    );
+  }
+
   Future<Map<String, dynamic>> updateLink(
     String linkId, {
     String? status,
+    bool? patientApproved,
     Map<String, bool>? permissions,
   }) async {
     final token = await _requireToken();
@@ -58,6 +127,7 @@ class FamilyCareApiService {
       '/family/access/$linkId',
       {
         if (status != null) 'status': status,
+        if (patientApproved != null) 'patient_approved': patientApproved,
         if (permissions != null) 'permissions': permissions,
       },
       token: token,
@@ -152,19 +222,32 @@ class FamilyCareApiService {
   }
 
   Future<Map<String, dynamic>> updateReminderStatus(
-    String reminderId,
+    String id,
     String status,
-  ) async {
+  ) {
+    return updateReminder(id, status: status);
+  }
+
+  Future<Map<String, dynamic>> updateReminder(
+    String id, {
+    String? status,
+    String? title,
+    String? notes,
+  }) async {
     final token = await _requireToken();
     return _api.put(
-      '/family/reminders/$reminderId',
-      {'status': status},
+      '/family/reminders/$id',
+      {
+        if (status != null) 'status': status,
+        if (title != null) 'title': title,
+        if (notes != null) 'notes': notes,
+      },
       token: token,
     );
   }
 
-  Future<void> deleteReminder(String reminderId) async {
+  Future<void> deleteReminder(String id) async {
     final token = await _requireToken();
-    await _api.delete('/family/reminders/$reminderId', token: token);
+    await _api.delete('/family/reminders/$id', token: token);
   }
 }

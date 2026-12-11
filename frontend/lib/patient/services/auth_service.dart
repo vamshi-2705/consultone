@@ -18,9 +18,11 @@ class AuthService {
           ? '/doctor/signin'
           : effectiveRole == 'nurse'
               ? '/nurse/login'
-              : (effectiveRole == 'admin'
-                  ? '/admin-api/login'
-                  : '/patient/login');
+              : effectiveRole == 'family'
+                  ? '/family/auth/login'
+                  : (effectiveRole == 'admin'
+                      ? '/admin-api/login'
+                      : '/patient/login');
       final res = await _api.post(endpoint, {
         'email': email.trim().toLowerCase(),
         'password': password,

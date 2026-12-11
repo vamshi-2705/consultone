@@ -41,9 +41,48 @@ function uploadToCloudinary(buffer, folder) {
   });
 }
 
+function isClinicalStaff(role) {
+  return ["nurse", "doctor", "admin"].includes(role);
+}
+
+function stripClinicalPrivateNotes(reportOrTimeline, isFamilyView) {
+  if (!isFamilyView || !reportOrTimeline) return reportOrTimeline;
+  if (Array.isArray(reportOrTimeline.timeline)) {
+    return {
+      ...reportOrTimeline,
+      timeline: reportOrTimeline.timeline.map((ev) => {
+        const md = { ...(ev.metadata || {}) };
+        delete md.clinician_notes;
+        delete md.nurse_notes;
+        delete md.doctorFileUrl;
+        return { ...ev, metadata: md };
+      }),
+    };
+  }
+  const copy = { ...reportOrTimeline };
+  delete copy.clinician_notes;
+  return copy;
+}
+
 async function resolveTargetPatientId(req, requiredFamilyPerm = "view_reports") {
-  if (req.auth.role === "patient") {
+  if (req.auth.role === "patient" || req.auth.role === "family") {
     const requested = req.params.patientId || req.query.patientId || req.body?.patientId;
+    if (req.auth.role === "family") {
+      if (!requested) {
+        return { error: "patientId is required for family care access", status: 400 };
+      }
+      const access = await verifyCareAccess({
+        actorId: req.auth.id,
+        actorRole: "family",
+        patientId: requested,
+        requiredPermission: requiredFamilyPerm,
+      });
+      if (!access.allowed) {
+        return { error: access.error || "Unauthorized family access", status: 403 };
+      }
+      return { patientId: String(requested), isFamilyView: true };
+    }
+
     if (requested && String(requested) !== String(req.auth.id)) {
       const access = await verifyCareAccess({
         actorId: req.auth.id,
@@ -54,23 +93,27 @@ async function resolveTargetPatientId(req, requiredFamilyPerm = "view_reports") 
       if (!access.allowed) {
         return { error: access.error || "Patients may only access their own health records", status: 403 };
       }
-      return { patientId: String(requested) };
+      return { patientId: String(requested), isFamilyView: true };
     }
-    return { patientId: String(req.auth.id) };
+    return { patientId: String(req.auth.id), isFamilyView: false };
+  }
+
+  if (!isClinicalStaff(req.auth.role)) {
+    return { error: "Clinical staff role required", status: 403 };
   }
 
   const target = req.params.patientId || req.query.patientId || req.body?.patientId;
   if (!target) {
     return { error: "patientId is required for staff requests", status: 400 };
   }
-  return { patientId: String(target) };
+  return { patientId: String(target), isFamilyView: false };
 }
 
 // ─── Staff Patient Search (Doctor / Nurse) ────────────────────────────────────
 
 router.get("/patients", requireAnyRole, async (req, res) => {
   try {
-    if (req.auth.role === "patient") {
+    if (!isClinicalStaff(req.auth.role)) {
       return res.status(403).json({ error: "Clinical staff role required" });
     }
     const q = String(req.query.q || "").trim();
@@ -103,19 +146,20 @@ router.get("/patients", requireAnyRole, async (req, res) => {
 
 async function handleGetTimeline(req, res) {
   try {
-    const resolved = await resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req, "view_timeline");
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
-    const { patientId } = resolved;
+    const { patientId, isFamilyView } = resolved;
     if (!mongoose.Types.ObjectId.isValid(patientId)) {
       return res.status(400).json({ error: "Invalid patientId" });
     }
 
-    const data = await buildPatientTimeline(patientId);
-    if (!data) {
+    const rawData = await buildPatientTimeline(patientId);
+    if (!rawData) {
       return res.status(404).json({ error: "Patient not found" });
     }
+    const data = stripClinicalPrivateNotes(rawData, isFamilyView);
 
     await logAudit({
       actorId: req.auth.id,
@@ -141,7 +185,7 @@ router.get("/timeline/:patientId", requireAnyRole, handleGetTimeline);
 
 async function handleGetProfile(req, res) {
   try {
-    const resolved = await resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req, "view_profile");
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -169,6 +213,9 @@ async function handleGetProfile(req, res) {
 
 async function handleUpdateProfile(req, res) {
   try {
+    if (req.auth.role === "family") {
+      return res.status(403).json({ error: "Only the patient or clinical staff may modify the medical profile" });
+    }
     if (
       req.auth.role === "patient" &&
       (req.params.patientId || req.query.patientId || req.body?.patientId) &&
@@ -259,6 +306,9 @@ router.post(
   upload.single("report"),
   async (req, res) => {
     try {
+      if (req.auth.role === "family") {
+        return res.status(403).json({ error: "Family access is read-only for medical reports" });
+      }
       const resolved = await resolveTargetPatientId(req);
       if (resolved.error) {
         return res.status(resolved.status).json({ error: resolved.error });
@@ -362,13 +412,16 @@ router.post(
 
 router.get("/reports", requireAnyRole, async (req, res) => {
   try {
-    const resolved = await resolveTargetPatientId(req);
+    const resolved = await resolveTargetPatientId(req, "view_reports");
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
-    const reports = await MedicalReport.find({ patient_id: resolved.patientId })
+    const rawReports = await MedicalReport.find({ patient_id: resolved.patientId })
       .sort({ report_date: -1, createdAt: -1 })
       .lean();
+    const reports = resolved.isFamilyView
+      ? rawReports.map((r) => stripClinicalPrivateNotes(r, true))
+      : rawReports;
     return res.json({ reports });
   } catch (err) {
     return res.status(500).json({ error: "Failed to load medical reports" });
@@ -381,13 +434,36 @@ router.get("/reports/:id", requireAnyRole, async (req, res) => {
     if (!report) {
       return res.status(404).json({ error: "Medical report not found" });
     }
-    if (
+    let isFamilyView = false;
+    if (req.auth.role === "family") {
+      const access = await verifyCareAccess({
+        actorId: req.auth.id,
+        actorRole: "family",
+        patientId: report.patient_id,
+        requiredPermission: "view_reports",
+      });
+      if (!access.allowed) {
+        return res.status(403).json({ error: access.error || "Access denied" });
+      }
+      isFamilyView = true;
+    } else if (
       req.auth.role === "patient" &&
       String(report.patient_id) !== String(req.auth.id)
     ) {
+      const access = await verifyCareAccess({
+        actorId: req.auth.id,
+        actorRole: "patient",
+        patientId: report.patient_id,
+        requiredPermission: "view_reports",
+      });
+      if (!access.allowed) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      isFamilyView = true;
+    } else if (!isClinicalStaff(req.auth.role) && req.auth.role !== "patient") {
       return res.status(403).json({ error: "Access denied" });
     }
-    return res.json({ report });
+    return res.json({ report: stripClinicalPrivateNotes(report, isFamilyView) });
   } catch (err) {
     return res.status(500).json({ error: "Failed to load medical report" });
   }
@@ -395,6 +471,9 @@ router.get("/reports/:id", requireAnyRole, async (req, res) => {
 
 router.delete("/reports/:id", requireAnyRole, async (req, res) => {
   try {
+    if (req.auth.role === "family") {
+      return res.status(403).json({ error: "Family access cannot delete medical reports" });
+    }
     const report = await MedicalReport.findById(req.params.id);
     if (!report) {
       return res.status(404).json({ error: "Medical report not found" });
@@ -488,6 +567,9 @@ router.post("/reports/compare", requireAnyRole, async (req, res) => {
 
 router.post("/consultations/:consultId/summary", requireAnyRole, async (req, res) => {
   try {
+    if (req.auth.role === "family") {
+      return res.status(403).json({ error: "Family members cannot generate or overwrite clinical summaries" });
+    }
     const { language = "en" } = req.body || {};
     const consultation = await Consultation.findById(req.params.consultId).populate(
       "doctor_id",
