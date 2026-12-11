@@ -402,9 +402,11 @@ img {
 }
 
 .role-patient { background: #0d9488; }
+.role-family { background: #059669; }
 .role-doctor { background: #4e62d0; }
 .role-nurse { background: #0284c7; }
 .role-admin { background: #d97706; }
+.role-signup { background: #64748b; }
 
 /* 3D Sculpture Stage */
 .sculpture-stage {

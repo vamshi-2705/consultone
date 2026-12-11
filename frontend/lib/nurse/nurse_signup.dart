@@ -155,6 +155,30 @@ class _NurseSignupScreenState extends ConsumerState<NurseSignupScreen> {
                             onPressed: _submit,
                             child: const Text('Create Nurse Account'),
                           ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => Navigator.of(context)
+                          .pushReplacementNamed('${AppRoutes.login}?role=nurse'),
+                      child: Text(
+                        'Already have an account? Sign In',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.brandPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context)
+                          .pushReplacementNamed(AppRoutes.start),
+                      child: Text(
+                        'Choose another role (Patient / Doctor / Family)',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

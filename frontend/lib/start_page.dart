@@ -384,84 +384,107 @@ class StartPage extends StatelessWidget {
   void _showRolePicker(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.bgSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Choose account role',
-              style: GoogleFonts.poppins(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Choose account role',
+                        style: GoogleFonts.poppins(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(LucideIcons.x, size: 18),
+                      tooltip: 'Close',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _roleTile(
+                  ctx,
+                  icon: LucideIcons.user,
+                  title: 'Patient Account',
+                  subtitle:
+                      'Consultations, ER check-in, health timeline & family care',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PatientSignupScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                _roleTile(
+                  ctx,
+                  icon: LucideIcons.stethoscope,
+                  title: 'Doctor Account',
+                  subtitle:
+                      'Manage patient cases, AI copilot & clinical escalations',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DoctorSignupScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                _roleTile(
+                  ctx,
+                  icon: LucideIcons.heartPulse,
+                  title: 'Nurse Account',
+                  subtitle:
+                      'ER queue triage, family care desk & post-discharge monitor',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const NurseSignupScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                _roleTile(
+                  ctx,
+                  icon: LucideIcons.users,
+                  title: 'Family Member Account',
+                  subtitle:
+                      'Accept a patient invitation link or code to join care',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.of(context).pushNamed(AppRoutes.familyInvite);
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            _roleTile(
-              ctx,
-              icon: LucideIcons.user,
-              title: 'Patient Account',
-              subtitle: 'Consultations, ER check-in, health timeline & family care',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const PatientSignupScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            _roleTile(
-              ctx,
-              icon: LucideIcons.stethoscope,
-              title: 'Doctor Account',
-              subtitle: 'Manage patient cases, AI copilot & clinical escalations',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const DoctorSignupScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            _roleTile(
-              ctx,
-              icon: LucideIcons.heartPulse,
-              title: 'Nurse Account',
-              subtitle: 'ER queue triage, family care desk & post-discharge monitor',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const NurseSignupScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            _roleTile(
-              ctx,
-              icon: LucideIcons.users,
-              title: 'Family Member Account',
-              subtitle: 'Accept a patient invitation link or code to join care',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).pushNamed(AppRoutes.familyInvite);
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );

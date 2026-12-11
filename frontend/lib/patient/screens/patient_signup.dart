@@ -133,10 +133,34 @@ class _PatientSignupScreenState extends ConsumerState<PatientSignupScreen> {
                               onPressed: _submit,
                               child: const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 4),
-                                child: Text('Sign Up'),
+                                child: Text('Create Patient Account'),
                               ),
                             ),
                           ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => Navigator.of(context)
+                          .pushReplacementNamed('${AppRoutes.login}?role=patient'),
+                      child: Text(
+                        'Already have an account? Sign In',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.brandPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context)
+                          .pushReplacementNamed(AppRoutes.start),
+                      child: Text(
+                        'Choose another role (Doctor / Nurse / Family)',
+                        style: GoogleFonts.manrope(
+                          color: AppColors.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

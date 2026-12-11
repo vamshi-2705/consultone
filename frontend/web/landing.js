@@ -11,48 +11,72 @@
       ],
       loginHref: '/app#/login?role=patient',
       loginLabel: 'Open Patient Login →',
+      createHref: '/app#/start',
+      createLabel: 'Create Account',
       img: 'landing-assets/screens/patient-dashboard.png',
       alt: 'ConsultOne AI Patient Dashboard screenshot',
+    },
+    family: {
+      badge: 'Family Care Portal',
+      title: 'Consent-governed care updates & private nurse messaging',
+      desc: 'Invited family caregivers view only explicitly permitted patient timelines, appointments, lab summaries, and private assigned-nurse updates.',
+      points: [
+        'Invite-code or link registration with dedicated family credentials',
+        'Enforced backend permissions that immediately stop on consent revocation',
+        'Direct participation inside the patient’s 1-to-1 nurse care conversation',
+      ],
+      loginHref: '/app#/login?role=family',
+      loginLabel: 'Open Family Login →',
+      createHref: '/app#/family-invite',
+      createLabel: 'Accept Family Invite',
+      img: 'landing-assets/screens/patient-dashboard.png',
+      alt: 'ConsultOne AI Patient and Consented Family Portal screenshot',
     },
     nurse: {
       badge: 'Nurse Station',
       title: 'Real-time ER queue, vitals & SLA escalations',
-      desc: 'Triage waiting patients, acknowledge CareLoop assessments, log vitals, manage family nurse-desk threads, and monitor post-discharge alerts.',
+      desc: 'Triage waiting patients, acknowledge CareLoop assessments, log vitals, manage assigned patient care chats, and submit doctor handoffs.',
       points: [
         'Prioritized ER waiting queue synced with QR patient check-ins',
-        'CareLoop SLA deadline tracking with one-tap task acknowledgement',
-        'Direct nurse-to-family messaging and post-discharge escalation handling',
+        'Private 1-to-1 assigned patient conversations & structured nursing records',
+        'Targeted Nurse-to-Doctor clinical handoffs with post-discharge monitoring',
       ],
       loginHref: '/app#/login?role=nurse',
       loginLabel: 'Open Nurse Login →',
+      createHref: '/app#/start',
+      createLabel: 'Create Account',
       img: 'landing-assets/screens/nurse-dashboard.png',
       alt: 'ConsultOne AI Nurse Operations Dashboard screenshot',
     },
     doctor: {
       badge: 'Doctor Workspace',
       title: 'Unified clinical timeline, handoffs & AI copilot',
-      desc: 'Review active emergency and normal consultations, inspect historical lab comparisons, verify shift handoffs, and respond with prescriptions.',
+      desc: 'Review active emergency and normal consultations, inspect historical lab comparisons, acknowledge nurse handoffs, and respond with prescriptions.',
       points: [
         'Patient-context AI Copilot grounded in verified history and reports',
-        'Structured shift handoff summaries requiring clinician sign-off',
+        'Targeted Nurse-to-Doctor handoff inbox requiring clinician verification',
         'Instant consultation workspace with prescription upload and masked calling',
       ],
       loginHref: '/app#/login?role=doctor',
       loginLabel: 'Open Doctor Login →',
+      createHref: '/app#/start',
+      createLabel: 'Create Account',
       img: 'landing-assets/screens/doctor-dashboard.png',
       alt: 'ConsultOne AI Doctor Clinical Workspace screenshot',
     },
     admin: {
       badge: 'Hospital Command Center',
       title: 'Live hospital intelligence, SLA governance & audits',
-      desc: 'Track check-in-to-review speed, department workload, nurse task resolution, doctor license verification, and immutable MongoDB audit trails.',
+      desc: 'Track check-in-to-review speed, 1:1 primary nurse assignments, department workload, doctor verification, and immutable MongoDB audit trails.',
       points: [
         'Real-time operational metrics isolated cleanly from Demo Mode data',
-        'Clinician verification approval queue before doctors go live',
+        '1-to-1 primary nurse assignment & clinician verification queues',
         'Searchable audit trail of logins, consent updates, and escalations',
       ],
       loginHref: '/app#/login?role=admin',
       loginLabel: 'Open Admin Login →',
+      createHref: '/app#/start',
+      createLabel: 'Create Account',
       img: 'landing-assets/screens/admin-dashboard.png',
       alt: 'ConsultOne AI Hospital Admin Command Center screenshot',
     },
@@ -96,6 +120,7 @@
   const descEl = document.getElementById('panelDesc');
   const pointsEl = document.getElementById('panelPoints');
   const linkEl = document.getElementById('panelLoginLink');
+  const createEl = document.getElementById('panelCreateLink');
   const imgEl = document.getElementById('panelImage');
 
   tabs.forEach((tab) => {
@@ -116,6 +141,10 @@
       pointsEl.innerHTML = data.points.map((p) => `<li>${p}</li>`).join('');
       linkEl.href = data.loginHref;
       linkEl.textContent = data.loginLabel;
+      if (createEl && data.createHref) {
+        createEl.href = data.createHref;
+        createEl.textContent = data.createLabel;
+      }
       imgEl.src = data.img;
       imgEl.alt = data.alt;
     });

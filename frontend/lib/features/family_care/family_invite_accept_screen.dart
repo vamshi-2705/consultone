@@ -285,6 +285,39 @@ class _FamilyInviteAcceptScreenState
                             ),
                           ),
                           const SizedBox(height: 6),
+                          if (_invite == null) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.bgInput,
+                                borderRadius:
+                                    BorderRadius.circular(AppSpacing.radiusMd),
+                                border:
+                                    Border.all(color: AppColors.borderSubtle),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.info,
+                                    size: 16,
+                                    color: AppColors.brandPrimary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Family accounts require a patient consent invite. Ask the patient to invite your email from their Family Care Hub and share the invite link or FAM code.',
+                                      style: GoogleFonts.manrope(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           Row(
                             children: [
                               Expanded(
@@ -513,11 +546,31 @@ class _FamilyInviteAcceptScreenState
                             ),
                           ],
                           const SizedBox(height: 12),
-                          TextButton.icon(
-                            onPressed: () => Navigator.of(context)
-                                .pushReplacementNamed('${AppRoutes.login}?role=family'),
-                            icon: const Icon(LucideIcons.arrowLeft, size: 15),
-                            label: const Text('Back to Family Login'),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => Navigator.of(context)
+                                    .pushReplacementNamed(
+                                        '${AppRoutes.login}?role=family'),
+                                icon:
+                                    const Icon(LucideIcons.arrowLeft, size: 15),
+                                label: const Text('Back to Family Login'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(context)
+                                    .pushReplacementNamed(AppRoutes.start),
+                                child: Text(
+                                  'Choose Another Role',
+                                  style: GoogleFonts.manrope(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

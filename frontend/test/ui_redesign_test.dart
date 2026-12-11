@@ -456,4 +456,51 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets(
+      'StartPage Create Account shows Patient, Doctor, Nurse & Family Member across mobile & desktop, and LoginScreen exposes Family',
+      (WidgetTester tester) async {
+    for (final size in [const Size(360, 640), const Size(1280, 720)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        _wrapTestApp(
+          const StartPage(),
+          appKey: ValueKey('start-family-${size.width}'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      if (size.width >= 860) {
+        expect(find.text('5 Role Workspaces'), findsOneWidget);
+      }
+      expect(find.text('Family'), findsOneWidget);
+
+      await tester.tap(find.text('Create Account'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Patient Account'), findsOneWidget);
+      expect(find.text('Doctor Account'), findsOneWidget);
+      expect(find.text('Nurse Account'), findsOneWidget);
+      expect(find.text('Family Member Account'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(
+      _wrapTestApp(
+        const LoginScreen(initialRole: 'family'),
+        appKey: const ValueKey('login-family'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Family'), findsOneWidget);
+    expect(find.text('New Family Member? Accept Invite Link / Code'),
+        findsOneWidget);
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_model.dart';
 import 'package:frontend/doctor/auth/doctor_signUp_provider.dart';
@@ -640,7 +641,10 @@ class _DoctorSignupScreenState
                         onPressed: () {
                           Navigator.pushReplacement(
                             context,
-                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const LoginScreen(initialRole: 'doctor'),
+                            ),
                           );
                         },
                         style: TextButton.styleFrom(
@@ -658,6 +662,19 @@ class _DoctorSignupScreenState
                         ),
                       ),
                     ],
+                  ),
+                ),
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacementNamed(AppRoutes.start),
+                    child: Text(
+                      'Choose another role (Patient / Nurse / Family)',
+                      style: GoogleFonts.manrope(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                   ),
                 ),
               ],

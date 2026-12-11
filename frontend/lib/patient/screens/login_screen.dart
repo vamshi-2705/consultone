@@ -306,32 +306,67 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               )
                             else if (_selectedRole == 'family')
-                              TextButton.icon(
-                                onPressed: () => Navigator.of(context)
-                                    .pushNamed(AppRoutes.familyInvite),
-                                icon: const Icon(LucideIcons.link2, size: 15),
-                                label: Text(
-                                  'Have a Family Invitation Link / Code? Register here',
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.manrope(
-                                    color: AppColors.brandPrimary,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => Navigator.of(context)
+                                        .pushNamed(AppRoutes.familyInvite),
+                                    icon: const Icon(LucideIcons.link2, size: 15),
+                                    label: Text(
+                                      'New Family Member? Accept Invite Link / Code',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.manrope(
+                                        color: AppColors.brandPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  TextButton(
+                                    onPressed: () => Navigator.of(context)
+                                        .pushNamed(AppRoutes.start),
+                                    child: Text(
+                                      'Create another role (Patient / Doctor / Nurse)',
+                                      style: GoogleFonts.manrope(
+                                        color: AppColors.textMuted,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               )
                             else
-                              TextButton(
-                                onPressed: () => Navigator.of(context)
-                                    .pushNamed(AppRoutes.start),
-                                child: Text(
-                                  "Don't have an account? Create one",
-                                  style: GoogleFonts.manrope(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(context)
+                                        .pushNamed(AppRoutes.start),
+                                    child: Text(
+                                      "Don't have an account? Create one (All Roles)",
+                                      style: GoogleFonts.manrope(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  TextButton.icon(
+                                    onPressed: () => Navigator.of(context)
+                                        .pushNamed(AppRoutes.familyInvite),
+                                    icon: const Icon(LucideIcons.users, size: 14),
+                                    label: Text(
+                                      'Register as Family Member with Invite Code',
+                                      style: GoogleFonts.manrope(
+                                        color: AppColors.brandPrimary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             const SizedBox(height: 4),
                             TextButton.icon(

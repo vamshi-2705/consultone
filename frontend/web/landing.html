@@ -11,6 +11,17 @@
     if (window.location.hash && window.location.hash.startsWith('#/')) {
       window.location.replace('/app' + window.location.hash);
     }
+    // Clear legacy Flutter service worker caches before entering /app
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (reg) {
+          var scriptUrl = (reg.active && reg.active.scriptURL) || (reg.installing && reg.installing.scriptURL) || '';
+          if (scriptUrl.indexOf('flutter_service_worker.js') !== -1) {
+            reg.unregister();
+          }
+        });
+      }).catch(function () {});
+    }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,6 +64,8 @@
             <a role="menuitem" href="/app#/login?role=doctor">Doctor Login</a>
             <a role="menuitem" href="/app#/login?role=nurse">Nurse Login</a>
             <a role="menuitem" href="/app#/login?role=admin">Admin Login</a>
+            <a role="menuitem" href="/app#/family-invite">Accept Family Invite</a>
+            <a role="menuitem" href="/app#/start">Create New Account</a>
           </div>
         </div>
         <a class="btn btn-primary btn-sm" href="/app#/start">Get Started</a>
@@ -74,6 +87,8 @@
         <a href="/app#/login?role=doctor">Doctor Login</a>
         <a href="/app#/login?role=nurse">Nurse Login</a>
         <a href="/app#/login?role=admin">Admin Login</a>
+        <a href="/app#/family-invite">Family Invite</a>
+        <a href="/app#/start">Create Account</a>
       </div>
     </div>
   </header>
@@ -106,7 +121,7 @@
                 <span class="arrow" aria-hidden="true">→</span>
               </a>
               <a class="role-pill" href="/app#/login?role=family">
-                <span class="role-dot role-patient"></span>
+                <span class="role-dot role-family"></span>
                 <span>Family Login</span>
                 <span class="arrow" aria-hidden="true">→</span>
               </a>
@@ -123,6 +138,11 @@
               <a class="role-pill" href="/app#/login?role=admin">
                 <span class="role-dot role-admin"></span>
                 <span>Admin Login</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="role-pill" href="/app#/start">
+                <span class="role-dot role-signup"></span>
+                <span>Create Account</span>
                 <span class="arrow" aria-hidden="true">→</span>
               </a>
             </div>
@@ -189,7 +209,7 @@
             </div>
             <div class="stage-caption">
               <span class="caption-badge">CareLoop Sync</span>
-              <span>Balanced flow across Patient, Nurse, Doctor &amp; Admin</span>
+              <span>Balanced flow across Patient, Family, Nurse, Doctor &amp; Admin</span>
             </div>
           </div>
         </div>
@@ -264,17 +284,18 @@
       </div>
     </section>
 
-    <!-- D. FOUR ROLE-BASED EXPERIENCES -->
+    <!-- D. FIVE ROLE-BASED EXPERIENCES -->
     <section id="roles" class="section section-lavender">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-kicker">Four Dedicated Workspaces</span>
+          <span class="section-kicker">Five Dedicated Workspaces</span>
           <h2>Tailored views backed by one live clinical database.</h2>
-          <p>Inspect how each role experiences ConsultOne AI using real screenshots from our live production platform.</p>
+          <p>Inspect how each role—from Patient and Family Caregivers to Nurses, Doctors, and Hospital Admins—experiences ConsultOne AI.</p>
         </div>
 
         <div class="role-tabs reveal" role="tablist" aria-label="Role Workspaces">
           <button class="role-tab is-active" role="tab" aria-selected="true" data-role="patient">Patient Companion</button>
+          <button class="role-tab" role="tab" aria-selected="false" data-role="family">Family Portal</button>
           <button class="role-tab" role="tab" aria-selected="false" data-role="nurse">Nurse Operations</button>
           <button class="role-tab" role="tab" aria-selected="false" data-role="doctor">Doctor Workspace</button>
           <button class="role-tab" role="tab" aria-selected="false" data-role="admin">Admin Command</button>
@@ -292,7 +313,7 @@
             </ul>
             <div class="panel-actions">
               <a id="panelLoginLink" href="/app#/login?role=patient" class="btn btn-primary">Open Patient Login →</a>
-              <a href="/app#/start" class="btn btn-ghost">Create Account</a>
+              <a id="panelCreateLink" href="/app#/start" class="btn btn-ghost">Create Account</a>
             </div>
           </div>
 
@@ -434,9 +455,11 @@
           <p>Select your role portal to sign in with existing credentials, create an account, or explore Isolated Demo Mode.</p>
           <div class="final-login-row">
             <a class="btn btn-primary" href="/app#/login?role=patient">Patient Login</a>
+            <a class="btn btn-secondary" href="/app#/login?role=family">Family Login</a>
             <a class="btn btn-secondary" href="/app#/login?role=doctor">Doctor Login</a>
             <a class="btn btn-secondary" href="/app#/login?role=nurse">Nurse Login</a>
             <a class="btn btn-secondary" href="/app#/login?role=admin">Admin Login</a>
+            <a class="btn btn-ghost" href="/app#/start">Create Account / Accept Invite</a>
           </div>
         </div>
       </div>
@@ -452,6 +475,8 @@
       <div class="footer-col">
         <h5>Portals</h5>
         <a href="/app#/login?role=patient">Patient Portal</a>
+        <a href="/app#/login?role=family">Family Member Portal</a>
+        <a href="/app#/family-invite">Accept Family Invite</a>
         <a href="/app#/login?role=doctor">Doctor Workspace</a>
         <a href="/app#/login?role=nurse">Nurse Station</a>
         <a href="/app#/login?role=admin">Hospital Admin</a>
