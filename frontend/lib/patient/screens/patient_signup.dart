@@ -63,6 +63,7 @@ class _PatientSignupScreenState extends ConsumerState<PatientSignupScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.navBackground,
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
         title: Text('Patient Signup',
             style: GoogleFonts.poppins(color: Colors.white)),
       ),

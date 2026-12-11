@@ -214,9 +214,9 @@ class StartPage extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.navSurface,
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -242,6 +242,7 @@ class StartPage extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 2),
         ],
       ),
     );
