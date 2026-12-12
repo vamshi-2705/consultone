@@ -6,6 +6,7 @@ const { NurseModel } = require("../../model/nurseModel");
 const admin = require("../../configuration/firebase");
 const { logAudit } = require("../auditService");
 const { demoFilter } = require("../demoIsolation");
+const { recordAiExecution } = require("../aiTelemetryService");
 
 const SEV_SCORES = {
   pending: 0,
@@ -90,6 +91,15 @@ async function fireNurseAlert(sessionId, alertType, message, hospitalId) {
       resourceType: "ErAlert",
       resourceId: alert._id,
       metadata: { sessionId: String(sessionId), alertType },
+    });
+
+    recordAiExecution({
+      agentName: "commander",
+      status: "success",
+      modelUsed: "deterministic-rules",
+      suggestionPreview: `${alertType}: ${message}`,
+      hospitalId,
+      sessionId,
     });
 
     await notifyHospitalNurses(

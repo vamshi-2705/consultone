@@ -21,6 +21,8 @@ import 'package:frontend/features/family_care/family_care_hub_screen.dart';
 import 'package:frontend/features/family_care/family_dashboard_screen.dart';
 import 'package:frontend/features/family_care/family_invite_accept_screen.dart';
 import 'package:frontend/features/family_care/nurse_family_desk_screen.dart';
+import 'package:frontend/features/super_admin/super_admin_login_screen.dart';
+import 'package:frontend/features/super_admin/super_admin_portal_screen.dart';
 import 'package:frontend/features/health_intelligence/patient_health_hub_screen.dart';
 import 'package:frontend/features/post_discharge/post_discharge_screen.dart';
 import 'package:frontend/nurse/nurse_home.dart';
@@ -54,6 +56,12 @@ class AppRouter {
       return MaterialPageRoute(
         settings: settings,
         builder: (_) => LoginScreen(initialRole: roleParam),
+      );
+    }
+    if (name == AppRoutes.superAdminLogin) {
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (_) => const SuperAdminLoginScreen(),
       );
     }
     if (name == AppRoutes.familyInvite) {
@@ -99,7 +107,8 @@ class _RoleGuardedPageState extends State<_RoleGuardedPage> {
     if (!mounted) return;
     setState(() {
       _authenticated = token != null && token.isNotEmpty;
-      _role = (role == 'doctor' ||
+      _role = (role == 'super_admin' ||
+              role == 'doctor' ||
               role == 'nurse' ||
               role == 'admin' ||
               role == 'family')
@@ -121,17 +130,48 @@ class _RoleGuardedPageState extends State<_RoleGuardedPage> {
     }
 
     if (!_authenticated) {
+      if (widget.routeName.startsWith(AppRoutes.superAdmin)) {
+        return const SuperAdminLoginScreen();
+      }
       return const StartPage();
     }
 
     final role = _role ?? 'patient';
     final requested = widget.routeName;
+    final defaultHome =
+        role == 'super_admin' ? AppRoutes.superAdmin : AppRoutes.dashboard;
     final effectiveRoute =
         NavConfig.isRouteAllowedForRole(requested, role)
             ? requested
-            : AppRoutes.dashboard;
+            : defaultHome;
+
+    if (effectiveRoute == AppRoutes.superAdmin) {
+      return const SuperAdminPortalScreen(initialSection: 0);
+    }
+    if (effectiveRoute == AppRoutes.superAdminUsers) {
+      return const SuperAdminPortalScreen(initialSection: 1);
+    }
+    if (effectiveRoute == AppRoutes.superAdminHospitals) {
+      return const SuperAdminPortalScreen(initialSection: 2);
+    }
+    if (effectiveRoute == AppRoutes.superAdminAssignments) {
+      return const SuperAdminPortalScreen(initialSection: 3);
+    }
+    if (effectiveRoute == AppRoutes.superAdminAiAgents) {
+      return const SuperAdminPortalScreen(initialSection: 4);
+    }
+    if (effectiveRoute == AppRoutes.superAdminOperations) {
+      return const SuperAdminPortalScreen(initialSection: 5);
+    }
+    if (effectiveRoute == AppRoutes.superAdminAudit) {
+      return const SuperAdminPortalScreen(initialSection: 6);
+    }
+    if (effectiveRoute == AppRoutes.superAdminSettings) {
+      return const SuperAdminPortalScreen(initialSection: 7);
+    }
 
     if (effectiveRoute == AppRoutes.dashboard) {
+      if (role == 'super_admin') return const SuperAdminPortalScreen(initialSection: 0);
       if (role == 'doctor') return const DoctorHome();
       if (role == 'nurse') return const NurseHome();
       if (role == 'admin') return const HospitalAdminDashboardScreen();

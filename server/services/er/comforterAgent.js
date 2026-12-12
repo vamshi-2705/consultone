@@ -4,6 +4,8 @@ const ErMessage = require("../../model/erMessageModel");
 const { NurseModel } = require("../../model/nurseModel");
 const { generateText, getLanguageInstruction, isAiConfigured } = require("../aiService");
 const { recordCareEvent } = require("../careLoopService");
+const { recordAiExecution } = require("../aiTelemetryService");
+const { getPlatformConfig } = require("../../model/platformConfigModel");
 
 const COMFORTER_BASE_PROMPT = `You are COMFORTER, the support AI for ConsultOne Emergency Room Monitoring.
 You assist waiting patients and family members calmly and clearly.
@@ -54,15 +56,32 @@ ${getLanguageInstruction(language)}`;
   });
 
   let reply = "";
+  const startedAt = Date.now();
+  let aiErrRef = null;
   try {
-    if (isAiConfigured()) {
+    const cfg = await getPlatformConfig().catch(() => null);
+    const agentEnabled = cfg?.aiConfig?.agentsEnabled?.comforter !== false;
+    if (isAiConfigured() && agentEnabled) {
       reply = await generateText(systemPrompt, userMessage, history, {
         temperature: 0.35,
       });
     }
   } catch (aiErr) {
+    aiErrRef = aiErr;
     console.warn("[COMFORTER] AI fallback used:", aiErr.message);
   }
+
+  recordAiExecution({
+    agentName: "comforter",
+    status: reply ? "success" : "fallback_deterministic",
+    modelUsed: reply ? "gemini-2.5-flash" : "deterministic-fallback",
+    latencyMs: Date.now() - startedAt,
+    error: aiErrRef,
+    suggestionPreview: reply || "Multilingual calming guidance fallback",
+    hospitalId: session?.hospital_id || null,
+    sessionId,
+    isDemo: Boolean(session?.is_demo),
+  });
 
   if (!reply) {
     reply =

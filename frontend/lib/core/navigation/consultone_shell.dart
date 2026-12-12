@@ -89,6 +89,8 @@ class _ConsultOneShellState extends ConsumerState<ConsultOneShell> {
 
   String _roleBadgeLabel() {
     switch (widget.role) {
+      case 'super_admin':
+        return 'Owner Super Admin';
       case 'doctor':
         return 'Doctor Portal';
       case 'nurse':

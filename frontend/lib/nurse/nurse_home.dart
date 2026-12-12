@@ -322,6 +322,17 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
   }
 
   Widget _buildShiftHeader(String name, String hospitalName) {
+    final availability =
+        (_nurse?['availability_status'] ?? 'available').toString();
+    final department = (_nurse?['department'] ?? 'General Care').toString();
+    final maxCap = (_nurse?['max_patient_capacity'] as num?)?.toInt() ?? 6;
+    final activeLoad = _assignedPatients.length;
+    final statusColor = availability == 'available'
+        ? AppColors.statusSuccess
+        : availability == 'busy' || availability == 'at_capacity'
+            ? AppColors.statusWarning
+            : AppColors.statusDanger;
+
     return ConsultCard(
       padding: const EdgeInsets.all(20),
       child: LayoutBuilder(
@@ -330,10 +341,21 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
           final textCol = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const ConsultStatusBadge(
-                label: 'SHIFT TRIAGE & CARELOOP',
-                color: AppColors.brandPrimary,
-                icon: LucideIcons.activity,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  const ConsultStatusBadge(
+                    label: 'SHIFT TRIAGE & CARELOOP',
+                    color: AppColors.brandPrimary,
+                    icon: LucideIcons.activity,
+                  ),
+                  ConsultStatusBadge(
+                    label:
+                        '${availability.replaceAll('_', ' ').toUpperCase()} • $activeLoad/$maxCap PTS',
+                    color: statusColor,
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               Text(
@@ -346,7 +368,7 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
               ),
               const SizedBox(height: 4),
               Text(
-                '$hospitalName • Live emergency triage queue, CareLoop task SLAs, and family care notifications.',
+                '$hospitalName ($department) • Live emergency triage queue, CareLoop task SLAs, and family care notifications.',
                 style: GoogleFonts.manrope(
                   fontSize: 13.5,
                   color: AppColors.textSecondary,
@@ -364,6 +386,11 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
                     Navigator.of(context).pushNamed(AppRoutes.erDashboard),
                 icon: const Icon(LucideIcons.heartPulse, size: 16),
                 label: const Text('Open ER Desk'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openAvailabilityModal,
+                icon: const Icon(LucideIcons.clock, size: 16),
+                label: const Text('Availability'),
               ),
               OutlinedButton.icon(
                 onPressed: () =>
@@ -390,6 +417,78 @@ class _NurseHomeState extends ConsumerState<NurseHome> {
         },
       ),
     );
+  }
+
+  Future<void> _openAvailabilityModal() async {
+    String selected =
+        (_nurse?['availability_status'] ?? 'available').toString();
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Update Shift & Availability'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: selected,
+                decoration: const InputDecoration(labelText: 'Current Status'),
+                items: const [
+                  DropdownMenuItem(value: 'available', child: Text('Available')),
+                  DropdownMenuItem(value: 'busy', child: Text('Busy')),
+                  DropdownMenuItem(value: 'at_capacity', child: Text('At Capacity')),
+                  DropdownMenuItem(
+                      value: 'off_duty',
+                      child: Text('Off Duty (flags coverage)')),
+                  DropdownMenuItem(
+                      value: 'on_leave',
+                      child: Text('On Leave (flags coverage)')),
+                  DropdownMenuItem(
+                      value: 'temporarily_unavailable',
+                      child: Text('Temporarily Unavailable (flags coverage)')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setD(() => selected = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Handover / Shift Note (optional)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Update Status')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      final token = await TokenStorage.getToken();
+      if (token == null) return;
+      await _api.put(
+        '/nurse/availability',
+        {
+          'availabilityStatus': selected,
+          'reason': reasonCtrl.text.trim(),
+        },
+        token: token,
+      );
+      if (mounted) {
+        ConsultToast.show(context, 'Shift availability updated',
+            isSuccess: true);
+        _loadDashboard();
+      }
+    }
   }
 
   Widget _buildAssignedPatientsSection() {

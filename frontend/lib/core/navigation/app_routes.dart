@@ -27,6 +27,15 @@ class AppRoutes {
   static const String consentPrivacy = '/consent-privacy';
   static const String doctorVerification = '/doctor-verification';
   static const String auditLogs = '/audit-logs';
+  static const String superAdmin = '/super-admin';
+  static const String superAdminLogin = '/super-admin/login';
+  static const String superAdminUsers = '/super-admin/users';
+  static const String superAdminHospitals = '/super-admin/hospitals';
+  static const String superAdminAssignments = '/super-admin/assignments';
+  static const String superAdminAiAgents = '/super-admin/ai-agents';
+  static const String superAdminOperations = '/super-admin/operations';
+  static const String superAdminAudit = '/super-admin/audit';
+  static const String superAdminSettings = '/super-admin/settings';
   static const String history = '/history';
   static const String bmi = '/bmi';
   static const String aiCall = '/ai-call';
@@ -59,6 +68,66 @@ class NavConfig {
   NavConfig._();
 
   static List<NavGroup> forRole(String role) {
+    if (role == 'super_admin') {
+      return const [
+        NavGroup(
+          title: 'Owner Governance',
+          items: [
+            NavItem(
+              route: AppRoutes.superAdmin,
+              label: 'Platform Overview',
+              icon: LucideIcons.crown,
+            ),
+            NavItem(
+              route: AppRoutes.superAdminUsers,
+              label: 'Users & Verification',
+              icon: LucideIcons.users,
+            ),
+            NavItem(
+              route: AppRoutes.superAdminHospitals,
+              label: 'Hospitals & Units',
+              icon: LucideIcons.building2,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Care Orchestration',
+          items: [
+            NavItem(
+              route: AppRoutes.superAdminAssignments,
+              label: 'Nurse Assignments',
+              icon: LucideIcons.userCog,
+            ),
+            NavItem(
+              route: AppRoutes.superAdminAiAgents,
+              label: 'AI Agent Monitor',
+              icon: LucideIcons.bot,
+            ),
+            NavItem(
+              route: AppRoutes.superAdminOperations,
+              label: 'CareLoop Operations',
+              icon: LucideIcons.gitBranch,
+            ),
+          ],
+        ),
+        NavGroup(
+          title: 'Security & Policy',
+          items: [
+            NavItem(
+              route: AppRoutes.superAdminAudit,
+              label: 'Security & Audit',
+              icon: LucideIcons.shieldAlert,
+            ),
+            NavItem(
+              route: AppRoutes.superAdminSettings,
+              label: 'Platform Settings',
+              icon: LucideIcons.slidersHorizontal,
+            ),
+          ],
+        ),
+      ];
+    }
+
     if (role == 'doctor') {
       return const [
         NavGroup(
@@ -380,11 +449,14 @@ class NavConfig {
   }
 
   static bool isRouteAllowedForRole(String route, String role) {
-    if (route == AppRoutes.dashboard ||
-        route == AppRoutes.start ||
+    if (route == AppRoutes.start ||
         route == AppRoutes.login ||
-        route == AppRoutes.familyInvite) {
+        route == AppRoutes.familyInvite ||
+        route == AppRoutes.superAdminLogin) {
       return true;
+    }
+    if (route == AppRoutes.dashboard) {
+      return role != 'super_admin';
     }
     return forRole(role).any((g) => g.items.any((i) => i.route == route));
   }

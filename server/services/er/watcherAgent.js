@@ -4,6 +4,8 @@ const ErConditionCheck = require("../../model/erConditionCheckModel");
 const { generateText, getLanguageInstruction, extractJson, isAiConfigured } = require("../aiService");
 const { updateQueue } = require("./commanderAgent");
 const { recordCareEvent } = require("../careLoopService");
+const { recordAiExecution } = require("../aiTelemetryService");
+const { getPlatformConfig } = require("../../model/platformConfigModel");
 
 const WATCHER_SYSTEM_PROMPT = `You are WATCHER, the ER waiting room monitoring AI.
 The patient/family is responding to a check-in asking if their condition is Better, Same, or Worse.
@@ -60,16 +62,30 @@ async function handleWatcherResponse(sessionId, userMessage, language = "te") {
   const systemPrompt = `${WATCHER_SYSTEM_PROMPT}\n\n${getLanguageInstruction(language)}`;
   let rawReply = "";
   let watcherData = null;
+  const startedAt = Date.now();
+  let aiErrRef = null;
   try {
-    if (isAiConfigured()) {
+    const cfg = await getPlatformConfig().catch(() => null);
+    const agentEnabled = cfg?.aiConfig?.agentsEnabled?.watcher !== false;
+    if (isAiConfigured() && agentEnabled) {
       rawReply = await generateText(systemPrompt, userMessage, history, {
         temperature: 0.25,
       });
       watcherData = extractJson(rawReply);
     }
   } catch (aiErr) {
+    aiErrRef = aiErr;
     console.warn("[WATCHER] AI unavailable, using deterministic rule detection:", aiErr.message);
   }
+  recordAiExecution({
+    agentName: "watcher",
+    status: rawReply ? "success" : "fallback_deterministic",
+    modelUsed: rawReply ? "gemini-2.5-flash" : "deterministic-fallback",
+    latencyMs: Date.now() - startedAt,
+    error: aiErrRef,
+    suggestionPreview: rawReply || "Rule-based ER monitoring detection",
+    sessionId,
+  });
   const lower = userMessage.toLowerCase();
 
   let reportedStatus = watcherData?.reported_status;

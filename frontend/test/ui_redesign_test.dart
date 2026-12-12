@@ -27,6 +27,8 @@ import 'package:frontend/features/family_care/family_care_hub_screen.dart';
 import 'package:frontend/features/family_care/family_dashboard_screen.dart';
 import 'package:frontend/features/family_care/family_invite_accept_screen.dart';
 import 'package:frontend/features/family_care/nurse_family_desk_screen.dart';
+import 'package:frontend/features/super_admin/super_admin_login_screen.dart';
+import 'package:frontend/features/super_admin/super_admin_portal_screen.dart';
 import 'package:frontend/features/health_intelligence/patient_health_hub_screen.dart';
 import 'package:frontend/features/post_discharge/post_discharge_screen.dart';
 import 'package:frontend/health_news/health_news_provider.dart';
@@ -500,6 +502,57 @@ void main() {
     expect(find.text('New Family Member? Accept Invite Link / Code'),
         findsOneWidget);
 
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets(
+      'Exclusive Owner Super Admin RBAC blocks non-owners and SuperAdmin portal renders cleanly across Tablet & Desktop',
+      (WidgetTester tester) async {
+    for (final role in ['patient', 'family', 'doctor', 'nurse', 'admin']) {
+      expect(NavConfig.isRouteAllowedForRole(AppRoutes.superAdmin, role), false,
+          reason: '$role must never access /super-admin');
+      expect(
+          NavConfig.isRouteAllowedForRole(AppRoutes.superAdminSettings, role),
+          false,
+          reason: '$role must never access /super-admin/settings');
+    }
+    expect(
+        NavConfig.isRouteAllowedForRole(AppRoutes.superAdmin, 'super_admin'),
+        true);
+    expect(
+        NavConfig.isRouteAllowedForRole(
+            AppRoutes.superAdminSettings, 'super_admin'),
+        true);
+    expect(
+        NavConfig.isRouteAllowedForRole(AppRoutes.patientCareChat, 'super_admin'),
+        false,
+        reason: 'Owner Super Admin must not access private patient-nurse chat');
+
+    for (final size in [const Size(768, 1024), const Size(1920, 1080)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        _wrapTestApp(
+          const SuperAdminLoginScreen(),
+          appKey: ValueKey('sa-login-${size.width}'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Owner Super Admin Portal'), findsOneWidget);
+
+      await tester.pumpWidget(
+        _wrapTestApp(
+          const SuperAdminPortalScreen(initialSection: 0),
+          appKey: ValueKey('sa-portal-${size.width}'),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });

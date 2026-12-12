@@ -5,6 +5,7 @@ const { Hospital, ensureDefaultHospital } = require("../model/hospitalModel");
 const { createNurseToken } = require("../services/nurseAuth");
 const { checkValidNurse } = require("../middlewares/nurse");
 const { logAudit } = require("../services/auditService");
+const { updateNurseOperationalState } = require("../services/careAssignmentService");
 
 const router = express.Router();
 
@@ -167,12 +168,41 @@ router.get("/team", checkValidNurse, async (req, res) => {
       hospital_id: req.nurse.hospitalId,
       isActive: true,
     })
-      .select("name email phone createdAt")
+      .select("name email phone department availability_status shift_schedule max_patient_capacity createdAt")
       .sort({ createdAt: 1 });
     return res.json({ nurses });
   } catch (error) {
     console.error("Nurse team error:", error);
     return res.status(500).json({ error: "Failed to load nurse team" });
+  }
+});
+
+// Update nurse's own shift schedule / availability (flags active patients for coverage if unavailable)
+router.put("/availability", checkValidNurse, async (req, res) => {
+  try {
+    const { availabilityStatus, shiftSchedule, reason = "" } = req.body || {};
+    const validStatuses = [
+      "available",
+      "busy",
+      "at_capacity",
+      "off_duty",
+      "on_leave",
+      "temporarily_unavailable",
+    ];
+    if (availabilityStatus && !validStatuses.includes(availabilityStatus)) {
+      return res.status(400).json({ error: "Invalid availability status" });
+    }
+    const result = await updateNurseOperationalState({
+      nurseId: req.nurse.id,
+      availabilityStatus: availabilityStatus || null,
+      shiftSchedule: shiftSchedule || null,
+      actorId: req.nurse.id,
+      actorRole: "nurse",
+      reason,
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || "Failed to update availability" });
   }
 });
 

@@ -191,6 +191,41 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> patch(
+    String endpoint,
+    Map<String, dynamic> body, {
+    String? token,
+  }) async {
+    try {
+      final response = await http
+          .patch(
+            Uri.parse("$baseUrl$endpoint"),
+            headers: {
+              "Content-Type": "application/json",
+              if (token != null) "Authorization": "Bearer $token",
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(
+            timeout,
+            onTimeout: () {
+              throw Exception(
+                'Request timeout - backend may be starting up, please try again',
+              );
+            },
+          );
+
+      if (response.statusCode >= 400) {
+        throw _extractErrorException(response.body, response.statusCode);
+      }
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return data;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   Future<Map<String, dynamic>> delete(
     String endpoint, {
     String? token,

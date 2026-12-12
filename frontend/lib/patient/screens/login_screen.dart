@@ -457,6 +457,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                             ],
+                            const SizedBox(height: 4),
+                            TextButton.icon(
+                              onPressed: () => Navigator.of(context)
+                                  .pushNamed(AppRoutes.superAdminLogin),
+                              icon: const Icon(
+                                LucideIcons.crown,
+                                size: 13,
+                                color: AppColors.textMuted,
+                              ),
+                              label: Text(
+                                'Platform Owner Portal (/super-admin)',
+                                style: GoogleFonts.manrope(
+                                  color: AppColors.textMuted,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),

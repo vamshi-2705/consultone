@@ -17,6 +17,7 @@ const MedicalReport = require("../model/medicalReportModel");
 const ConsentRecord = require("../model/consentRecordModel");
 const FamilyCareLink = require("../model/familyCareLinkModel");
 const PatientNurseAssignment = require("../model/patientNurseAssignmentModel");
+const PendingNurseAssignment = require("../model/pendingNurseAssignmentModel");
 const NursingRecord = require("../model/nursingRecordModel");
 const FamilyNurseMessage = require("../model/familyNurseMessageModel");
 const CareStatusNotification = require("../model/careStatusNotificationModel");
@@ -88,6 +89,7 @@ async function resetDemoData({ preserveAccounts = true } = {}) {
     ConsentRecord.deleteMany({ is_demo: true }),
     FamilyCareLink.deleteMany({ is_demo: true }),
     PatientNurseAssignment.deleteMany({ is_demo: true }),
+    PendingNurseAssignment.deleteMany({ is_demo: true }),
     NursingRecord.deleteMany({ is_demo: true }),
     FamilyNurseMessage.deleteMany({ is_demo: true }),
     CareStatusNotification.deleteMany({ patient_id: { $in: demoPatientIds } }),
@@ -103,7 +105,11 @@ async function resetDemoData({ preserveAccounts = true } = {}) {
       FamilyMember.deleteMany({ is_demo: true }),
       NurseModel.deleteMany({ is_demo: true }),
       DoctorModel.deleteMany({ is_demo: true }),
-      Admin.deleteMany({ is_demo: true }),
+      Admin.deleteMany({
+        is_demo: true,
+        admin_tier: { $ne: "owner_super_admin" },
+        is_owner_immutable: { $ne: true },
+      }),
     ]);
   }
 }
@@ -228,12 +234,18 @@ async function setupDemoEnvironment() {
   });
 
   const demoAdmin = await Admin.findOneAndUpdate(
-    { email: DEMO_ACCOUNTS.admin.email },
+    {
+      email: DEMO_ACCOUNTS.admin.email,
+      admin_tier: { $ne: "owner_super_admin" },
+      is_owner_immutable: { $ne: true },
+    },
     {
       $set: {
         hospital_id: hospital._id,
         name: DEMO_ACCOUNTS.admin.name,
         password: hash,
+        admin_tier: "operational",
+        is_owner_immutable: false,
         isActive: true,
         is_demo: true,
       },

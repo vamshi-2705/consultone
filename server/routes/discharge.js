@@ -13,6 +13,7 @@ const {
   syncDischargeReminders,
 } = require("../services/dischargeService");
 const { recordCareEvent } = require("../services/careLoopService");
+const { autoAssignPrimaryNurse } = require("../services/careAssignmentService");
 
 const router = express.Router();
 
@@ -94,7 +95,17 @@ router.post("/plans", requireAnyRole, async (req, res) => {
       patientId: targetPatientId,
     });
 
-    return res.status(201).json({ plan });
+    const nurseAssignment = await autoAssignPrimaryNurse({
+      patientId: targetPatientId,
+      department: "Post-Discharge",
+      triggerSource: "discharge",
+      isDemo: Boolean(req.auth.isDemo),
+    }).catch((e) => {
+      console.warn("Discharge auto-assign warning:", e.message);
+      return null;
+    });
+
+    return res.status(201).json({ plan, nurseAssignment });
   } catch (err) {
     console.error("Create discharge plan error:", err);
     return res

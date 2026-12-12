@@ -1,11 +1,11 @@
 const { validPatientToken } = require("../services/patientAuth");
 const { validateToken: validDoctorToken } = require("../services/doctorAuth");
 const { validateNurseToken } = require("../services/nurseAuth");
-const { validateAdminToken } = require("../services/adminAuth");
+const { validateAdminToken, validateSuperAdminToken } = require("../services/adminAuth");
 const { validFamilyToken } = require("../services/familyAuth");
 
 /**
- * Shared authentication middleware accepting Patient, Family, Doctor, Nurse, or Admin JWTs.
+ * Shared authentication middleware accepting Patient, Family, Doctor, Nurse, Admin, or Super Admin JWTs.
  * Sets req.auth = { id, role, email, name, hospitalId, isDemo }.
  */
 function requireAnyRole(req, res, next) {
@@ -20,11 +20,12 @@ function requireAnyRole(req, res, next) {
     ["doctor", validDoctorToken],
     ["nurse", validateNurseToken],
     ["admin", validateAdminToken],
+    ["super_admin", validateSuperAdminToken],
   ]) {
     try {
       const payload = verifyFn(token);
       if (payload?.id) {
-        if ((role === "nurse" || role === "admin" || role === "family") && payload.role !== role) {
+        if ((role === "nurse" || role === "admin" || role === "family" || role === "super_admin") && payload.role !== role) {
           continue;
         }
         if (role === "patient" && payload.role && payload.role !== "patient") {

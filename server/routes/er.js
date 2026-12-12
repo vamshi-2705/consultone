@@ -19,6 +19,7 @@ const { sendWatcherCheckin, handleWatcherResponse } = require("../services/er/wa
 const { handleComforterMessage } = require("../services/er/comforterAgent");
 const { updateQueue, getDashboardData } = require("../services/er/commanderAgent");
 const { recordCareEvent } = require("../services/careLoopService");
+const { autoAssignPrimaryNurse } = require("../services/careAssignmentService");
 const { demoFilter } = require("../services/demoIsolation");
 const CareTask = require("../model/careTaskModel");
 
@@ -309,11 +310,26 @@ router.post("/session", async (req, res) => {
       isDemo: isDemoSession,
     });
 
+    let nurseAssignment = null;
+    if (patientId) {
+      nurseAssignment = await autoAssignPrimaryNurse({
+        patientId,
+        hospitalId: hospital._id,
+        department: session.department || "Emergency",
+        triggerSource: "er_checkin",
+        isDemo: isDemoSession,
+      }).catch((e) => {
+        console.warn("ER auto-assign warning:", e.message);
+        return null;
+      });
+    }
+
     return res.status(201).json({
       session,
       greeting,
       hospitalName: hospital.name,
       careLoopEventId: careLoopResult.event?._id || null,
+      nurseAssignment,
     });
   } catch (err) {
     console.error("ER session creation error:", err);

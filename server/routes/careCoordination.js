@@ -4,6 +4,8 @@ const multer = require("multer");
 const streamifier = require("streamifier");
 
 const Patient = require("../model/patientModel");
+const Admin = require("../model/adminModel");
+const { getPlatformConfig } = require("../model/platformConfigModel");
 const { NurseModel } = require("../model/nurseModel");
 const { DoctorModel } = require("../model/doctorModel");
 const PatientNurseAssignment = require("../model/patientNurseAssignmentModel");
@@ -25,6 +27,7 @@ const {
   getActiveAssignmentForPatient,
   getNurseWorkloadSummary,
   assignPrimaryNurse,
+  autoAssignPrimaryNurse,
   verifyPrivateChatAccess,
   verifyPatientRecordAccess,
 } = require("../services/careAssignmentService");
@@ -168,7 +171,22 @@ router.post("/assignments", requireAnyRole, async (req, res) => {
       });
     }
 
-    const { patientId, nurseId, reason = "", notes = "" } = req.body || {};
+    if (req.auth.role === "admin") {
+      const [adminDoc, platformConfig] = await Promise.all([
+        Admin.findById(req.auth.id).select("permissions admin_tier").lean(),
+        getPlatformConfig(),
+      ]);
+      if (
+        platformConfig?.assignmentPolicy?.allowOperationalAdminAssign === false ||
+        adminDoc?.permissions?.can_manage_assignments === false
+      ) {
+        return res.status(403).json({
+          error: "Operational Admin nurse assignment permission has been disabled by Platform Owner",
+        });
+      }
+    }
+
+    const { patientId, nurseId, reason = "", notes = "", department = null } = req.body || {};
     if (!mongoose.Types.ObjectId.isValid(patientId) || !mongoose.Types.ObjectId.isValid(nurseId)) {
       return res.status(400).json({ error: "Valid patientId and nurseId are required" });
     }
@@ -192,6 +210,7 @@ router.post("/assignments", requireAnyRole, async (req, res) => {
       actorName: req.auth.name || req.auth.role,
       reason,
       notes,
+      department,
       allowReassign: true,
     });
 
@@ -200,6 +219,28 @@ router.post("/assignments", requireAnyRole, async (req, res) => {
     return res
       .status(err.status || 500)
       .json({ error: err.message || "Failed to assign primary nurse" });
+  }
+});
+
+router.post("/auto-assign", requireAnyRole, async (req, res) => {
+  try {
+    if (!["admin", "doctor", "nurse"].includes(req.auth.role)) {
+      return res.status(403).json({ error: "Clinical staff or admin privileges required" });
+    }
+    const { patientId, department = "General Care", triggerSource = "manual_request" } = req.body || {};
+    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+      return res.status(400).json({ error: "Valid patientId is required" });
+    }
+    const result = await autoAssignPrimaryNurse({
+      patientId,
+      hospitalId: req.auth.hospitalId || null,
+      department,
+      triggerSource,
+      isDemo: Boolean(req.auth.isDemo),
+    });
+    return res.status(result.autoAssigned ? 201 : 200).json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || "Auto-assignment failed" });
   }
 });
 

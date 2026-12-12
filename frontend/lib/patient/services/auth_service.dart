@@ -14,15 +14,17 @@ class AuthService {
   }) async {
     try {
       final effectiveRole = roleOverride ?? (isDoctor ? 'doctor' : 'patient');
-      final endpoint = effectiveRole == 'doctor'
-          ? '/doctor/signin'
-          : effectiveRole == 'nurse'
-              ? '/nurse/login'
-              : effectiveRole == 'family'
-                  ? '/family/auth/login'
-                  : (effectiveRole == 'admin'
-                      ? '/admin-api/login'
-                      : '/patient/login');
+      final endpoint = effectiveRole == 'super_admin'
+          ? '/super-admin/auth/login'
+          : effectiveRole == 'doctor'
+              ? '/doctor/signin'
+              : effectiveRole == 'nurse'
+                  ? '/nurse/login'
+                  : effectiveRole == 'family'
+                      ? '/family/auth/login'
+                      : (effectiveRole == 'admin'
+                          ? '/admin-api/login'
+                          : '/patient/login');
       final res = await _api.post(endpoint, {
         'email': email.trim().toLowerCase(),
         'password': password,

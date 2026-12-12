@@ -20,12 +20,14 @@ const consentRoutes = require("./routes/consent.js");
 const handoffRoutes = require("./routes/handoff.js");
 const careCoordinationRoutes = require("./routes/careCoordination.js");
 const adminApiRoutes = require("./routes/adminApi.js");
+const superAdminRoutes = require("./routes/superAdmin.js");
 const demoRoutes = require("./routes/demo.js");
 const { createRateLimiter } = require("./middlewares/rateLimit.js");
 const newsRoute = require("./routes/news.js");
 const handlePayment = require("./routes/payment.js")
 const { ensureDefaultHospital } = require("./model/hospitalModel.js");
 const { ensureDefaultWorkflowRules } = require("./services/careLoopService.js");
+const { ensureOwnerSuperAdminFromEnv } = require("./services/ownerService.js");
 const { startErCronJobs } = require("./services/er/erCron.js");
 const port = process.env.PORT || 5000;
 const mongoose = require("mongoose");
@@ -53,6 +55,9 @@ mongoose.connect(mongoUri)
         try {
             await ensureDefaultHospital();
             await ensureDefaultWorkflowRules();
+            await ensureOwnerSuperAdminFromEnv().catch((e) => {
+                console.warn("Owner super admin bootstrap notice:", e.message);
+            });
             startErCronJobs();
         } catch (err) {
             console.error("Default hospital seed warning:", err.message);
@@ -74,7 +79,7 @@ app.get("/", (req, res) => {
 // Apply protective rate limiting on auth & AI routes
 const authLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
 const aiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
-app.use(["/patient/login", "/patient/signup", "/doctor/signin", "/doctor/signup", "/nurse/login", "/nurse/signup", "/admin-api/login"], authLimiter);
+app.use(["/patient/login", "/patient/signup", "/doctor/signin", "/doctor/signup", "/nurse/login", "/nurse/signup", "/admin-api/login", "/super-admin/auth/login"], authLimiter);
 app.use(["/assistant", "/home/gemini", "/home/analyze-Report"], aiLimiter);
 
 // route for the patient ---->
@@ -91,6 +96,7 @@ app.use("/consent", consentRoutes);
 app.use("/handoff", handoffRoutes);
 app.use("/care", careCoordinationRoutes);
 app.use("/admin-api", adminApiRoutes);
+app.use("/super-admin", superAdminRoutes);
 app.use("/demo", demoRoutes);
 app.use("/home", handlehome);
 app.use("/news", newsRoute);

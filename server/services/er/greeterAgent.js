@@ -4,6 +4,8 @@ const ErMessage = require("../../model/erMessageModel");
 const { generateText, getLanguageInstruction, extractJson, isAiConfigured } = require("../aiService");
 const { updateQueue } = require("./commanderAgent");
 const { recordCareEvent } = require("../careLoopService");
+const { recordAiExecution } = require("../aiTelemetryService");
+const { getPlatformConfig } = require("../../model/platformConfigModel");
 
 const GREETER_SYSTEM_PROMPT = `You are GREETER, the triage AI for ConsultOne Emergency Room Monitoring.
 Conduct a 5-question triage with the patient or family member. ASK ONE QUESTION AT A TIME.
@@ -74,17 +76,36 @@ async function handleGreeterMessage(sessionId, userMessage, language = "te") {
   const systemPrompt = `${GREETER_SYSTEM_PROMPT}\n\n${getLanguageInstruction(language)}`;
   let rawReply = "";
   let triageData = null;
+  const startedAt = Date.now();
+  let usedFallback = false;
+  let aiErrRef = null;
 
   try {
-    if (isAiConfigured()) {
+    const cfg = await getPlatformConfig().catch(() => null);
+    const agentEnabled = cfg?.aiConfig?.agentsEnabled?.greeter !== false;
+    if (isAiConfigured() && agentEnabled) {
       rawReply = await generateText(systemPrompt, userMessage, history, {
         temperature: 0.25,
       });
       triageData = extractJson(rawReply);
+    } else {
+      usedFallback = true;
     }
   } catch (aiErr) {
+    usedFallback = true;
+    aiErrRef = aiErr;
     console.warn("[GREETER] AI unavailable, activating clinical rule fallback:", aiErr.message);
   }
+
+  recordAiExecution({
+    agentName: "greeter",
+    status: rawReply ? "success" : "fallback_deterministic",
+    modelUsed: rawReply ? "gemini-2.5-flash" : "deterministic-fallback",
+    latencyMs: Date.now() - startedAt,
+    error: aiErrRef,
+    suggestionPreview: rawReply || "Rule-based ER triage intake",
+    sessionId,
+  });
 
   // Safety guarantee: never block ER triage when AI fails or is offline
   if (!rawReply) {

@@ -44,14 +44,42 @@ router.post("/login", async (req, res) => {
     }).populate("hospital_id", "name city code");
 
     if (!adminDoc || !adminDoc.isActive) {
+      await logAudit({
+        actorRole: "anonymous",
+        action: "ADMIN_LOGIN_FAILED",
+        resourceType: "Admin",
+        metadata: { email: String(email).toLowerCase().trim(), reason: "inactive_or_not_found" },
+      });
       return res.status(401).json({ error: "Invalid administrator credentials" });
+    }
+
+    if (adminDoc.admin_tier === "owner_super_admin" || adminDoc.is_owner_immutable) {
+      await logAudit({
+        actorId: adminDoc._id,
+        actorRole: "admin",
+        action: "OWNER_BLOCKED_ON_OPERATIONAL_ADMIN_LOGIN",
+        resourceType: "Admin",
+        resourceId: adminDoc._id,
+      });
+      return res.status(403).json({
+        error: "Platform Owner Super Admin must sign in through the protected /super-admin portal",
+      });
     }
 
     const valid = await bcrypt.compare(String(password), adminDoc.password);
     if (!valid) {
+      await logAudit({
+        actorId: adminDoc._id,
+        actorRole: "admin",
+        action: "ADMIN_LOGIN_FAILED",
+        resourceType: "Admin",
+        resourceId: adminDoc._id,
+        metadata: { reason: "bad_password" },
+      });
       return res.status(401).json({ error: "Invalid administrator credentials" });
     }
 
+    await Admin.updateOne({ _id: adminDoc._id }, { $set: { last_login_at: new Date() } });
     const token = createAdminToken(adminDoc);
     await logAudit({
       actorId: adminDoc._id,
