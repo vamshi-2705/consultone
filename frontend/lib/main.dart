@@ -76,7 +76,9 @@ class _SplashScreenState extends State<SplashScreen> {
     final hasExplicitAuthRoute =
         initialPath == AppRoutes.login ||
         initialPath == AppRoutes.start ||
-        initialPath == AppRoutes.familyInvite;
+        initialPath == AppRoutes.familyInvite ||
+        initialPath == AppRoutes.superAdminLogin ||
+        initialPath.startsWith(AppRoutes.superAdmin);
 
     if (!mounted) return;
     if (hasExplicitAuthRoute) {
