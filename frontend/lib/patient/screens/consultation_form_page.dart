@@ -1,6 +1,6 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/utils/file_upload_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/config/app_config.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -223,17 +223,19 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
   }
 
   Future<void> _pickFile() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    setState(() {
-      _pickedFileName = file.name;
-      _pickedFileBytes = bytes;
-    });
+    try {
+      final picked = await pickUploadFile(
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+      );
+      if (picked == null || !mounted) return;
+      setState(() {
+        _pickedFileName = picked.fileName;
+        _pickedFileBytes = picked.bytes;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _showError(e.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   Future<void> _submit() async {
@@ -264,7 +266,7 @@ class _ConsultationFormPageState extends State<ConsultationFormPage> {
         fields,
         token: token,
         fileBytes: _pickedFileBytes,
-        fileName: _pickedFileName ?? 'prescription',
+        fileName: _pickedFileName,
         fileFieldName: 'patientForm',
       );
 

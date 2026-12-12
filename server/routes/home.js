@@ -6,6 +6,7 @@ const {checkValidPatient}=require("../services/patientAuth.js")
 const {requireAnyRole}=require("../middlewares/anyAuth.js")
 const {ai} =require("../configuration/gemini.js");
 const { generateText, analyzeInlineMedia, isAiConfigured } = require("../services/aiService");
+const { resolveUploadMimeType, isGeminiInlineSupportedMime } = require("../services/fileMimeService");
 const Notification=require("../model/notificationModel.js")
 // pacakage require for the report analyzer----->
 const multer=require("multer")
@@ -83,6 +84,12 @@ router.route("/analyze-Report").post(requireAnyRole, upload.single("report"), as
     if (!req.file) {
       return res.status(400).json({ error: "Report file is required" });
     }
+    const resolvedMime = resolveUploadMimeType(req.file);
+    if (!isGeminiInlineSupportedMime(resolvedMime)) {
+      return res.status(400).json({
+        error: `Unsupported file type (${resolvedMime}). Please upload a JPG, PNG, PDF, or TXT medical report.`,
+      });
+    }
     const base64Image = req.file.buffer.toString("base64");
     const customMessage=`You are a professional medical report analysis assistant AI.
 
@@ -134,13 +141,21 @@ SUMMARY
 On a new line after summary, add:
 
 "This is the information I extracted from your report."`
-   const extractedResult = await analyzeInlineMedia(
-     customMessage,
-     "Extract important medical data from this report.",
-     req.file.mimetype,
-     base64Image,
-     { temperature: 0.2 }
-   );
+   const extractedResult =
+     resolvedMime === "text/plain"
+       ? await generateText(
+           customMessage,
+           `Extract important medical data from this report:\n\n${req.file.buffer.toString("utf8").slice(0, 15000)}`,
+           [],
+           { temperature: 0.2 }
+         )
+       : await analyzeInlineMedia(
+           customMessage,
+           "Extract important medical data from this report.",
+           resolvedMime,
+           base64Image,
+           { temperature: 0.2 }
+         );
    return res.json({result:extractedResult});
   } catch (err) {
     console.error("Report analysis error:", err);

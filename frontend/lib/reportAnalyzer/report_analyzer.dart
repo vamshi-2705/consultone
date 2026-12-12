@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:frontend/config/app_config.dart';
 import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/utils/file_upload_helper.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/patient/services/tokenstorage.dart';
 
@@ -37,15 +37,24 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
 
   Future<void> _pickAndUpload() async {
     if (_loading) return;
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'png', 'pdf'],
-    );
-    if (file == null) return;
+    PickedUploadFile? picked;
+    try {
+      picked = await pickUploadFile(
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'txt'],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          _Msg(isBot: true, text: e.toString().replaceFirst('Exception: ', '')),
+        );
+      });
+      return;
+    }
+    if (picked == null || !mounted) return;
 
-    final fileBytes = await file.readAsBytes();
-    final fileName = file.name;
-    if (!mounted) return;
+    final fileBytes = picked.bytes;
+    final fileName = picked.fileName;
 
     setState(() {
       _messages.add(_Msg(isBot: false, text: 'Uploaded: $fileName'));
@@ -57,7 +66,11 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
     try {
       final token = await TokenStorage.getToken();
       final formData = FormData.fromMap({
-        'report': MultipartFile.fromBytes(fileBytes, filename: fileName),
+        'report': MultipartFile.fromBytes(
+          fileBytes,
+          filename: fileName,
+          contentType: DioMediaType.parse(picked.mimeType),
+        ),
       });
       final res = await _dio.post(
         '${AppConfig.baseUrl}/home/analyze-Report',
@@ -74,6 +87,15 @@ class _ReportAnalyzerState extends State<ReportAnalyzer> {
       setState(() {
         _messages.removeLast();
         _messages.add(_Msg(isBot: true, text: resultText));
+      });
+    } on DioException catch (e) {
+      final errBody = e.response?.data;
+      final errMsg = (errBody is Map && errBody['error'] != null)
+          ? errBody['error'].toString()
+          : 'Unable to analyze report right now. Please retry.';
+      setState(() {
+        _messages.removeLast();
+        _messages.add(_Msg(isBot: true, text: errMsg));
       });
     } catch (_) {
       setState(() {

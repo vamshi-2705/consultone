@@ -1,8 +1,8 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/app_route_observer.dart';
 import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/utils/file_upload_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/patient/services/apiservice.dart';
@@ -137,17 +137,19 @@ class _PatientConsultationChatScreenState
   // ── Doctor actions 
 
   Future<void> _pickPrescription() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    setState(() {
-      _prescriptionFileName = file.name;
-      _prescriptionBytes = bytes;
-    });
+    try {
+      final picked = await pickUploadFile(
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+      );
+      if (picked == null || !mounted) return;
+      setState(() {
+        _prescriptionFileName = picked.fileName;
+        _prescriptionBytes = picked.bytes;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
   }
 
   Future<void> _submitDoctorResponse() async {
@@ -160,7 +162,7 @@ class _PatientConsultationChatScreenState
         {'doctorNotes': _notesCtrl.text.trim()},
         token: token,
         fileBytes: _prescriptionBytes,
-        fileName: _prescriptionFileName ?? 'prescription',
+        fileName: _prescriptionFileName,
         fileFieldName: 'doctorAnswer',
       );
       final updated = res['response'] as Map<String, dynamic>?;

@@ -1,8 +1,8 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/utils/file_upload_helper.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/features/careloop/careloop_api_service.dart';
 import 'package:frontend/features/health_intelligence/intelligence_api_service.dart';
@@ -226,14 +226,19 @@ class _PatientHealthHubScreenState extends State<PatientHealthHubScreen>
     String? fileName;
 
     if (!textOnly) {
-      final picked = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['jpg', 'png', 'pdf'],
-      );
-      if (picked == null) return;
-      fileBytes = await picked.readAsBytes();
-      fileName = picked.name;
-      titleCtrl.text = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
+      try {
+        final picked = await pickUploadFile(
+          allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'txt'],
+        );
+        if (picked == null) return;
+        fileBytes = picked.bytes;
+        fileName = picked.fileName;
+        titleCtrl.text = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
+      } catch (e) {
+        if (!mounted) return;
+        _showSnack(e.toString().replaceFirst('Exception: ', ''), kRed);
+        return;
+      }
     }
 
     if (!mounted) return;

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:frontend/config/app_config.dart';
+import 'package:frontend/core/utils/file_upload_helper.dart';
 
 class ApiService {
   static String get baseUrl => AppConfig.baseUrl;
@@ -68,6 +70,7 @@ class ApiService {
           fileFieldName,
           fileBytes,
           filename: fileName,
+          contentType: MediaType.parse(inferMimeType(fileName)),
         ));
       }
       final streamed = await request.send().timeout(

@@ -21,7 +21,9 @@ const { requireAnyRole } = require("../middlewares/anyAuth");
 const { logAudit } = require("../services/auditService");
 const { recordCareEvent } = require("../services/careLoopService");
 const { notifyAuthorizedFamily } = require("../services/familyCareService");
-const { extractMedicalReport, isAiConfigured } = require("../services/healthIntelligenceService");
+const { extractMedicalReport } = require("../services/healthIntelligenceService");
+const { isAiConfigured } = require("../services/aiService");
+const { resolveUploadMimeType, isGeminiInlineSupportedMime } = require("../services/fileMimeService");
 const {
   sendDirectUserNotification,
   getActiveAssignmentForPatient,
@@ -516,20 +518,37 @@ router.post(
             error: "Attachment storage (Cloudinary) is not configured",
           });
         }
+        const resolvedMime = resolveUploadMimeType(req.file);
         const uploaded = await uploadToCloudinary(req.file.buffer, "care_chat_reports");
         let linkedReportId = null;
 
         if (saveAsReport && ["patient", "nurse"].includes(req.auth.role)) {
+          let extracted = null;
+          if (isAiConfigured() && isGeminiInlineSupportedMime(resolvedMime) && resolvedMime !== "text/plain") {
+            try {
+              extracted = await extractMedicalReport({
+                fileBuffer: req.file.buffer,
+                mimeType: resolvedMime,
+                fileName: req.file.originalname || "Shared Care Document",
+                rawText: rawMessage,
+                title: req.body?.reportTitle || req.file.originalname || "Shared Care Document",
+                category: "other",
+              });
+            } catch (_) {}
+          }
           const rep = await MedicalReport.create({
             patient_id: req.params.patientId,
             uploaded_by_id: req.auth.id,
             uploaded_by_role: req.auth.role,
-            title: req.body?.reportTitle || req.file.originalname || "Shared Care Document",
-            category: "other",
+            title: extracted?.title || req.body?.reportTitle || req.file.originalname || "Shared Care Document",
+            category: extracted?.category || "other",
             file_url: uploaded.secure_url || "",
             file_name: req.file.originalname || "attachment",
-            mime_type: req.file.mimetype || "",
-            patient_summary: rawMessage || "Uploaded via private patient-nurse care chat.",
+            mime_type: resolvedMime,
+            extracted_text: extracted?.extracted_text || rawMessage,
+            structured_metrics: extracted?.structured_metrics || [],
+            patient_summary:
+              extracted?.patient_summary || rawMessage || "Uploaded via private patient-nurse care chat.",
             is_demo: Boolean(req.auth.isDemo),
           });
           linkedReportId = rep._id;
@@ -538,7 +557,7 @@ router.post(
         attachments.push({
           url: uploaded.secure_url || "",
           fileName: req.file.originalname || "attachment",
-          mimeType: req.file.mimetype || "",
+          mimeType: resolvedMime,
           sizeBytes: req.file.size || 0,
           reportId: linkedReportId,
         });
@@ -891,6 +910,7 @@ router.post(
           .json({ error: "Attach a report file or enter report text" });
       }
 
+      const resolvedMime = req.file ? resolveUploadMimeType(req.file) : "";
       let fileUrl = "";
       if (req.file && cloudinary.isCloudinaryConfigured) {
         try {
@@ -911,13 +931,23 @@ router.post(
         patient_summary: String(notes || "").trim() || "Report added to patient record.",
       };
 
-      if (isAiConfigured() && (req.file || String(rawText).trim())) {
+      const canVision = Boolean(
+        req.file &&
+        isGeminiInlineSupportedMime(resolvedMime) &&
+        resolvedMime !== "text/plain"
+      );
+      const plainTextBody =
+        resolvedMime === "text/plain" && req.file?.buffer
+          ? req.file.buffer.toString("utf8").slice(0, 15000)
+          : String(rawText || "").trim();
+
+      if (isAiConfigured() && (canVision || plainTextBody)) {
         try {
           extracted = await extractMedicalReport({
-            fileBuffer: req.file?.buffer || null,
-            mimeType: req.file?.mimetype || "",
+            fileBuffer: canVision ? req.file.buffer : null,
+            mimeType: canVision ? resolvedMime : "",
             fileName: req.file?.originalname || "",
-            rawText: String(rawText || "").trim(),
+            rawText: plainTextBody,
             title: String(title || "").trim(),
             category: extracted.category,
             language,
@@ -942,7 +972,7 @@ router.post(
         report_date: new Date(),
         file_url: fileUrl,
         file_name: req.file?.originalname || "",
-        mime_type: req.file?.mimetype || "",
+        mime_type: resolvedMime,
         extracted_text: extracted.extracted_text,
         structured_metrics: extracted.structured_metrics,
         patient_summary: extracted.patient_summary,

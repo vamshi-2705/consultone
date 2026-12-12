@@ -20,6 +20,8 @@ const {
   generateConsultationSummary,
   buildPatientTimeline,
 } = require("../services/healthIntelligenceService");
+const { isAiConfigured } = require("../services/aiService");
+const { resolveUploadMimeType, isGeminiInlineSupportedMime } = require("../services/fileMimeService");
 
 const router = express.Router();
 
@@ -330,6 +332,7 @@ router.post(
         });
       }
 
+      const resolvedMime = req.file ? resolveUploadMimeType(req.file) : "";
       let fileUrl = "";
       if (req.file && cloudinary.isCloudinaryConfigured) {
         try {
@@ -346,15 +349,42 @@ router.post(
         }
       }
 
-      const extracted = await extractMedicalReport({
-        fileBuffer: req.file?.buffer || null,
-        mimeType: req.file?.mimetype || "",
-        fileName: req.file?.originalname || "",
-        rawText: String(rawText || "").trim(),
-        title: String(title || "").trim(),
-        category,
-        language,
-      });
+      const safeCategory = ["lab", "imaging", "prescription", "discharge", "other"].includes(category)
+        ? category
+        : "lab";
+      let extracted = {
+        title: String(title || req.file?.originalname || "Medical Report").trim(),
+        category: safeCategory,
+        extracted_text: String(rawText || "").trim(),
+        structured_metrics: [],
+        patient_summary:
+          "Report file saved. AI extraction could not parse this format; please review the attached document directly with your doctor.",
+      };
+
+      const plainTextBody =
+        resolvedMime === "text/plain" && req.file?.buffer
+          ? req.file.buffer.toString("utf8").slice(0, 15000)
+          : String(rawText || "").trim();
+      const canVision = Boolean(req.file && isGeminiInlineSupportedMime(resolvedMime) && resolvedMime !== "text/plain");
+
+      if (isAiConfigured() && (canVision || plainTextBody)) {
+        try {
+          extracted = await extractMedicalReport({
+            fileBuffer: canVision ? req.file.buffer : null,
+            mimeType: canVision ? resolvedMime : "",
+            fileName: req.file?.originalname || "",
+            rawText: plainTextBody,
+            title: String(title || "").trim(),
+            category: safeCategory,
+            language,
+          });
+        } catch (aiErr) {
+          console.warn("Report extraction fallback used:", aiErr.message);
+          if (!fileUrl && !plainTextBody) {
+            throw aiErr;
+          }
+        }
+      }
 
       const parsedDate = reportDate ? new Date(reportDate) : new Date();
       const report = await MedicalReport.create({
@@ -366,11 +396,12 @@ router.post(
         report_date: Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
         file_url: fileUrl,
         file_name: req.file?.originalname || "",
-        mime_type: req.file?.mimetype || "",
+        mime_type: resolvedMime,
         extracted_text: extracted.extracted_text,
         structured_metrics: extracted.structured_metrics,
         patient_summary: extracted.patient_summary,
         clinician_notes: String(clinicianNotes || "").trim(),
+        is_demo: Boolean(req.auth.isDemo),
       });
 
       await logAudit({
@@ -398,6 +429,7 @@ router.post(
         severity: "info",
         payload: { reportId: String(report._id), category: report.category },
         idempotencyKey: `report:${report._id}`,
+        isDemo: Boolean(req.auth.isDemo),
       }).catch(() => {});
 
       return res.status(201).json({ report });

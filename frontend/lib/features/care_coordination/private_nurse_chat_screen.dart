@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/core/theme/app_theme.dart';
+import 'package:frontend/core/utils/file_upload_helper.dart';
 import 'package:frontend/core/widgets/consultone_ui.dart';
 import 'package:frontend/features/care_coordination/care_coordination_api_service.dart';
 import 'package:frontend/features/family_care/family_care_api_service.dart';
@@ -138,17 +138,19 @@ class _PrivateNurseChatScreenState extends State<PrivateNurseChatScreen> {
   }
 
   Future<void> _pickAttachment() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'txt', 'doc', 'docx'],
-    );
-    if (file != null) {
-      final bytes = await file.readAsBytes();
+    try {
+      final picked = await pickUploadFile(
+        allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'txt', 'doc', 'docx'],
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          _pickedBytes = picked.bytes;
+          _pickedName = picked.fileName;
+        });
+      }
+    } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _pickedBytes = bytes;
-        _pickedName = file.name;
-      });
+      ConsultToast.show(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
     }
   }
 

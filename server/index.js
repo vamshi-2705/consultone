@@ -106,6 +106,9 @@ app.use("/admin", adminRoutes);
 // Global JSON error handler (prevents stack trace exposure in production)
 app.use((err, req, res, next) => {
     console.error("Unhandled Express error:", err.message);
+    if (err && err.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ error: "Uploaded file exceeds maximum allowed size (12 MB)" });
+    }
     const status = err.status || err.statusCode || 500;
     const isProd = process.env.NODE_ENV === "production";
     res.status(status).json({

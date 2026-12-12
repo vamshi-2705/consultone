@@ -39,7 +39,7 @@ const upload = multer({
 const uploadToCloudinary = (buffer, folder) => {
     return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(//Open upload connection to Cloudinary inside this folder-->
-            { folder },
+            { folder, resource_type: "auto" },
             (error, result) => {
                 if (result) resolve(result);
                 else reject(error);
