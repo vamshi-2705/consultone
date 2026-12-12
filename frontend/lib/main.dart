@@ -93,7 +93,10 @@ class _SplashScreenState extends State<SplashScreen> {
         await FirebaseApi().initNotifications(context);
       } catch (_) {}
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+      final targetRoute = (initialPath.isNotEmpty && initialPath != '/')
+          ? initialName
+          : AppRoutes.dashboard;
+      Navigator.of(context).pushReplacementNamed(targetRoute);
     } else {
       Navigator.of(context).pushReplacementNamed(AppRoutes.start);
     }
